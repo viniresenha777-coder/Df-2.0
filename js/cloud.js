@@ -127,12 +127,21 @@ const fmCloud = (() => {
     if (error) throw new Error(error.message || "O servidor recusou.");
     return data;
   }
-  async function openSession(account) {
+  async function openSession(account, inviteCode = "") {
     const db = requireClient();
     const ban = await activeBan(db, account.id);
     if (ban) {
       await db.auth.signOut({ scope: "local" }).catch(() => {});
       throw new Error(banMessage(ban));
+    }
+    const access = await db.rpc("fm_beta_status");
+    if (access.error) throw friendly(access.error);
+    if (!access.data?.allowed) {
+      if (access.data?.status !== "convite_necessario" || !inviteCode)
+        throw new Error("Entre com seu código de convite para liberar o beta.");
+      const claim = await db.rpc("fm_beta_validar", { p_code: inviteCode });
+      if (claim.error) throw friendly(claim.error);
+      if (!claim.data?.ok) throw new Error("Não foi possível vincular este convite. Confira o código e tente novamente.");
     }
     watchBan();
     const { data, error } = await db.from("fm_partidas")
@@ -163,11 +172,14 @@ const fmCloud = (() => {
     await openSession(data.session.user);
     return true;
   }
-  async function login(email, password, registering) {
+  async function login(email, password, registering, inviteCode = "") {
     const db = requireClient();
     const credentials = { email: email.trim().toLowerCase(), password };
     const { data, error } = registering
-      ? await db.auth.signUp({ ...credentials, options: { emailRedirectTo: location.origin + location.pathname } })
+      ? await db.auth.signUp({ ...credentials, options: {
+          emailRedirectTo: location.origin + location.pathname,
+          data: inviteCode ? { fm_signup_invite: inviteCode } : {}
+        } })
       : await db.auth.signInWithPassword(credentials);
     if (error) throw friendly(error);
     if (!data.session) return false; // cadastro com confirmação de e-mail pendente
@@ -177,7 +189,7 @@ const fmCloud = (() => {
       await db.auth.signOut({ scope: 'local' }).catch(() => {});
       throw error;
     }
-    await openSession(data.user);
+    await openSession(data.user, inviteCode);
     return true;
   }
   let saleTotal = 0;

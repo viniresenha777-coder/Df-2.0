@@ -82,7 +82,8 @@ async function enterAccount(registering) {
   const password = passwordEl.value;
   if (registering && (password.length < 8 || confirmEl.value !== password))
     throw new Error("Para criar a conta, use pelo menos 8 caracteres e confirme a mesma senha.");
-  const loggedIn = await fmCloud.login(email, password, registering);
+  const inviteCode = (document.getElementById("beta-invite")?.value || "").trim().toUpperCase();
+  const loggedIn = await fmCloud.login(email, password, registering, inviteCode);
   if (!loggedIn) {
     confirmRow.hidden = true;
     confirmEl.value = "";
