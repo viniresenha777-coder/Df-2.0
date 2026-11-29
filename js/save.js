@@ -5,7 +5,7 @@
 // =====================================================================
 const SAVE_KEY = "fronteira-morta";
 const save = {
-  bank: 0, vault: [], vaultRows: 5, installed: [], implantPresets: [], credits: 0, gm: false, vipUntil: 0, trindadeUntil: 0, shopFreeUntil: 0, missions: [], receivedGifts: [], inbox: [],
+  bank: 0, vault: [], vaultRows: 5, installed: [], implantPresets: [], credits: 0, creditLootSearch: 0, gm: false, vipUntil: 0, trindadeUntil: 0, shopFreeUntil: 0, missions: [], receivedGifts: [], inbox: [],
   giftVests: {}, vest: -1, fmInventoryOrder: [], clothing: { jacket: "cl_moletom", pants: "cl_pants_cargo_futurista", boots: "cl_boots_sapatos_couro" }, roupaInicial: true, outposts: OUTPOSTS.map((o, i) => i === 0), muted: false, hud: 0, skin: 0, cape: 0, prof: null, name: "", classicChar: false, vestDur: {}, vestUpgrades: {}, vestShow: true, music: true, gfx: 2, ambientVolume: 0.55, brightness: 1.0,
   stats: {}, story: 0, ach: {}, daily: null, coll: [], vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
   char: { level: 1, xp: 0, points: 0, wpoints: 0, attrs: defaultAttrs() },
@@ -74,6 +74,7 @@ function loadSave() {
       .filter(p => p.name && new Set(p.slots.map(im => im.id)).size === p.slots.length)
       : [];
     save.credits = s.credits || 0; save.gm = !!s.gm;
+    save.creditLootSearch = Math.max(0, Math.floor(Number(s.creditLootSearch) || 0));
     save.vipUntil = Number.isFinite(s.vipUntil) && s.vipUntil > 0 ? Math.floor(s.vipUntil) : 0;
     save.trindadeUntil = Number.isFinite(s.trindadeUntil) && s.trindadeUntil > 0 ? Math.floor(s.trindadeUntil) : 0;
     save.shopFreeUntil = Number.isFinite(s.shopFreeUntil) && s.shopFreeUntil > 0 ? Math.floor(s.shopFreeUntil) : 0;
@@ -187,3 +188,10 @@ function persist() {
       toast("Falha na sincronização online. Use Salvar progresso para tentar novamente.");
   });
 }
+
+// Ajusta o saldo local somente com a confirmação do servidor.
+if (typeof window !== "undefined") window.addEventListener("fm-credits-confirmed", ev => {
+  const { delta, award } = ev.detail || {};
+  save.credits = Math.max(0, (Number(save.credits) || 0) + (Number(delta) || 0));
+  if (award > 0 && typeof toast === "function") toast(`+${award} crédito(s) encontrado(s) e salvo(s) na conta!`);
+});
