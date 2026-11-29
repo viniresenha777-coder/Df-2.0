@@ -40,23 +40,6 @@
     } catch { /* O passe ainda pode ser aberto diretamente. */ }
   });
 
-  if (typeof BroadcastChannel === "function") {
-    const canal = new BroadcastChannel("fm-passe-consulta");
-    canal.addEventListener("message", async ({ data }) => {
-      if (!data?.id || !data.aba || typeof fmCloud === "undefined" || !fmCloud.isActive()) return;
-      const conta = fmCloud.userId();
-      try {
-        if (data.aba !== sessionStorage.getItem("fm-aba")) return;
-        const db = fmCloud.socialClient();
-        const [progresso, compras] = await Promise.all([
-          db.rpc("fm_passe_abates_confirmados"), db.rpc("fm_passe_situacao_compra"),
-        ]);
-        if (fmCloud.userId() !== conta || progresso.error || !progresso.data) return;
-        canal.postMessage({ resposta: data.id, conta, progresso: progresso.data, compras: compras.data });
-      } catch { /* A consulta na outra aba informa que a partida não respondeu. */ }
-    });
-  }
-
   panel.addEventListener("toggle", () => {
     if (panel.open) void refresh();
     else request++;

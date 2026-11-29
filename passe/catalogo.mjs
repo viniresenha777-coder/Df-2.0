@@ -117,7 +117,7 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
     for (const button of buttons) {
       const passe = estado?.passes?.[button.dataset.comprar];
       button.disabled = ocupado || (estado != null && (!passe?.aberta || passe.adquirido || !Number.isSafeInteger(saldo) || saldo < passe.preco));
-      button.textContent = estado == null ? 'Entrar para comprar' : passe?.adquirido ? 'Adquirido' :
+      button.textContent = estado == null ? (checkout.contaDaPartida ? 'Consultar conta' : 'Entrar para comprar') : passe?.adquirido ? 'Adquirido' :
         passe?.aberta ? (Number.isSafeInteger(saldo) && saldo >= passe.preco ? 'Comprar' : 'Saldo insuficiente') : 'Compra fechada';
     }
     if (estado) $('#saldo').textContent = `${estado.personagem || 'Conta autenticada'} · Créditos: ${Number.isSafeInteger(saldo) ? br(saldo) : 'indisponível'}`;
@@ -137,7 +137,11 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
           atualizar();
         }
       }
-      if (!estado || !await checkout.autenticado()) {
+      if (!estado) {
+        if (checkout.contaDaPartida) {
+          status.textContent = 'A partida não respondeu. Abra o passe novamente pelo jogo.';
+          return;
+        }
         loginPasse(checkout, async () => {
           await atualizarAbates();
           estado = await checkout.situacao();
@@ -152,6 +156,7 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
       const passe = estado.passes[id];
       if (!track || !passe?.aberta || passe.adquirido || passe.preco !== track.preco) return;
       show('Confirmar compra', `<p>${html(track.nome)} por ${br(passe.preco)} créditos.</p>
+        <p>Mantenha o jogo aberto na mesma conta para concluir a compra.</p>
         <button id="confirmar-compra-passe" type="button">Confirmar compra</button>
         <p id="compra-passe-status" role="status"></p>`);
       const confirmar = $('#confirmar-compra-passe');
@@ -184,7 +189,7 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
     });
   }
   if (checkout.contaDaPartida) {
-    try { estado = await checkout.contaVinculada(); } catch { /* A consulta pode ser refeita ao abrir o passe. */ }
+    try { estado = await checkout.situacao(); } catch { /* O botão permite consultar novamente. */ }
   }
   atualizar();
 }
@@ -223,7 +228,7 @@ function ligarRecompensas(catalog, checkout) {
         <option value="">Escolha um calibre</option>
         ${calibresPasse.map(calibre => `<option value="${html(calibre)}">${html(calibre)}</option>`).join('')}
       </select></label>` : ''}
-      <p>Salve e feche o jogo antes de resgatar. Depois, abra o jogo para carregar a recompensa.</p>
+      <p>Mantenha o jogo aberto na mesma conta para receber a recompensa.</p>
       <button type="submit">${progresso.sessaoPasse ? 'Resgatar recompensa' : 'Entrar para resgatar'}</button>
       <p role="status"></p>
     </form>`;
@@ -256,12 +261,12 @@ function ligarRecompensas(catalog, checkout) {
         if (resposta.status === 'entregue') {
           entregues.add(`${antes.sessaoPasse}:${antes.temporada}:${passe}:${index}`);
           atualizar(progresso);
-          status.textContent = resposta.ja_entregue ? 'Recompensa já resgatada.' : 'Recompensa entregue. Abra o jogo para carregá-la.';
+          status.textContent = resposta.ja_entregue ? 'Recompensa já resgatada.' : 'Recompensa entregue no jogo.';
           return;
         }
         status.textContent = {
           inventario_cheio: 'Libere espaço na mochila, salve a partida e tente novamente.',
-          save_desatualizado: 'O save mudou durante a consulta. Feche o jogo e tente novamente.',
+          save_desatualizado: 'O save mudou durante a consulta. Salve no jogo e tente novamente.',
           inventario_indisponivel: 'Salve a partida antes de tentar novamente.',
         }[resposta.motivo] ?? 'Esta recompensa está com a entrega pendente.';
       } catch (erro) {

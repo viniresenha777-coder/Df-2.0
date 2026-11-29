@@ -202,3 +202,59 @@ function checkpointTick(dt) {
 
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") checkpoint("aba oculta"); });
 window.addEventListener("pagehide", () => checkpoint("saída da página"));
+
+// Compras e resgates do Passe usam o checkpoint e a revisão da partida aberta.
+if (typeof BroadcastChannel === "function") {
+  const fmPassChannel = new BroadcastChannel("fm-passe-operacao");
+  fmPassChannel.addEventListener("message", async ({ data }) => {
+    if (!["consulta", "compra", "resgate"].includes(data?.tipo) || typeof fmCloud === "undefined" ||
+        !fmCloud.isActive()) return;
+    const { id, tipo, aba, temporada, passe, etapa, calibre } = data;
+    const conta = fmCloud.userId();
+    if (aba ? aba !== sessionStorage.getItem("fm-aba") : data.conta !== conta) return;
+    if (data.conta && data.conta !== conta) return;
+    const responder = detalhe => fmPassChannel.postMessage({ id, tipo: "resposta", ...detalhe });
+    if (tipo === "consulta") {
+      try {
+        const db = fmCloud.socialClient();
+        const [progresso, compras] = await Promise.all([
+          db.rpc("fm_passe_abates_confirmados"), db.rpc("fm_passe_situacao_compra"),
+        ]);
+        if (fmCloud.userId() !== conta || progresso.error || !progresso.data)
+          throw new Error("Não foi possível consultar a conta da partida.");
+        responder({ resultado: { conta, progresso: progresso.data, compras: compras.data } });
+      } catch (erro) {
+        responder({ erro: erro.message });
+      }
+      return;
+    }
+    if (!game || !world || game.over || game.quitting || game.savingExit ||
+        game.marketBusy || game.updateSaving || game.trans) {
+      responder({ erro: "Aguarde a partida estabilizar para usar o passe." });
+      return;
+    }
+    const gravacao = checkpoint("operação do passe");
+    game.marketBusy = true;
+    game.updateSaving = true;
+    try {
+      if (!await gravacao) throw new Error("O checkpoint não foi confirmado. Tente novamente após salvar.");
+      const resultado = await fmCloud.passOperation(tipo, {
+        p_temporada: temporada, p_passe: passe, p_etapa: etapa, p_calibre: calibre,
+      }, (progresso, compra) => {
+        save.credits = progresso.credits;
+        if (compra) return;
+        const { reserve, pack, med, bag } = progresso.run.p;
+        Object.assign(player, { reserve, pack, med, bag });
+        save.run = progresso.run;
+        save.giftVests = progresso.giftVests || {};
+        save.clothesOwned = progresso.clothesOwned || {};
+      });
+      responder({ resultado });
+    } catch (erro) {
+      responder({ erro: erro.message });
+    } finally {
+      game.marketBusy = false;
+      game.updateSaving = false;
+    }
+  });
+}

@@ -199,7 +199,12 @@ HUB_NATAL.src = "img/hub_natal.webp?v=20261123-natal1";
 const HUB_NATAL_COLS = [[311, 506], [519, 714], [727, 921]], HUB_NATAL_ROWS = [[66, 204], [213, 346], [354, 494]];
 const HUB_NATAL_BTNS = { credit: [28, 10, 132, 29], market: [697, 10, 126, 29], exit: [845, 10, 90, 29] };
 function openSurvivalPass() {
-  window.open("passe.html", "_blank", "noopener,noreferrer");
+  const destino = new URL("passe.html", window.location.href);
+  try {
+    const aba = sessionStorage.getItem("fm-aba");
+    if (aba && typeof fmCloud !== "undefined" && fmCloud.isActive()) destino.searchParams.set("partida", aba);
+  } catch { /* A página também pode abrir sem vínculo com a partida. */ }
+  window.open(destino.href, "_blank", "noopener,noreferrer");
 }
 
 function hubNatalReady() { return !HUB_NATAL.bad && HUB_NATAL.complete && HUB_NATAL.naturalWidth > 0; }
