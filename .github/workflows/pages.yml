@@ -6,6 +6,8 @@ on:
     paths:
       - "index.html"
       - "recuperar.html"
+      - "passe.html"
+      - "passe/**"
       - "js/**"
       - "css/**"
       - "img/**"
