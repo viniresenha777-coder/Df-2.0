@@ -346,11 +346,15 @@ function drawHubPanel(natal) {
     ctx.strokeStyle = "#5a4a2a"; ctx.lineWidth = 2; ctx.stroke();
   }
   pollSaleMail();
-  const links = [["Mochila e equipamento", "pack"], ["Atributos", "stats"], ["Objetivos", "obj"], ["Correio", "saleMail"]];   // o mapa continua na tecla N
+  const links = [["Mochila e equipamento", "pack"], ["Atributos", "stats"], ["Objetivos", "obj"], ["Correio", "saleMail"], ["Amigos", "friends"]];   // o mapa continua na tecla N
   links.forEach(([label, m], i) => {
     const ly = 64 + i * 17, hov = mouse.x >= px + 10 && mouse.x <= px + 180 && mouse.y >= ly - 12 && mouse.y <= ly + 4;
     txt(label, px + 12, ly, 12, hov ? "#ffd96a" : "#f2eedc", "left", true);
-    regClick(px + 10, ly - 12, 170, 16, () => { game.menu = m; game.cur = 0; if (m === "creditshop") openCreditShop(); if (m === "map") game.mapSel = { cx: world.cell.cx, cy: world.cell.cy }; if (m === "obj") game.oscroll = 0; });
+    regClick(px + 10, ly - 12, 170, 16, () => {
+      if (m === "friends") { openFriends(); return; }
+      game.menu = m; game.cur = 0;
+      if (m === "obj") game.oscroll = 0;
+    });
   });
   const skin = SKINS[save.skin] || SKINS[0];
   // coluna da direita: nome, nível, XP, dinheiro e créditos (de cima para baixo)

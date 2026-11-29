@@ -1,6 +1,6 @@
 "use strict";
 
-const market = { vendaveis: 0, rows: [], tab: "comprar", page: 0, filter: "all", filterOpen: false, filterOffset: 0, error: "", loading: false, confirm: null };
+const market = { vendaveis: 0, rows: [], tab: "comprar", page: 0, filter: "all", filterOpen: false, filterOffset: 0, error: "", loading: false, confirm: null, seller: null };
 const MARKET_MAX_PRICE = 999999999;
 
 const MARKET_FILTERS = [
@@ -87,6 +87,7 @@ function openMarket() {
   market.page = 0;
   market.confirm = null;
   market.aviso = null;
+  market.seller = null;
   marketRefresh();
 }
 
@@ -241,7 +242,7 @@ function marketAskPrice(row, qty) {
 
 function drawMarket() {
   menuFrame("Mercado Negro", `Dinheiro na mochila · ${bankMoney(game.money)}`, "mercado_bg");
-  const locked = game.marketBusy || !!game.input || !!market.confirm || !!market.aviso;
+  const locked = game.marketBusy || !!game.input || !!market.confirm || !!market.aviso || !!market.seller;
   const tabs = [["comprar", "Comprar"], ["vender", "Anunciar"], ["meus", "Meus anúncios"]];
   tabs.forEach(([key, label], i) => btn(60 + i * 132, 84, 122, 34, label, () => {
     market.tab = key;
@@ -273,7 +274,12 @@ function drawMarket() {
     ctx.fillStyle = UI_GLASS ? "rgba(20,19,14,0.78)" : "#27251e";
     ctx.fillRect(60, y, W - 120, 40);
     txt(marketItemName(row.item), 78, y + 25, 15, "#f2eedc", "left", true, published ? W / 2 - 160 : W - 390);
-    if (published) txt(row.vendedor || "—", W / 2 + 14, y + 25, 14, "#c6bda4", "center", true, 156);
+    if (published) {
+      const x = W / 2 - 64, canInspect = !!(row.vendedor && row.id) && !locked && !market.filterOpen;
+      const hover = canInspect && mouse.x >= x && mouse.x <= x + 156 && mouse.y >= y + 5 && mouse.y <= y + 35;
+      txt(row.vendedor || "—", W / 2 + 14, y + 25, 14, hover ? "#ffd96a" : "#c6bda4", "center", true, 156);
+      if (canInspect) regClick(x, y + 5, 156, 30, () => { market.seller = { row, busy: false, status: "" }; });
+    }
     if (row.price) txt(bankMoney(row.price), W - 214, y + 25, 15, "#aad279", "right", true);
     const action = market.tab === "vender" ? "" : !row.meu ? "comprar" : row.state === "sold" ? "receber" : "cancelar";
     const label = { comprar: "Comprar", receber: "Receber", cancelar: "Cancelar" }[action] || "Definir preço";
@@ -291,6 +297,7 @@ function drawMarket() {
     drawMarketDropdown();
     return;
   }
+  if (market.seller) { drawMarketSeller(); return; }
   if (!game.input && !market.confirm && !market.aviso) return;
   ctx.fillStyle = "rgba(7,7,5,0.9)";
   if (market.aviso && !game.input) {
@@ -327,6 +334,25 @@ function drawMarket() {
     btn(W / 2 - 155, 310, 140, 33, "Voltar", () => { market.confirm = null; });
     btn(W / 2 + 15, 310, 140, 33, "Confirmar", () => marketTrade(action, { anuncio: row.id }), true);
   }
+}
+
+function drawMarketSeller() {
+  const seller = market.seller, { row } = seller, x = W / 2 - 255, y = 220;
+  ctx.fillStyle = "rgba(7,7,5,0.68)"; ctx.fillRect(0, 0, W, H);
+  regClick(0, 0, W, H, () => { market.seller = null; });
+  uiPanel(x, y, 510, seller.status ? 151 : 127, 9);
+  txt(row.vendedor, W / 2, y + 37, 19, "#f2eedc", "center", true, 466);
+  btn(x + 22, y + 63, 218, 36, "Inspecionar jogador", () => {
+    market.seller = null;
+    openPlayerInspection(row.id, row.vendedor);
+  }, true);
+  btn(x + 250, y + 63, 120, 36, seller.busy ? "Enviando…" : "Adicionar", async () => {
+    seller.busy = true;
+    try { seller.status = await fmSocial.addFriend(row.vendedor); }
+    finally { seller.busy = false; }
+  }, false, row.meu || seller.busy);
+  btn(x + 380, y + 63, 108, 36, "Voltar", () => { market.seller = null; });
+  if (seller.status) txt(seller.status, W / 2, y + 128, 13, "#ffd96a", "center", false, 466);
 }
 
 const MARKET_VISIBLE = 5;

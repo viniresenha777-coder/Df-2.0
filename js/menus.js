@@ -7,6 +7,7 @@
 // ---------- Teclas dentro dos menus ----------
 function menuKey(k) {
   if (game.menu === "market" && game.marketBusy) return;
+  if (game.menu === "market" && market.seller) { if (k === "escape") market.seller = null; return; }
   if (game.menu === "pack" && INV.fmBagPicker) {
     if (k === "escape") fmSetBagPicker(false);
     return;
@@ -32,6 +33,7 @@ function menuKey(k) {
   if (game.menu === "admin") { if (!canUseAdmin()) { game.menu = null; game.input = null; return; } adminKey(k); return; }
   if (game.menu === "name") { nameKey(k); return; }
   if (game.menu === "friends") { friendsKey(k); return; }
+  if (game.menu === "inspectPlayer") { if (k === "escape") closePlayerInspection(); return; }
   if (game.menu === "messages") { messagesKey(k); return; }
   if (game.menu === "prof") { profKey(k); return; }
   if (game.menu === "junk") { junkKey(k); return; }
@@ -1455,6 +1457,7 @@ function drawMenu() {
   else if (game.menu === "travel") drawTravel();
   else if (game.menu === "map") drawMap();
   else if (game.menu === "friends") drawFriends();
+  else if (game.menu === "inspectPlayer") drawPlayerInspection();
   else if (game.menu === "messages") drawMessages();
   else if (game.menu === "pack") drawInventory();
   else if (game.menu === "craft") drawCraft();
@@ -1957,6 +1960,7 @@ function drawMap() {
   txt("Amarelo = você  ·  Azul = jogador online  ·  Verde = amigo", gx, ly + 81, 11, "#a9a58f");
   // área escolhida
   const sel = cellAt(game.mapSel.cx, game.mapSel.cy), lx = 540;
+  let rosterY = 430;
   const sectorOnline = fmSocial.online().filter(p => p.cx === game.mapSel.cx && p.cy === game.mapSel.cy);
   txt("ONLINE: " + sectorOnline.length + (sectorOnline.length ? " · " + sectorOnline.map(p => p.name).join(", ") : ""), lx, 87, 12, "#73ceff", "left", true, 370);
   if (!sel) {
@@ -1999,15 +2003,16 @@ function drawMap() {
       ctx.fillStyle = ra.color; ctx.fillRect(lx + 76, yy + 3, 220 * pc, 10);
       txt(`${Math.round(pc * 100)}%`, lx + 304, yy + 12, 11, "#c9c4ad");
     });
+    rosterY = Math.max(rosterY, y + RARITY.length * 18 + 15);
   }
-  drawMapPlayers(gx, ly + 82);
-  hint(canUseAdmin() ? "Clique numa área para teletransportar · clique num jogador para ir até ele ou banir · N, E ou Esc fecha"
-                     : "Clique ou WASD/setas escolhem a área · C volta para onde você está · N, E ou Esc fecha");
+  drawMapPlayers(lx, Math.min(rosterY, 500));
+  hint(canUseAdmin() ? "Clique numa área para teletransportar · clique num jogador para abrir as ações · N, E ou Esc fecha"
+                     : "Clique num jogador para inspecionar · C volta para a sua área · N, E ou Esc fecha");
   drawMapAsk();
 }
 
 // ---------- Mapa: jogadores online (rolagem com a roda do mouse) e ações do administrador ----------
-const MAP_PL = { x: 34, y: 0, w: 470, h: 0, rowH: 19, scroll: 0 };
+const MAP_PL = { x: 540, y: 0, w: 382, h: 0, rowH: 19, scroll: 0 };
 function mapPlayers() {
   const list = fmSocial.online().slice().sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
   return [{ uid: null, name: save.name || "Você", cx: world.cell.cx, cy: world.cell.cy, inside: !!game.inside, me: true }, ...list];
@@ -2022,12 +2027,15 @@ function drawMapPlayers(x, y) {
   ctx.save(); ctx.beginPath(); ctx.rect(P.x, P.y, P.w, P.h); ctx.clip();
   list.slice(P.scroll, P.scroll + vis).forEach((p, i) => {
     const ry = P.y + 3 + i * P.rowH;
-    const hov = !p.me && canUseAdmin() && !game.mapAsk && mouse.x >= P.x && mouse.x <= P.x + P.w - 12 && mouse.y >= ry && mouse.y < ry + P.rowH;
+    const hov = !p.me && !game.mapAsk && mouse.x >= P.x && mouse.x <= P.x + P.w - 12 && mouse.y >= ry && mouse.y < ry + P.rowH;
     if (hov) { ctx.fillStyle = "rgba(115,206,255,0.14)"; ctx.fillRect(P.x + 2, ry, P.w - 14, P.rowH - 1); }
     const friend = !p.me && fmSocial.isFriend(p.uid), where = cellAt(p.cx, p.cy);
-    txt(p.me ? `${p.name} (você)` : p.name, P.x + 10, ry + 14, 12, p.me ? "#ffd96a" : friend ? "#8fe0a8" : "#e5e0c8", "left", true, 200);
-    txt(`${cellCode(p.cx, p.cy)}${where ? " · " + where.name : ""}${p.inside ? " · em prédio" : ""}`, P.x + 220, ry + 14, 11, "#a9a58f", "left", false, 230);
-    if (!p.me && canUseAdmin()) regClick(P.x, ry, P.w - 12, P.rowH, () => { game.mapAsk = { kind: "player", p }; });
+    txt(p.me ? `${p.name} (você)` : p.name, P.x + 10, ry + 14, 12, p.me ? "#ffd96a" : friend ? "#8fe0a8" : "#e5e0c8", "left", true, 148);
+    txt(`${cellCode(p.cx, p.cy)}${where ? " · " + where.name : ""}${p.inside ? " · em prédio" : ""}`, P.x + 168, ry + 14, 11, "#a9a58f", "left", false, 196);
+    if (!p.me && !game.mapAsk) regClick(P.x, ry, P.w - 12, P.rowH, () => {
+      if (canUseAdmin()) game.mapAsk = { kind: "player", p };
+      else openPlayerInspection(p.uid, p.name);
+    });
   });
   ctx.restore();
   if (max > 0) {                                        // barra de rolagem
@@ -2065,7 +2073,8 @@ function drawMapAsk() {
     const p = a.p, { px, py, pw, ph } = box(560, 218, "#d4af37");
     txt(p.name, W / 2, py + 34, 20, "#e5e0c8", "center", true, pw - 30);
     txt(`Está em ${cellCode(p.cx, p.cy)}${p.inside ? " (dentro de prédio)" : ""}`, W / 2, py + 56, 12, "#a9a58f", "center");
-    btn(px + 20, py + 70, pw - 40, 32, "Teletransportar até ele", () => { game.mapAsk = null; admTeleportPlayer(p); }, true);
+    btn(px + 20, py + 70, 254, 32, "Inspecionar jogador", () => { game.mapAsk = null; openPlayerInspection(p.uid, p.name); });
+    btn(px + 286, py + 70, 254, 32, "Teletransportar até ele", () => { game.mapAsk = null; admTeleportPlayer(p); }, true);
     txt("Banir por:", px + 20, py + 128, 13, "#e05a4a", "left", true);
     const bw = (pw - 40 - 4 * 8) / 5;
     BAN_DAYS.forEach(([d, label], i) => btn(px + 20 + i * (bw + 8), py + 138, bw, 30, label, () => { game.mapAsk = { kind: "ban", p, d, label }; }));

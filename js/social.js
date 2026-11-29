@@ -341,7 +341,8 @@ const fmSocial = (() => {
       if (candidate.length < 3) throw new Error("Digite o nome do jogador.");
       const client = db(), uid = myself();
       if (!client || !uid) throw new Error("Você precisa estar conectado.");
-      const res = await client.from("fm_perfis").select("jogador,nome").ilike("nome", candidate).limit(20);
+      const exactPattern = candidate.replace(/[\\%_]/g, "\\$&");
+      const res = await client.from("fm_perfis").select("jogador,nome").ilike("nome", exactPattern).limit(20);
       if (res.error) throw new Error("Não foi possível pesquisar jogadores.");
       const match = (res.data || []).find(p => p.nome.toLocaleLowerCase("pt-BR") === candidate.toLocaleLowerCase("pt-BR"));
       if (!match) throw new Error("Jogador não encontrado. Confira o nome exato.");
@@ -366,6 +367,15 @@ const fmSocial = (() => {
     await refreshFriends();
     return "Amizade aceita!";
   }
+  async function inspect(id, fromMarket) {
+    const client = db();
+    if (!client || !myself()) throw new Error("Entre no jogo para inspecionar um jogador.");
+    const request = fromMarket ? client.rpc("fm_inspecionar_vendedor", { p_anuncio: id })
+      : client.rpc("fm_inspecionar_jogador", { p_jogador: id });
+    const { data, error } = await withTimeout(request, 5000);
+    if (error) throw error;
+    return data;
+  }
   async function stop() {
     if (timer) clearInterval(timer);
     if (healthTimer) { clearInterval(healthTimer); healthTimer = null; }
@@ -383,7 +393,7 @@ const fmSocial = (() => {
     } catch (_) { /* perder a conexão nunca impede o jogador de sair */ }
   }
   return { start, stop, claimName, online, inSector, friendList, isFriend, sendShot,
-    refreshFriends, addFriend, acceptFriend, location, sameLocation, refreshLocation, mySectorSince: () => sectorSince };
+    refreshFriends, addFriend, acceptFriend, inspect, location, sameLocation, refreshLocation, mySectorSince: () => sectorSince };
 })();
 
 // Jogadores remotos visíveis nas ruas. Personagens desenhados com a aparência
@@ -535,6 +545,7 @@ async function friendsAccept(id) {
 function openFriends() {
   game.paused = false;
   game.menu = "friends"; game.friendDraft = ""; game.friendStatus = "";
+  game.friendPage = game.onlinePage = 0;
   fmSocial.refreshFriends().catch(() => { game.friendStatus = "Não foi possível atualizar a lista."; });
 }
 function drawFriends() {
@@ -552,17 +563,104 @@ function drawFriends() {
   txt((game.friendDraft || "") + (Math.floor(performance.now() / 550) % 2 ? "|" : ""), mx + 14, 205, 20, "#ffd96a", "left", true, 530);
   btn(632, 174, 250, 48, game.friendBusy ? "Enviando..." : "Adicionar (Enter)", friendsAdd, true, !!game.friendBusy);
   if (game.friendStatus) txt(game.friendStatus, mx, 247, 13, "#ffd96a", "left", false, 820);
-  txt("AMIGOS E SOLICITAÇÕES", mx, 291, 15, "#e5e0c8", "left", true);
-  if (!names.length) txt("Você ainda não tem amigos. Digite um nome acima para enviar convite.", mx, 322, 13, "#a9a58f");
-  names.slice(0, 7).forEach((f, i) => {
-    const y = 304 + i * 32;
-    ctx.fillStyle = i % 2 ? "#191b17" : "#25251f"; rr(mx, y, 824, 29, 4); ctx.fill();
-    txt(f.name, mx + 10, y + 20, 13, f.online ? "#8fe0a8" : "#e5e0c8", "left", true, 280);
-    const status = f.status === "aceito" ? (f.online ? "ONLINE · amigo" : "OFFLINE · amigo") : f.incoming ? "Pedido recebido" : "Convite enviado";
-    txt(status, mx + 320, y + 20, 12, "#c9c4ad");
-    if (f.status === "pendente" && f.incoming) btn(mx + 674, y + 1, 140, 26, "Aceitar", () => friendsAccept(f.id), true);
-  });
-  const onlineNames = online.slice(0, 5).map(p => p.name).join(" · ");
-  txt("Conectados: " + (onlineNames || "nenhum outro jogador online"), mx, 547, 12, "#73ceff", "left", false, 835);
+  drawInspectionList(mx, "AMIGOS E SOLICITAÇÕES", names.map(f => ({
+    name: f.name, status: f.status === "aceito" ? (f.online ? "Online" : "Offline") : f.incoming ? "Pedido recebido" : "Convite enviado",
+    action: f.status === "aceito" ? () => openPlayerInspection(f.otherId, f.name) : f.incoming ? () => friendsAccept(f.id) : null,
+    button: f.status === "aceito" ? "Inspecionar" : "Aceitar",
+  })), "friendPage", "Nenhuma amizade ou solicitação.");
+  drawInspectionList(480, "JOGADORES CONECTADOS", online.map(p => ({
+    name: p.name, button: "Inspecionar", action: () => openPlayerInspection(p.uid, p.name),
+  })), "onlinePage", "Nenhum outro jogador online.");
   hint("Digite o nome e pressione Enter · Esc fecha");
+}
+
+function drawInspectionList(x, label, rows, pageKey, empty) {
+  const perPage = 6, lastPage = Math.max(0, Math.ceil(rows.length / perPage) - 1);
+  const page = clamp(game[pageKey] || 0, 0, lastPage);
+  txt(label, x, 291, 15, "#e5e0c8", "left", true);
+  if (!rows.length) txt(empty, x, 323, 13, "#a9a58f");
+  rows.slice(page * perPage, (page + 1) * perPage).forEach((row, i) => {
+    const y = 304 + i * 34;
+    ctx.fillStyle = i % 2 ? "#191b17" : "#25251f"; rr(x, y, 402, 31, 4); ctx.fill();
+    txt(row.name, x + 10, y + 21, 14, "#e5e0c8", "left", true, 161);
+    if (row.status) txt(row.status, x + 175, y + 21, 12, "#c9c4ad", "left", false, 112);
+    if (row.action) {
+      if (row.button === "Inspecionar") regClick(x, y, 294, 31, row.action);
+      btn(x + 294, y + 1, 106, 29, row.button, row.action);
+    }
+  });
+  if (lastPage) {
+    btn(x, 516, 38, 28, "‹", () => { game[pageKey] = page - 1; }, false, page === 0);
+    txt(`${page + 1} / ${lastPage + 1}`, x + 65, 536, 13, "#e5e0c8", "center");
+    btn(x + 91, 516, 38, 28, "›", () => { game[pageKey] = page + 1; }, false, page === lastPage);
+  }
+}
+
+async function openPlayerInspection(id, name, from = game.menu) {
+  const current = { id, name, from, pending: true };
+  game.playerInspection = current;
+  game.menu = "inspectPlayer";
+  try {
+    current.data = await fmSocial.inspect(id, from === "market");
+    if (!current.data) current.error = "Ficha indisponível para este jogador.";
+  } catch (_) {
+    current.error = "Não foi possível carregar a ficha do jogador.";
+  } finally {
+    current.pending = false;
+  }
+}
+
+function closePlayerInspection() {
+  const from = game.playerInspection?.from;
+  game.playerInspection = null;
+  game.menu = from;
+}
+
+function drawPlayerInspection() {
+  const current = game.playerInspection;
+  if (!current) return;
+  const data = current.data;
+  menuFrame("Inspecionar jogador", data?.nome || current.name);
+  btn(766, 89, 116, 31, "Voltar", closePlayerInspection);
+  if (current.pending || current.error) {
+    txt(current.error || "Carregando ficha…", 480, 296, 18, "#e5e0c8", "center");
+    if (current.error) btn(402, 320, 156, 36, "Tentar novamente", () => openPlayerInspection(current.id, current.name, current.from));
+    return;
+  }
+  const clothes = clothingClean(data.roupas), vest = Number.isInteger(data.colete) ? VESTS[data.colete] : null;
+  uiPanel(58, 142, 316, 389, 8);
+  uiPanel(392, 142, 490, 389, 8);
+  if (!PORTRAIT.base) { PORTRAIT.base = portraitImg("portrait"); PORTRAIT.mask = portraitImg("portrait_mask"); }
+  const base = PORTRAIT.base;
+  if (portraitReady(base)) {
+    const scale = 350 / base.naturalHeight, width = PORTRAIT_FW * scale, x = 216 - width / 2;
+    const drawFrame = img => ctx.drawImage(img, 0, 0, PORTRAIT_FW, base.naturalHeight, x, 160, width, 350);
+    drawFrame(base);
+    for (const id of gearOrder(survivorGear(clothes, data.mostrar_colete && vest?.wear), false)) {
+      const img = portraitGearImg(id);
+      if (portraitReady(img)) drawFrame(img);
+    }
+  }
+  txt("ARMAS EQUIPADAS", 414, 174, 15, "#e5e0c8", "left", true);
+  for (let i = 0; i < 3; i++) {
+    const id = data.armas?.[i], weapon = id && Object.hasOwn(WDEF, id) ? WDEF[id] : null;
+    const y = 186 + i * 54;
+    ctx.fillStyle = "#25251f"; rr(412, y, 450, 47, 5); ctx.fill();
+    txt(String(i + 1), 427, y + 29, 13, "#a9a58f");
+    const icon = weapon && weaponIcon(weapon);
+    if (icon) {
+      const scale = Math.min(83 / icon.naturalWidth, 32 / icon.naturalHeight);
+      const w = icon.naturalWidth * scale, h = icon.naturalHeight * scale;
+      ctx.drawImage(icon, 484 - w / 2, y + 23.5 - h / 2, w, h);
+    }
+    txt(weapon?.name || "Vazio", 538, y + 29, 15, weapon ? "#eedab2" : "#a9a58f", "left", true, 306);
+  }
+  txt("SALDO NO BANCO", 414, 373, 14, "#d2c5a4", "left", true);
+  txt(bankMoney(data.banco), 862, 373, 19, "#a5d27a", "right", true, 240);
+  txt("ROUPA E EQUIPAMENTO", 414, 406, 14, "#e5e0c8", "left", true);
+  const pieces = CLOTHING_KINDS.map(kind => clothingGet(kind, clothes)?.name).filter(Boolean);
+  if (vest) pieces.push(vest.name);
+  if (!pieces.length) txt("Nenhuma peça equipada", 414, 432, 14, "#a9a58f");
+  pieces.forEach((name, i) => txt(name, 414 + (i % 2) * 225, 432 + Math.floor(i / 2) * 24, 14, "#d9d0b9", "left", false, 217));
+  hint(current.from === "market" ? "Esc volta para o Mercado Negro" : "Esc volta para a lista de jogadores");
 }

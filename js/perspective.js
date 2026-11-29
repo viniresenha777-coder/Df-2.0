@@ -358,17 +358,18 @@ function tintedSheet(pose) {
 // acessórios de cabeça que vêm com o personagem e que uma peça do guarda-roupa substitui
 const STEVE_ONLY = true;
 const SKIN_HAT_IDS = ["helmet", "helmet2", "headset"], SKIN_MASK_IDS = ["balaclava", "gasmask", "ballistic", "shemagh"];
+function survivorGear(equipment, suit) {
+  const wear = kind => clothingLayer(kind, equipment);
+  const cape = wear("cape"), mask = wear("mask");
+  const pants = wear("pants") || (suit ? "cl_pants_cargo" : null);
+  return [wear("boots"), pants, wear("jacket"), suit, cape, mask && cape === "cape_hood" ? mask + "_capuz" : mask].filter(Boolean);
+}
 function playerGear() {
   // personagem único (Mixamo/Character Creator) só com a roupa dele: sem camadas de roupa/colete/mochila/acessório
   // enquanto o sistema de roupas é refeito; só a capa 3D da aba Roupas (as listas abaixo continuam para a reconstrução)
   const wear = (k) => (typeof clothingLayer === "function" ? clothingLayer(k) : null);
   if (STEVE_ONLY) {
-    // máscara + capa com capuz: camada da máscara já recortada pelo capuz (gear/<máscara>_capuz_<pose>.png)
-    const cape = wear("cape"), mask = wear("mask");
-    // moletom (jaqueta 3D) por baixo da capa e da máscara
-    // colete vestido (Natalino): sem calça equipada, a calça cargo vai por baixo e cobre o quadril
-    const suit = vestWearLayer(), pants = wear("pants") || (suit ? "cl_pants_cargo" : null);
-    return [wear("boots"), pants, wear("jacket"), suit, cape, mask && cape === "cape_hood" ? mask + "_capuz" : mask].filter(Boolean);
+    return survivorGear(save.clothing, vestWearLayer());
   }
   const list = [];
   const hat = wear("hat"), mask = wear("mask");
