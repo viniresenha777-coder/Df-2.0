@@ -150,7 +150,7 @@ function rollLoot(table, zone) {
   const imd = lootImplantDrop(t, zone, 2, vipActive() ? 1 : 0);
   if (imd) special.push(imd);
   if (t.weapon && Math.random() < vestChance(t)) special.push(lootVest(zone));
-  const bonusCredit = table !== "body" && table !== "trash" && Math.random() >= 0.98;
+  const bonusCredit = false; // Drop de créditos desativado; saldos e demais recompensas preservados.
   // Componentes e blueprints conservam seus sorteios e ocupam o mesmo espaço do item principal.
   const bonuses = [...implantPartsDrop(table, t, zone), ...blueprintDrop(table, zone)];
   let item = null;
