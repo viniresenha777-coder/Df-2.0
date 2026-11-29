@@ -31,15 +31,84 @@ function show(title, markup) {
   dialog.showModal();
 }
 
-async function ligarCompras(catalog) {
-  const checkout = criarCheckout();
+function loginPasse(checkout, depoisDeEntrar) {
+  show('Entrar na conta do jogo', `<form id="login-passe">
+    <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
+    <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Entrar</button><p role="status"></p>
+  </form>`);
+  const form = $('#login-passe');
+  const submit = form.querySelector('button');
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    const fields = new FormData(form);
+    form.elements.senha.value = '';
+    try {
+      await checkout.entrar(String(fields.get('email')).trim(), String(fields.get('senha')));
+      await depoisDeEntrar();
+      if (form.isConnected) dialog.close();
+    } catch (erro) {
+      form.querySelector('[role="status"]').textContent = erro.message;
+      submit.disabled = false;
+    }
+  });
+}
+
+function ligarAbates(catalog, checkout) {
+  const contador = $('#abates-passe');
+  const barra = $('#progresso .progress-track');
+  const status = $('#abates-status');
+  const entrar = $('#entrar-progresso');
+  const metaCatalogo = Math.max(...catalog.metas);
+  let consulta = 0;
+
+  async function atualizar() {
+    const pedido = ++consulta;
+    let abates, meta = metaCatalogo, mensagem, precisaEntrar = false;
+    try {
+      const dados = await checkout.abates();
+      if (!dados) {
+        precisaEntrar = true;
+        mensagem = 'Entre na conta do jogo para ver seus abates.';
+      } else if (!dados.ativa) {
+        mensagem = 'A temporada está inativa.';
+      } else {
+        if (!Number.isSafeInteger(dados.abates) || dados.abates < 0) throw new Error();
+        abates = dados.abates;
+        if (Number.isSafeInteger(dados.meta) && dados.meta > 0) meta = dados.meta;
+        mensagem = 'Zumbis abatidos na temporada';
+      }
+    } catch {
+      mensagem = 'Não foi possível consultar os abates agora.';
+    }
+    if (pedido !== consulta) return;
+    contador.textContent = `${abates == null ? '—' : br(abates)} / ${br(meta)}`;
+    barra.style.setProperty('--abates', `${Math.min(100, (abates ?? 0) / meta * 100)}%`);
+    status.textContent = mensagem;
+    status.hidden = precisaEntrar;
+    entrar.hidden = !precisaEntrar;
+  }
+
+  entrar.addEventListener('click', () => loginPasse(checkout, atualizar));
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) void atualizar();
+  });
+  setInterval(() => {
+    if (!document.hidden) void atualizar();
+  }, 30_000);
+  void atualizar();
+  return atualizar;
+}
+
+async function ligarCompras(catalog, checkout, atualizarAbates) {
   const buttons = [...document.querySelectorAll('[data-comprar]')];
   const status = $('#status');
   let estado = null;
   let ocupado = false;
   const aberto = await checkout.aberto();
   if (!aberto) return;
-  $('#progresso strong').textContent = 'Compras disponíveis';
 
   function atualizar() {
     const saldo = estado?.saldo_creditos;
@@ -53,34 +122,25 @@ async function ligarCompras(catalog) {
   }
 
   for (const button of buttons) {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', async () => {
       if (ocupado) return;
       if (!estado) {
-        show('Entrar na conta do jogo', `<form id="login-passe">
-          <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
-          <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
-          <button type="submit">Entrar</button><p role="status" id="login-passe-status"></p>
-        </form>`);
-        const form = $('#login-passe');
-        form.addEventListener('submit', async event => {
-          event.preventDefault();
-          if (ocupado) return;
-          ocupado = true;
-          const submit = form.querySelector('button');
-          submit.disabled = true;
-          const fields = new FormData(form);
-          form.elements.senha.value = '';
-          try {
-            estado = await checkout.entrar(String(fields.get('email')).trim(), String(fields.get('senha')));
-            dialog.close();
-            status.textContent = 'Escolha o passe que deseja comprar.';
-          } catch (erro) {
-            form.querySelector('[role="status"]').textContent = erro.message;
-            submit.disabled = false;
-          } finally {
-            ocupado = false;
-            atualizar();
-          }
+        ocupado = true;
+        try {
+          estado = await checkout.situacao();
+        } catch {
+          // A sessão de compras pode ainda não existir.
+        } finally {
+          ocupado = false;
+          atualizar();
+        }
+      }
+      if (!estado) {
+        loginPasse(checkout, async () => {
+          await atualizarAbates();
+          estado = await checkout.situacao();
+          status.textContent = 'Escolha o passe que deseja comprar.';
+          atualizar();
         });
         return;
       }
@@ -163,7 +223,9 @@ try {
   if (!response.ok) throw new Error('Catálogo indisponível');
   const catalog = await response.json();
   render(catalog);
-  void ligarCompras(catalog);
+  const checkout = criarCheckout();
+  const atualizarAbates = ligarAbates(catalog, checkout);
+  void ligarCompras(catalog, checkout, atualizarAbates);
 } catch {
   $('#status').textContent = 'Não foi possível carregar o Passe. Atualize a página para tentar novamente.';
 }

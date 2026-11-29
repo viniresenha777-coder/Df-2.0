@@ -33,6 +33,7 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
 .pass-poster .progresso strong { font-size:1.26cqw; color:white; }
 .pass-poster .progresso div > span[aria-hidden] { color:#ffcf59; font-size:1.28cqw; margin-right:.4cqw; }
 .pass-poster .progresso small { color:#eae2d3; font-size:.88cqw; }
+.pass-poster #entrar-progresso { justify-self:start; padding:.12cqw .35cqw; font-size:.88cqw; }
 .progress-track { width:100%; height:.56cqw; border:1px solid #b8a69c; border-radius:30px; background:#26232b; overflow:hidden; }
 .progress-track span { display:block; width:var(--abates,0%); height:100%; background:linear-gradient(90deg,#985022,#ffd366); transition:width .55s ease-out; }
 @media(prefers-reduced-motion:reduce) { .progress-track span { transition:none; } }
