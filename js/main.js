@@ -319,7 +319,7 @@ function update(dt) {
   if (game.quitting) return;
   if (game.over || game.shop || game.menu || game.found || game.paused || game.trans || game.hub) player.glockBurstLeft = 0;
   if (game.updateSaving) return;
-  if (game.trans) { transTick(dt); return; }
+  if (game.trans) return;
   if (game.over || game.shop || game.menu || game.found) return;
   if (game.paused) {
     if (!game.trans && !game.hub && !fmWorld.isFollower()) wanderDuringPause(dt);
@@ -513,7 +513,6 @@ function draw() {
     if (game.found && game.menu !== "pack") drawFound();
     if (game.banner && !game.menu && !game.shop) { const a = Math.min(1, game.banner.t / 500); ctx.globalAlpha = a; ctx.fillStyle = "rgba(8,9,7,0.82)"; rr(566 - 190, 57, 380, 28, 6); ctx.fill(); txt(game.banner.text, 566, 77, 18, game.banner.gold ? "#ffd96a" : "#e5e0c8", "center", true); ctx.globalAlpha = 1; }
     if (game.msgT > 0 && !game.menu && !game.shop) { ctx.globalAlpha = Math.min(1, game.msgT / 300); txt(game.msg, 566, H - 30, 14, "#ffd96a", "center", true, 560); ctx.globalAlpha = 1; }
-    drawTransition();
     return;
   }
   const sh = game.shake > 0.3 ? game.shake : 0;
@@ -587,7 +586,6 @@ function drawUiLayer() {
   if (game.paused && !game.over && !game.menu && !game.shop) drawPause();
   if (game.over) drawGameOver();
   if (game.quitting) drawQuitScreen();
-  drawTransition();
 }
 
 // ---------- Laço principal ----------

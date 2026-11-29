@@ -5,75 +5,61 @@ const vm = require('node:vm');
 const { test } = require('node:test');
 
 const world = fs.readFileSync(path.join(__dirname, '../js/world.js'), 'utf8');
-const loading = world.slice(world.indexOf('function startLocationLoad('), world.indexOf('function locationName('));
+const loading = world.slice(world.indexOf('async function startLocationLoad('), world.indexOf('function locationName('));
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-function scenario(preSaveOk = true) {
-  let now = 0;
-  let resolveTexture;
-  const texture = new Promise(resolve => { resolveTexture = resolve; });
+function scenario() {
   const events = [];
+  const saves = [];
   const game = { inside: null, hub: false };
   const keys = { e: true, w: true };
   const mouse = { down: true };
-  const context = vm.createContext({ game, keys, mouse, console, performance: { now: () => now },
-    updateCam() {}, checkpoint: reason => { events.push(reason); return Promise.resolve(preSaveOk); },
-    toast: message => events.push(message), W: 960, H: 600,
-    ctx: { save() {}, restore() {}, fillRect() {} }, clamp: v => v, txt() {} });
+  const context = vm.createContext({
+    game, keys, mouse, console, updateCam() {},
+    checkpoint: reason => {
+      events.push(reason);
+      return new Promise(resolve => { saves.push(resolve); });
+    },
+    toast: message => events.push(message)
+  });
   vm.runInContext(loading, context);
-  context.locationTexturesReady = () => texture;
-  const step = (delta) => { now += delta; context.transTick(delta); context.drawTransition(); };
-  return { game, keys, mouse, events, start: context.startLocationLoad, step, resolveTexture };
+  return { game, keys, mouse, events, saves, start: context.startLocationLoad };
 }
 
-test('salva origem e destino, bloqueia duplicatas e espera o mínimo de três segundos', async () => {
+test('salva origem e destino e bloqueia duplicatas sem esperar temporizador nem imagens', async () => {
   const s = scenario();
-  s.start('Casa', () => { s.events.push('montou destino'); }, 'entrada no prédio');
-  s.start('Duplicada', () => assert.fail('segunda transição executada'));
+  const transition = s.start(() => { s.events.push('montou destino'); }, 'entrada no prédio');
+  await s.start(() => assert.fail('segunda transição executada'));
   assert.equal(s.keys.e, false);
   assert.equal(s.keys.w, false);
   assert.equal(s.mouse.down, false);
-  s.step(140);
-  assert.deepEqual(s.events, []);
-  s.step(1);
+  assert.deepEqual(s.events, ['antes da transição']);
+  s.saves[0](true);
   await flush();
-  assert.deepEqual(s.events, ['antes da transição', 'montou destino']);
-  s.step(1);
-  s.step(1);
-  s.resolveTexture();
-  await flush();
-  assert.equal(s.events.at(-1), 'entrada no prédio');
-  s.step(2996);
-  assert.equal(s.game.trans.phase, 'ready');
-  s.step(1);
-  assert.equal(s.game.trans.phase, 'in');
-  s.step(230);
+  assert.deepEqual(s.events, ['antes da transição', 'montou destino', 'entrada no prédio']);
+  assert.equal(s.game.trans, true);
+  await s.start(() => assert.fail('duplicata enquanto o destino está salvando'));
+  s.saves[1](true);
+  await transition;
   assert.equal(s.game.trans, null);
 });
 
-test('mantém a tela além de três segundos quando ainda há textura pendente', async () => {
+test('avisa e libera o jogador se a posição de destino não for confirmada', async () => {
   const s = scenario();
-  s.start('Área vizinha', () => {});
-  s.step(140);
-  s.step(1);
+  const transition = s.start(() => {});
+  s.saves[0](true);
   await flush();
-  s.step(1);
-  s.step(5000);
-  assert.equal(s.game.trans.phase, 'finishing');
-  s.resolveTexture();
-  await flush();
-  s.step(1);
-  assert.equal(s.game.trans.phase, 'in');
+  s.saves[1](false);
+  await transition;
+  assert.equal(s.game.trans, null);
+  assert.match(s.events.at(-1), /nova posição ainda não foi confirmada/);
 });
 
 test('mantém o personagem na origem se o checkpoint inicial falhar', async () => {
-  const s = scenario(false);
-  s.start('Base', () => assert.fail('destino montado sem salvar a origem'));
-  s.step(140);
-  s.step(1);
-  await flush();
-  s.step(3000);
-  s.step(230);
+  const s = scenario();
+  const transition = s.start(() => assert.fail('destino montado sem salvar a origem'));
+  s.saves[0](false);
+  await transition;
   assert.equal(s.game.trans, null);
   assert.match(s.events.at(-1), /continua no local atual/);
 });

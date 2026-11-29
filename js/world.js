@@ -649,7 +649,7 @@ function trickleSpawn() {
   }
 }
 
-// ---------- Trocar de área (com transição de tela) ----------
+// ---------- Trocar de área ----------
 function gotoCell(cell, pos) {
   resetRows();
   if (!cell.w) cell.w = makeArea(cell);
@@ -702,85 +702,29 @@ function useAreaExit(exit) {
   const m = player.r + 3;
   const x = sx > 0 ? m + 24 : sx < 0 ? WORLD_W - m - 24 : player.x;
   const y = sy > 0 ? m + 24 : sy < 0 ? WORLD_H - m - 24 : player.y;
-  startLocationLoad(cell.code + " · " + cell.name, () => gotoCell(cell, { x, y }));
+  startLocationLoad(() => gotoCell(cell, { x, y }));
 }
-function startLocationLoad(label, load, saveReason = "troca de zona") {
+async function startLocationLoad(load, saveReason = "troca de zona") {
   if (game.trans) return;
-  game.trans = { label, load, saveReason, phase: "out", t: 0, painted: false, visibleSince: null };
+  game.trans = true;
   for (const k in keys) keys[k] = false;
   mouse.down = false;
   game.openWait = null;
-}
-function locationTexturesReady() {
-  // A primeira renderização do destino inicia os carregadores sob demanda.
-  // Também inicia as artes dos objetos e estruturas que estão fora da câmera.
-  if (!game.inside) {
-    for (const structure of world.estruturas || []) estrutImg(structure.id);
-    for (const model of world.models || []) modelImg(model.id);
-  }
-  const images = [
-    ...Object.values(PSHEET.sheets), ...Object.values(PSHEET.masks), ...Object.values(ZSHEET.sheets),
-    ...Object.values(MODEL_IMG), ...Object.values(ESTRUT_IMG), ...Object.values(CAR_STACK_IMG),
-    ...Object.values(GEAR_IMG), ...Object.values(ZDEATH), ...Object.values(ZATTACK),
-  ];
-  if (game.hub) images.push(FM_BASE_INTERIOR_BG, HUB_ART, HUB_NATAL);
-  // As artes com erro seguem os desenhos de reserva do jogo.
-  return Promise.allSettled(images.filter(image => image.src).map(image => image.decode()));
-}
-function transTick(dt) {
-  const tr = game.trans;
-  if (!tr) return;
-  tr.t += dt;
-  if (tr.phase === "out" && tr.t >= 140) tr.phase = "loading";
-  if (tr.phase === "loading" && tr.visibleSince !== null) {
-    tr.phase = "saving";
-    checkpoint("antes da transição").then(ok => {
-      if (game.trans !== tr) return;
-      if (!ok) {
-        tr.error = "Não foi possível salvar. Você continua no local atual.";
-        tr.phase = "ready";
-        return;
-      }
-      tr.load();
-      updateCam(0);
-      tr.painted = false;
-      tr.phase = "preparing";
-    }).catch(error => locationLoadFailed(tr, error));
-  }
-  if (tr.phase === "preparing" && tr.painted) {
-    tr.phase = "finishing";
-    (async () => {
-      await locationTexturesReady();
-      if (game.trans !== tr) return;
-      if (!await checkpoint(tr.saveReason)) tr.error = "A nova posição ainda não foi confirmada. Tente salvar o progresso novamente.";
-      if (game.trans === tr) tr.phase = "ready";
-    })().catch(error => locationLoadFailed(tr, error));
-  }
-  if (tr.phase === "ready" && performance.now() - tr.visibleSince >= 3000) {
-    tr.phase = "in"; tr.t = 0;
-  } else if (tr.phase === "in" && tr.t >= 230) {
+  try {
+    if (!await checkpoint("antes da transição")) {
+      toast("Não foi possível salvar. Você continua no local atual.");
+      return;
+    }
+    load();
+    updateCam(0);
+    if (!await checkpoint(saveReason))
+      toast("A nova posição ainda não foi confirmada. Tente salvar o progresso novamente.");
+  } catch (error) {
+    console.error("Falha na transição:", error);
+    toast("Não foi possível concluir a transição. Seu último checkpoint foi preservado.");
+  } finally {
     game.trans = null;
-    if (tr.error) toast(tr.error);
   }
-}
-function locationLoadFailed(tr, error) {
-  if (game.trans !== tr) return;
-  console.error("Falha na transição:", error);
-  tr.error = "Não foi possível concluir o carregamento. Seu último checkpoint foi preservado.";
-  tr.phase = "ready";
-}
-function drawTransition() {
-  const tr = game.trans;
-  if (!tr) return;
-  const alpha = tr.phase === "out" ? tr.t / 140 : tr.phase === "in" ? 1 - tr.t / 230 : 1;
-  ctx.save();
-  ctx.globalAlpha = clamp(alpha, 0, 1);
-  ctx.fillStyle = "#060706"; ctx.fillRect(0, 0, W, H);
-  txt("Carregando…", W / 2, H / 2 - 4, 25, "#e5e0c8", "center", true);
-  txt(tr.label, W / 2, H / 2 + 24, 15, "#b8b39d", "center");
-  ctx.restore();
-  tr.painted = true;
-  if (tr.phase === "loading" && tr.visibleSince === null) tr.visibleSince = performance.now();
 }
 
 function locationName(x, y) {

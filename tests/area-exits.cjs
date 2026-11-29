@@ -15,9 +15,9 @@ test('as quatro bordas mostram passagem válida e aguardam E', () => {
   const context = vm.createContext({ player, game, adm: {}, GRAY_LEVEL: 20, WORLD_W: 1000, WORLD_H: 800,
     H_STREETS: [[300, 500]], V_STREETS: [[400, 600]], world: { cell: { cx: 0, cy: 0 } },
     cellAt: (cx, cy) => ({ cx, cy, tier }), nearSpot: () => null,
-    startLocationLoad: (_, load) => { game.trans = true; load(); },
+    startLocationLoad: load => { game.trans = true; load(); },
     gotoCell: (cell, pos) => moves.push([cell.cx, cell.cy, pos.x, pos.y]) });
-  vm.runInContext(sources.world.slice(sources.world.indexOf('function streetExit('), sources.world.indexOf('function startLocationLoad(')), context);
+  vm.runInContext(sources.world.slice(sources.world.indexOf('function streetExit('), sources.world.indexOf('async function startLocationLoad(')), context);
   vm.runInContext(sources.interact.slice(sources.interact.indexOf('function interact()'), sources.interact.indexOf('  if (!s) return;', sources.interact.indexOf('function interact()'))) + '}', context);
 
   for (const [x, y, expected] of [[22, 400, [-1, 0, 961, 400]], [978, 400, [1, 0, 39, 400]],

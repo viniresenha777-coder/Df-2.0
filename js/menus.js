@@ -2012,7 +2012,7 @@ function admTeleportCell(cx, cy) {
   const c = cellAt(cx, cy);
   if (!c) { toast("Essa área não tem passagem"); return; }
   game.menu = null;
-  startLocationLoad(c.name, () => {
+  startLocationLoad(() => {
     if (game.inside) leaveHouseNow();
     gotoCell(c, { x: MID_X, y: MID_Y });
     toast(`Teletransportado para ${c.code}`);
@@ -2023,7 +2023,7 @@ function admTeleportPlayer(p) {
   const c = cellAt(p.cx, p.cy);
   if (!c) { toast("Não foi possível achar a área do jogador"); return; }
   game.menu = null;
-  startLocationLoad(c.name, () => {
+  startLocationLoad(() => {
     if (game.inside) leaveHouseNow();
     const m = /^house:(-?[\d.]+):(-?[\d.]+)/.exec(p.location || "");
     gotoCell(c, m ? (wd) => { const b = wd.buildings.find((b) => b.x === +m[1] && b.y === +m[2]); return b && b.door ? doorFront(b) : { x: MID_X, y: MID_Y }; }

@@ -261,7 +261,7 @@ function interact() {
   if (exit) { useAreaExit(exit); return; }
   const s = nearSpot();
   if (!s) return;
-  if (s.kind === "door") { startLocationLoad(s.house.name, () => enterHouse(s.house), "entrada no prédio"); return; }
+  if (s.kind === "door") { startLocationLoad(() => enterHouse(s.house), "entrada no prédio"); return; }
   if (s.kind === "exit") { leaveHouse(); return; }
   if (s.kind === "stairs") { changeFloor(s.dir); return; }
   if (s.kind === "survivor") { pickupSurvivor(s); return; }
@@ -716,7 +716,7 @@ function enterHouse(h) {
   else toast(`Você entrou: ${h.name}${fl > 1 ? ` · ${fl} ${h.def.under ? "níveis" : "andares"}` : ""}`);
 }
 function leaveHouse() {
-  startLocationLoad(world.cell.name, leaveHouseNow, "saída do prédio");
+  startLocationLoad(leaveHouseNow, "saída do prédio");
 }
 function leaveHouseNow() {
   game.floorPursuers = []; // perseguições pendentes não atravessam prédios.
@@ -743,7 +743,7 @@ function travelTo(id) {
   const cost = travelCost(id);
   if (game.money < cost) { toast(`A viagem custa $${cost} (dinheiro da mochila)`); return; }
   game.menu = null;
-  startLocationLoad(cell.name, () => {
+  startLocationLoad(() => {
     game.money -= cost; logMoney("Viagem", "posto " + id, -cost); stat("travels");
     game.inside = null;
     gotoCell(cell, (wd) => doorFront(wd.outposts[id]));
@@ -756,7 +756,7 @@ function travelTo(id) {
 function teleportZone(r) {
   r = clamp(r, 0, MAX_ZONE);
   const list = allCells().sort((a, b) => Math.abs(a.zone - r) - Math.abs(b.zone - r));
-  startLocationLoad(list[0].name, () => {
+  startLocationLoad(() => {
     if (game.inside) leaveHouseNow();
     gotoCell(list[0], { x: MID_X, y: MID_Y });
   });
