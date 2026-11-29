@@ -1,8 +1,9 @@
 // Fronteira Morta — compra de créditos com dinheiro real (Mercado Pago Checkout Pro: Pix e cartão).
 // Chamada pelo jogo com o token do jogador. Cria o pedido em fm_compras e a preferência no Mercado Pago;
-// os créditos só são liberados pelo webhook (fm-pagamento-webhook) quando o pagamento é aprovado.
+// os créditos são liberados após confirmação pelo webhook ou pela reconciliação agendada.
 // Segredo necessário (Edge Functions > Secrets): MP_ACCESS_TOKEN (TEST-... em teste, APP_USR-... em produção).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { adminKey, prazoDoPedido } from "../_shared/pagamentos.ts";
 
 const PACOTES: Record<string, { creditos: number; valor: number; nome: string }> = {
   // promoção de inauguração: 40% de desconto (preço cheio: 9,90 · 24,90 · 49,90 · 99,90)
@@ -18,12 +19,6 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
-function adminKey() {
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) return legacy;
-  try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default; } catch { return ""; }
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ erro: "metodo" }, 405);
@@ -40,19 +35,12 @@ Deno.serve(async (req) => {
   const token = Deno.env.get("MP_ACCESS_TOKEN") || "";
   if (!token) return json({ erro: "nao_configurado" }, 503);
 
-  // conferir na hora um pedido do próprio jogador (caso o webhook demore)
+  // Clientes antigos ainda consultam este endpoint. A rotina agendada verifica o provedor.
   if (body.verificar) {
-    const { data: c } = await admin.from("fm_compras").select("id,status,valor").eq("id", body.verificar).eq("jogador", jogador).maybeSingle();
+    const { data: c, error } = await admin.from("fm_compras").select("status").eq("id", body.verificar).eq("jogador", jogador).maybeSingle();
+    if (error) return json({ erro: "consulta" }, 502);
     if (!c) return json({ erro: "pedido" }, 404);
-    if (c.status !== "pendente") return json({ status: c.status });
-    const r = await fetch(`https://api.mercadopago.com/v1/payments/search?external_reference=${c.id}&sort=date_created&criteria=desc`, { headers: { Authorization: `Bearer ${token}` } });
-    const lista = r.ok ? (await r.json()).results || [] : [];
-    const ok = lista.find((p: any) => p.status === "approved" && p.currency_id === "BRL" && Math.abs(Number(p.transaction_amount) - Number(c.valor)) < 0.01);
-    if (ok) {
-      await admin.from("fm_compras").update({ status: "pago", pago_em: new Date().toISOString(), mp_pagamento: String(ok.id) }).eq("id", c.id).eq("status", "pendente");
-      return json({ status: "pago" });
-    }
-    return json({ status: "pendente" });
+    return json({ status: c.status });
   }
 
   const p = PACOTES[body.pacote || ""];
@@ -69,9 +57,10 @@ Deno.serve(async (req) => {
   if ((count || 0) >= 6) return json({ erro: "muitos_pedidos" }, 429);
 
   const { data: compra, error: ce } = await admin.from("fm_compras")
-    .insert({ jogador, pacote: body.pacote, creditos: p.creditos, valor: p.valor, status: "pendente" }).select("id").single();
+    .insert({ jogador, pacote: body.pacote, creditos: p.creditos, valor: p.valor, status: "pendente" }).select("id,criado_em").single();
   if (ce || !compra) return json({ erro: "pedido" }, 500);
 
+  const expira = prazoDoPedido(compra.criado_em);
   const pref = {
     items: [{ id: body.pacote, title: `Fronteira Morta · ${p.nome}`, description: "Créditos do jogo Fronteira Morta", category_id: "virtual_goods", quantity: 1, currency_id: "BRL", unit_price: p.valor }],
     external_reference: compra.id,
@@ -82,7 +71,9 @@ Deno.serve(async (req) => {
     statement_descriptor: "FRONTEIRAMORTA",
     payment_methods: { excluded_payment_types: [{ id: "ticket" }, { id: "atm" }], installments: 1 },
     expires: true,
-    expiration_date_to: new Date(Date.now() + 24 * 3600e3).toISOString(),
+    expiration_date_from: new Date(compra.criado_em).toISOString(),
+    expiration_date_to: expira,
+    date_of_expiration: expira,
   };
   const r = await fetch("https://api.mercadopago.com/checkout/preferences", {
     method: "POST",

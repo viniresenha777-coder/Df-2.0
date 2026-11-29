@@ -1,7 +1,7 @@
 "use strict";
 // Compre Créditos: créditos com dinheiro real (Pix ou cartão) pelo Mercado Pago (Checkout Pro).
 // O jogo só pede o link de pagamento (função fm-pagamento-criar). Quem libera os créditos é o servidor:
-// o webhook do Mercado Pago marca o pedido em fm_compras como "pago" e o jogo resgata uma única vez
+// O webhook ou a reconciliação agendada confirma o pagamento. O jogo resgata uma única vez
 // com fm_compra_resgatar (o antitrapaça aceita esses créditos porque vêm de fm_compras).
 const fmPagamento = (() => {
   const db = () => fmCloud.socialClient();
@@ -14,7 +14,7 @@ const fmPagamento = (() => {
     { id: "p2600", cr: 6500, de: 99.9, valor: 59.9, bonus: "+30% de bônus", tag: "MELHOR VALOR" },
   ];
   const KEY = "fm-compras-abertas";
-  let box = null, busy = false, timer = null, lastVerif = 0;
+  let box = null, busy = false, polling = false, timer = null;
   const brl = (v) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   const abertas = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]").filter((c) => Date.now() - c.t < 48 * 3600e3); } catch (e) { return []; } };
   const guardar = (l) => { try { localStorage.setItem(KEY, JSON.stringify(l.slice(-10))); } catch (e) {} };
@@ -96,23 +96,20 @@ const fmPagamento = (() => {
       }
       guardar([...abertas(), { id: data.compra, t: Date.now() }]);
       if (aba) aba.location.href = data.url; else window.location.href = data.url;
-      status(`Pagamento de ${brl(p.valor)} aberto em outra aba${data.teste ? " (MODO DE TESTE)" : ""}. Os ${(data.creditos || p.cr).toLocaleString("pt-BR")} créditos entram aqui sozinhos quando for aprovado.`);
-      start(4000);
+      status(`Pagamento de ${brl(p.valor)} aberto em outra aba${data.teste ? " (MODO DE TESTE)" : ""}. O pedido tem validade de 20 minutos.`);
+      start();
     } catch (e) {
       if (aba) aba.close();
       status("Não foi possível gerar o pagamento agora. Tente de novo.");
     } finally { busy = false; }
   }
 
-  // resgata pedidos pagos; de tempos em tempos também pede ao servidor para conferir no Mercado Pago
+  // O navegador só recebe o resultado. O servidor consulta o Mercado Pago.
   async function poll() {
-    if (!fmCloud.isActive() || !uid() || !save.name || typeof world === "undefined" || !world || game.over || game.savingExit || game.quitting) return;
+    if (polling || !fmCloud.isActive() || !uid() || !save.name || typeof world === "undefined" || !world || game.over || game.savingExit || game.quitting) return;
+    polling = true;
     const lista = abertas();
     try {
-      if (lista.length && Date.now() - lastVerif > 30000) {
-        lastVerif = Date.now();
-        for (const c of lista) await db().functions.invoke("fm-pagamento-criar", { body: { verificar: c.id } }).catch(() => {});
-      }
       const { data, error } = await db().from("fm_compras").select("id,creditos").eq("jogador", uid()).eq("status", "pago").limit(10);
       if (error) throw error;
       for (const r of data || []) {
@@ -129,23 +126,25 @@ const fmPagamento = (() => {
         if (typeof sfx !== "undefined" && sfx.buy) sfx.buy();
         status(`Pagamento aprovado: +${n.toLocaleString("pt-BR")} créditos!`);
       }
-      // pedidos que não estão mais pendentes (cancelados/estornados) saem da lista local
+      // Pedidos encerrados saem da lista local.
       if (lista.length) {
         const { data: st } = await db().from("fm_compras").select("id,status").in("id", lista.map((c) => c.id));
         const fim = new Set((st || []).filter((x) => x.status !== "pendente" && x.status !== "pago").map((x) => x.id));
         if (fim.size) guardar(abertas().filter((c) => !fim.has(c.id)));
+        if (!(data || []).length && (st || []).some(x => x.status === "expirado")) status("O prazo de 20 minutos do pedido expirou.");
       }
     } catch (e) { console.warn("Compra de créditos:", e); }
+    finally { polling = false; }
   }
-  function start(ms) {
+  function start() {
     clearInterval(timer);
-    timer = setInterval(poll, ms || (abertas().length ? 8000 : 60000));
+    timer = setInterval(poll, 60000);
     setTimeout(poll, 1500);
   }
   // voltando do Mercado Pago (?compra=ok): confere logo e limpa o endereço
   try {
     const q = new URLSearchParams(location.search).get("compra");
-    if (q) { history.replaceState(null, "", location.pathname); lastVerif = 0; }
+    if (q) history.replaceState(null, "", location.pathname);
   } catch (e) {}
   return { open, close, isOpen, start, poll };
 })();

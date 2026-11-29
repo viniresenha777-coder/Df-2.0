@@ -1336,7 +1336,7 @@ function admRows() {
     const info = (label, valor = "") => rows.push({ label, val: () => valor, act: () => {} });
     if (st.erro) info(st.erro);
     else if (!st.carregando && !st.lista.length) info("Nenhuma recarga encontrada.");
-    const situacao = { pago: "Pago", resgatado: "Créditos entregues", pendente: "Pendente", cancelado: "Cancelado", estornado: "Estornado" };
+    const situacao = { pago: "Pago", resgatado: "Créditos entregues", pendente: "Pendente", expirado: "Expirado", cancelado: "Cancelado", estornado: "Estornado" };
     for (const compra of st.lista) {
       const data = new Date(compra.pago_em || compra.criado_em).toLocaleString("pt-BR", {
         timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short"

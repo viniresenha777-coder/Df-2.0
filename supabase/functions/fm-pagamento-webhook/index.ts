@@ -3,12 +3,8 @@
 // em reais e com o valor exato do pacote. O jogo resgata os créditos com fm_compra_resgatar.
 // Segredos: MP_ACCESS_TOKEN e (recomendado) MP_WEBHOOK_SECRET — a "assinatura secreta" dos webhooks no painel do Mercado Pago.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { adminKey, pagamentoAprovado } from "../_shared/pagamentos.ts";
 
-function adminKey() {
-  const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (legacy) return legacy;
-  try { return JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}").default; } catch { return ""; }
-}
 async function hmacHex(secret: string, msg: string) {
   const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const s = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode(msg));
@@ -42,12 +38,15 @@ Deno.serve(async (req) => {
   if (!/^[0-9a-f-]{36}$/.test(ref)) return ok();
 
   const admin = createClient(Deno.env.get("SUPABASE_URL")!, adminKey(), { auth: { persistSession: false } });
-  const { data: c } = await admin.from("fm_compras").select("id,status,valor").eq("id", ref).maybeSingle();
+  const { data: c, error } = await admin.from("fm_compras").select("id,status,valor,criado_em").eq("id", ref).maybeSingle();
+  if (error) return new Response("consulta pedido", { status: 502 });
   if (!c) return ok();
 
-  if (pg.status === "approved" && pg.currency_id === "BRL" && Math.abs(Number(pg.transaction_amount) - Number(c.valor)) < 0.01) {
-    await admin.from("fm_compras").update({ status: "pago", pago_em: new Date().toISOString(), mp_pagamento: id })
-      .eq("id", ref).eq("status", "pendente");
+  if (pagamentoAprovado(c, pg)) {
+    // A confirmação do provedor pode chegar depois do prazo de checkout.
+    const { error: updateError } = await admin.from("fm_compras").update({ status: "pago", pago_em: new Date().toISOString(), mp_pagamento: id })
+      .eq("id", ref).in("status", ["pendente", "expirado"]);
+    if (updateError) return new Response("confirmacao", { status: 502 });
   } else if (["refunded", "charged_back"].includes(pg.status)) {
     // estorno/cancelamento: o pedido vira "estornado" (se já tinha sido resgatado, resgatado_em fica preenchido
     // e o administrador vê no painel que os créditos já tinham sido entregues)
