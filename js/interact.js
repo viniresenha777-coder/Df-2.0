@@ -157,7 +157,16 @@ function rollLoot(table, zone) {
   if (bonuses.length) item = pick(bonuses);
   else if (special.length) item = pick(special);
   else if (pool.length) {
-    let r = Math.random() * pool.reduce((sum, [, weight]) => sum + weight, 0);
+    let total = pool.reduce((sum, [, weight]) => sum + weight, 0);
+    const water = player.thirst < 50 ? pool.find(([kind]) => kind === "water") : null;
+    if (water && water[1] > 0) {
+      const chance = Math.min(1, water[1] / total * 1.35);
+      if (chance === 1) return regularLootResult(lootEntry("water", t, table, zone), bonusCredit);
+      const others = total - water[1];
+      water[1] = others * chance / (1 - chance);
+      total = others + water[1];
+    }
+    let r = Math.random() * total;
     const entry = pool.find(([, weight]) => (r -= weight) <= 0) || pool.at(-1);
     item = lootEntry(entry[0], t, table, zone);
   }
@@ -180,6 +189,7 @@ function weaponBetween(minR, maxR) {
 }
 function bossVest(a, b) { return { type: "vest", idx: a + Math.floor(Math.random() * (b - a + 1)), mcArmor: player.flags.mc ? 6 : 0 }; }
 function upgrades(n) { const up = {}; for (let i = 0; i < n; i++) { const s = pick(UP_STATS).id; up[s] = Math.min(UP_MAX, (up[s] || 0) + 1); } return up; }
+const SANTA_GORRO_CHANCE = 0.35;
 function bossLoot(id, zone) {
   const rb = Math.random() * 100 < player.fx.bossRare ? 1 : 0;      // Matador: raridade maior no saque dos chefes
   const Wp = (a, b, up) => ({ type: "weapon", inst: newInst(weaponBetween(Math.min(4, a + rb), Math.min(4, b + rb)), up || (upBonus() ? upgrades(upBonus()) : {})) });
@@ -208,14 +218,17 @@ function bossLoot(id, zone) {
     }
     default:           out = [Wp(2, 3), bossVest(1, 4)];
   }
+  if (id === "santa_natal" && Math.random() < SANTA_GORRO_CHANCE) {
+    out.push({ type: "mat", id: "gorro_natal", amt: 1 });
+  }
   const heartChance = BOSSES[id]?.demonHeartChance;
   if (heartChance && Math.random() < heartChance) out.push({ type: "mat", id: "coracao_demonio", amt: 1 });
   return out;
 }
 
 // Caixa de Natal (evento): sempre uma arma, de comum até lendária, respeitando a lista de drops.
-// 5% de vir um Gorro de Natal (10 Gorros + $2.000.000 fazem o Implante Natalino na Oficina).
-const NATAL_GORRO_CHANCE = 0.05;
+// 25% de vir um Gorro de Natal (10 Gorros + $2.000.000 fazem o Implante Natalino na Oficina).
+const NATAL_GORRO_CHANCE = 0.25;
 function natalBoxLoot(zone) {
   const out = [];
   const id = randomWeaponDrop(zone, vipActive() ? 1 : 0, NATAL_LEGENDARY_REGION);
@@ -301,12 +314,13 @@ function spotLootPrepared(spot) {
   const now = game.time || 0;
   const bossDrop = spot.table === "boss" || spot.table === "alce_natal";
   const heartBoss = spot.table === "boss" && !!BOSSES[spot.bossId]?.demonHeartChance;
+  const santaBoss = spot.table === "boss" && spot.bossId === "santa_natal";
   const obsoleteDrop = bossDrop && spot.preparedLoot?.some(item =>
     item.type !== "weapon" && item.type !== "vest" &&
-    !(heartBoss && item.type === "mat" && item.id === "coracao_demonio")
+    !(item.type === "mat" && ((heartBoss && item.id === "coracao_demonio") || (santaBoss && item.id === "gorro_natal")))
   );
-  // O coração é sorteado uma única vez por corpo, inclusive quando o sorteio não dá item.
-  const expired = !heartBoss && spot.table !== "alce_natal" && spot.preparedAt != null && now - spot.preparedAt >= 300000;
+  // Coração e gorro são sorteados uma vez por corpo, inclusive quando não saem.
+  const expired = !heartBoss && !santaBoss && spot.table !== "alce_natal" && spot.preparedAt != null && now - spot.preparedAt >= 300000;
   if (obsoleteDrop || !spot.preparedLoot || expired) {
     // Bosses e alces usam a região exata do encontro, não a rua em que o
     // corpo caiu. Isso mantém as raridades proporcionais à cor do mapa.

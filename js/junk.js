@@ -53,11 +53,14 @@ function weaponParts(inst) {
   const d = WDEF[inst.id], r = d.rar, up = upSum(inst);
   const out = { sucata: 1 + r + (d.cat === "machinegun" || d.cat === "shotguns" ? 1 : 0), pecas: 1 + r * 2 + Math.floor(up / 2) };
   if (r >= 3) out.eletronicos = r - 2;
-  if (r >= 4 || d.legendary) out.nucleo = 1;
+  if (r >= 3 || d.legendary) out.nucleo = 1;
   if (d.melee) { out.pecas = Math.max(1, out.pecas - 1); }
   return out;
 }
 function partsText(p) { return Object.keys(p).map((k) => `${p[k]}x ${MATS[k].name}`).join(" + "); }
+function dismantlePreview(e) {
+  return partsText(weaponParts(e.it)) + (junkLegendary(e) ? " · 20% de chance de +1 Núcleo raro" : "");
+}
 // implante vendido: scrap do implante = 30% do valor dele (créditos × $CREDIT_PRICE); Mimic (scrap 0) não vende
 function implantSellPrice(im) { return IMP[im.id].scrap || 0; }
 function matSellPrice(id) { return { sucata: 300, pecas: 700, eletronicos: 1100, nucleo: 8000, placa: 6000,
@@ -143,9 +146,24 @@ function sellEntry(e, n, confirmation) {
 function dismantle(e) {
   if (!atBase() || e?.kind !== "weapon" || !junkEntryAvailable(e)) return;
   const p = weaponParts(e.it);
-  player.pack.splice(player.pack.indexOf(e.it), 1);
+  if (junkLegendary(e) && Math.random() < 0.20) p.nucleo = 2;
+  const pack = player.pack, vault = save.vault;
+  const copyMaterials = list => list.map(it => it?.kind === "mat" ? { ...it } : it);
+  player.pack = copyMaterials(pack);
+  save.vault = copyMaterials(vault);
+  player.pack.splice(pack.indexOf(e.it), 1);
   let toVault = false;
-  for (const k in p) if (!addMat(k, p[k])) { addMat(k, p[k], save.vault, VAULT_MAX); toVault = true; }
+  for (const k in p) {
+    if (addMat(k, p[k])) continue;
+    if (addMat(k, p[k], save.vault, VAULT_MAX)) {
+      toVault = true;
+      continue;
+    }
+    player.pack = pack;
+    save.vault = vault;
+    toast("Libere espaço na mochila ou no baú para desmontar a arma.");
+    return;
+  }
   sfx.reload(); checkpoint("desmontagem no Ferro Velho");
   toast(`Desmontou ${e.name}: ${partsText(p)}${toVault ? " (parte foi para o baú)" : ""}`);
   game.jcur = Math.max(0, Math.min(game.jcur, junkItems().length - 1));
@@ -171,7 +189,7 @@ function confirmJunkAction() {
 function askDismantle(e) {
   if (!e || e.kind !== "weapon" || !junkEntryAvailable(e)) return;
   const fn = () => dismantle(e);
-  if (e.rare) game.jconfirm = { text: `Desmontar ${e.name}?`, sub: `Você recebe ${partsText(weaponParts(e.it))}. A arma some.`, fn };
+  if (e.rare) game.jconfirm = { text: `Desmontar ${e.name}?`, sub: `Você recebe ${dismantlePreview(e)}. A arma some.`, fn };
   else fn();
 }
 
@@ -274,7 +292,7 @@ function drawJunk() {
     if (e.kind === "weapon") {
       by += 50;
       btn(px, by, 376, 36, "Desmontar (D)", () => askDismantle(e));
-      txt(`Rende: ${partsText(weaponParts(e.it))}`, px, by + 56, 12, "#c9c4ad", "left", false, pw);
+      txt(`Rende: ${dismantlePreview(e)}`, px, by + 56, 12, "#c9c4ad", "left", false, pw);
       txt("As peças vão para a mochila (ou para o baú, se não couber).", px, by + 74, 11, "#a9a58f", "left", false, pw);
     }
   } else txt("Nada selecionado", px + pw / 2, 280, 14, "#6d6a58", "center");

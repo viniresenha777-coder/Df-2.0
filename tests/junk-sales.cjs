@@ -58,3 +58,36 @@ test('lendário só é vendido após confirmar o código 132 para o item atual',
   context.confirmJunkAction();
   assert.equal(game.money, 50000);
 });
+
+test('desmonta épicas com um núcleo e sorteia o segundo somente para lendárias', () => {
+  for (const [raridade, sorteio, esperado] of [[3, 0, 1], [4, 0.19999, 2], [4, 0.20, 1]]) {
+    const { context, legendary, player, save } = shop();
+    context.WDEF.ak_ouro.rar = raridade;
+    save.vault = [];
+    context.VAULT_MAX = 40;
+    context.Math = { random: () => sorteio, max: Math.max, floor: Math.floor, round: Math.round, min: Math.min };
+    const entregues = {};
+    context.addMat = (id, n) => { entregues[id] = n; return true; };
+    for (const id of ['sucata', 'pecas', 'eletronicos', 'nucleo']) context.MATS[id] = { name: id, price: 1 };
+    context.dismantle({ kind: 'weapon', it: legendary, name: 'Arma' });
+    assert.equal(entregues.nucleo, esperado);
+    assert.equal(player.pack.length, 0);
+  }
+});
+
+test('preserva arma e materiais se mochila e baú não comportam a desmontagem', () => {
+  const { context, legendary, player, save } = shop();
+  const sucata = { kind: 'mat', id: 'sucata', qty: 3 };
+  player.pack.unshift(sucata);
+  save.vault = [];
+  context.VAULT_MAX = 40;
+  context.addMat = (id, n, destino) => {
+    if (id !== 'sucata' || destino) return false;
+    player.pack.find(it => it.id === id).qty += n;
+    return true;
+  };
+  context.dismantle({ kind: 'weapon', it: legendary, name: 'Arma' });
+  assert.deepEqual(player.pack, [sucata, legendary]);
+  assert.equal(sucata.qty, 3);
+  assert.equal(save.vault.length, 0);
+});

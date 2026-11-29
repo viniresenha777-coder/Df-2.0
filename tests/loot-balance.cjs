@@ -147,7 +147,7 @@ test('armas lendárias respeitam a área mínima de cada fonte e a exceção VIP
   }
 });
 
-test('Apenas Alfa e Ceifador podem deixar um Coração do Demônio, com 15% por corpo', () => {
+test('Apenas Alfa e Ceifador podem deixar um Coração do Demônio, com 20% por corpo', () => {
   const { context: ctx, game } = fixture();
   ctx.WLIST = [{ id: 'rare', rar: 2 }, { id: 'epic', rar: 3 }, { id: 'ak_ouro', rar: 4 }];
   ctx.UP_STATS = [{ id: 'dmg' }];
@@ -157,13 +157,13 @@ test('Apenas Alfa e Ceifador podem deixar um Coração do Demônio, com 15% por 
   const hearts = loot => Array.from(loot).filter(item => item.id === 'coracao_demonio');
 
   for (const [bossId, zone] of [['alfa', 18], ['ceifador', 21]]) {
-    ctx.Math.random = () => 0.149999;
+    ctx.Math.random = () => 0.199999;
     const hit = { table: 'boss', kind: 'corpse', bossId, zone };
     const reward = ctx.spotLootPrepared(hit);
     assert.equal(reward.length, 3);
     assert.equal(hearts(reward)[0].amt, 1);
 
-    ctx.Math.random = () => 0.15;
+    ctx.Math.random = () => 0.20;
     const miss = { table: 'boss', kind: 'corpse', bossId, zone };
     const ordinaryReward = ctx.spotLootPrepared(miss);
     assert.equal(ordinaryReward.length, 2);
@@ -186,4 +186,43 @@ test('Apenas Alfa e Ceifador podem deixar um Coração do Demônio, com 15% por 
   ctx.regionOf = () => 7;
   assert.equal(hearts(ctx.implantPartsDrop('boss', {}, 21)).length, 0);
   assert.equal(hearts(ctx.implantPartsDrop('airdrop', {}, 21)).length, 0);
+});
+
+test('sede abaixo de 50 aumenta em 35% a chance relativa de água no pool comum', () => {
+  const { context: ctx } = fixture();
+  ctx.TABLES.furniture = { cash: [1, 1, 1], water: [1, 1, 1] };
+  ctx.MAT_CHANCE.furniture = 0;
+  ctx.lootCash = () => 1;
+  function sorteio(sede, valor) {
+    const draws = [0.5, 0, valor, 0];
+    ctx.player.thirst = sede;
+    ctx.Math.random = () => draws.shift();
+    return ctx.rollLoot('furniture', 0)[0].type;
+  }
+  assert.equal(sorteio(50, 0.40), 'cash');
+  assert.equal(sorteio(49, 0.32499), 'cash');
+  assert.equal(sorteio(49, 0.32501), 'water');
+});
+
+test('gorro tem 25% por caixa e 35% por corpo do Papai Noel, sem novo sorteio', () => {
+  const { context: ctx, game } = fixture();
+  const gorros = loot => Array.from(loot).filter(item => item.id === 'gorro_natal');
+  for (const [roll, quantidade] of [[0.24999, 1], [0.25, 0]]) {
+    ctx.Math.random = () => roll;
+    const loot = ctx.natalBoxLoot(0);
+    assert.equal(gorros(loot).length, quantidade);
+    assert.equal(loot.filter(item => item.type === 'weapon').length, 1);
+  }
+  for (const [roll, quantidade] of [[0.34999, 1], [0.35, 0]]) {
+    ctx.Math.random = () => roll;
+    const spot = { table: 'boss', bossId: 'santa_natal', zone: 0 };
+    const loot = ctx.spotLootPrepared(spot);
+    assert.equal(gorros(loot).length, quantidade);
+    assert.equal(loot.filter(item => item.type === 'weapon').length, 1);
+    game.time += 300001;
+    ctx.Math.random = () => 0;
+    assert.equal(ctx.spotLootPrepared(spot), loot);
+  }
+  ctx.Math.random = () => 0;
+  assert.equal(gorros(ctx.natalAlceLoot(0)).length, 0);
 });
