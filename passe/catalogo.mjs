@@ -137,7 +137,7 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
           atualizar();
         }
       }
-      if (!estado) {
+      if (!estado || !await checkout.autenticado()) {
         loginPasse(checkout, async () => {
           await atualizarAbates();
           estado = await checkout.situacao();
@@ -182,6 +182,9 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
         }
       });
     });
+  }
+  if (checkout.contaDaPartida) {
+    try { estado = await checkout.contaVinculada(); } catch { /* A consulta pode ser refeita ao abrir o passe. */ }
   }
   atualizar();
 }
