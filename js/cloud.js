@@ -391,19 +391,18 @@ const fmCloud = (() => {
       if (!account || user?.id !== account || !revision) throw new Error("Salve a partida antes de resgatar.");
       const db = requireClient();
       const compra = tipo === "compra";
-      const { data, error } = compra
-        ? await db.rpc("fm_passe_comprar", { p_passe: args.p_passe })
-        : await db.rpc("fm_passe_resgatar", { ...args, p_revisao: revision });
+      const rpcName = compra ? "fm_passe_comprar_oferta" : "fm_passe_resgatar";
+      const { data, error } = await db.rpc(rpcName, { ...args, p_revisao: revision });
       if (error || !data) throw new Error(error?.message || "A operação do passe não foi confirmada.");
-      if (data.revisao || (compra && !data.ja_adquirido)) {
-        let consulta = db.from("fm_partidas").select("progresso,revisao").eq("jogador", account);
-        if (data.revisao) consulta = consulta.eq("revisao", data.revisao);
-        const received = await consulta.maybeSingle();
+      if (data.revisao) {
+        const received = await db.from("fm_partidas").select("progresso,revisao")
+          .eq("jogador", account).eq("revisao", data.revisao).maybeSingle();
         if (received.error || !received.data?.progresso || user?.id !== account)
           throw new Error("A operação foi confirmada. Reabra o jogo para sincronizar o save.");
         if (compra) {
           const esperado = JSON.parse(snapshot);
-          esperado.credits = data.saldo_creditos;
+          if (data.moeda === "dinheiro") esperado.run.g.money = data.saldo_dinheiro;
+          else esperado.credits = data.saldo_creditos;
           if (JSON.stringify(esperado) !== JSON.stringify(received.data.progresso))
             throw new Error("A compra foi confirmada. Reabra o jogo para sincronizar o saldo.");
         }

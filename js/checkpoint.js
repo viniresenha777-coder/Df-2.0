@@ -209,7 +209,7 @@ if (typeof BroadcastChannel === "function") {
   fmPassChannel.addEventListener("message", async ({ data }) => {
     if (!["consulta", "compra", "resgate"].includes(data?.tipo) || typeof fmCloud === "undefined" ||
         !fmCloud.isActive()) return;
-    const { id, tipo, aba, temporada, passe, etapa, calibre } = data;
+    const { id, tipo, aba, temporada, passe, etapa, calibre, preco, moeda } = data;
     const conta = fmCloud.userId();
     if (aba ? aba !== sessionStorage.getItem("fm-aba") : data.conta !== conta) return;
     if (data.conta && data.conta !== conta) return;
@@ -239,10 +239,17 @@ if (typeof BroadcastChannel === "function") {
     try {
       if (!await gravacao) throw new Error("O checkpoint não foi confirmado. Tente novamente após salvar.");
       const resultado = await fmCloud.passOperation(tipo, {
-        p_temporada: temporada, p_passe: passe, p_etapa: etapa, p_calibre: calibre,
+        ...(tipo === "compra"
+          ? { p_passe: passe, p_preco: preco, p_moeda: moeda }
+          : { p_temporada: temporada, p_passe: passe, p_etapa: etapa, p_calibre: calibre }),
       }, (progresso, compra) => {
         save.credits = progresso.credits;
-        if (compra) return;
+        if (compra) {
+          const anterior = game.money;
+          game.money = progresso.run.g.money;
+          if (anterior !== game.money) logMoney("Passe de Sobrevivência", "Compra", game.money - anterior);
+          return;
+        }
         const { reserve, pack, med, bag } = progresso.run.p;
         Object.assign(player, { reserve, pack, med, bag });
         save.run = progresso.run;

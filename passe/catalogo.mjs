@@ -104,6 +104,9 @@ function ligarAbates(catalog, checkout, mostrarProgresso) {
   return atualizar;
 }
 
+const precoPasse = (preco, moeda) => preco === 0 ? 'Grátis' :
+  moeda === 'dinheiro' ? `$${br(preco)} no jogo` : `${br(preco)} créditos`;
+
 async function ligarCompras(catalog, checkout, atualizarAbates) {
   const buttons = [...document.querySelectorAll('[data-comprar]')];
   const status = $('#status');
@@ -113,14 +116,22 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
   if (!aberto) return;
 
   function atualizar() {
-    const saldo = estado?.saldo_creditos;
+    const creditos = estado?.saldo_creditos;
+    const dinheiro = estado?.saldo_dinheiro;
     for (const button of buttons) {
       const passe = estado?.passes?.[button.dataset.comprar];
-      button.disabled = ocupado || (estado != null && (!passe?.aberta || passe.adquirido || !Number.isSafeInteger(saldo) || saldo < passe.preco));
+      const saldo = passe?.moeda === 'dinheiro' ? dinheiro : creditos;
+      const podePagar = passe?.preco === 0 || (Number.isSafeInteger(saldo) && saldo >= passe?.preco);
+      if (passe) {
+        const preco = button.parentElement.querySelector('[data-preco-passe]');
+        const desconto = passe.desconto && !passe.adquirido ? ` (−${passe.desconto}%)` : '';
+        preco.textContent = precoPasse(passe.adquirido ? passe.preco_base : passe.preco, passe.moeda) + desconto;
+      }
+      button.disabled = ocupado || (estado != null && (!passe?.aberta || passe.adquirido || !podePagar));
       button.textContent = estado == null ? (checkout.contaDaPartida ? 'Consultar conta' : 'Entrar para comprar') : passe?.adquirido ? 'Adquirido' :
-        passe?.aberta ? (Number.isSafeInteger(saldo) && saldo >= passe.preco ? 'Comprar' : 'Saldo insuficiente') : 'Compra fechada';
+        passe?.aberta ? (podePagar ? (passe.preco === 0 ? 'Liberar grátis' : 'Comprar') : 'Saldo insuficiente') : 'Compra fechada';
     }
-    if (estado) $('#saldo').textContent = `${estado.personagem || 'Conta autenticada'} · Créditos: ${Number.isSafeInteger(saldo) ? br(saldo) : 'indisponível'}`;
+    if (estado) $('#saldo').textContent = `${estado.personagem || 'Conta autenticada'} · Créditos: ${Number.isSafeInteger(creditos) ? br(creditos) : 'indisponíveis'} · Dinheiro: ${Number.isSafeInteger(dinheiro) ? '$' + br(dinheiro) : 'indisponível'}`;
   }
 
   for (const button of buttons) {
@@ -154,8 +165,8 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
       const id = button.dataset.comprar;
       const track = catalog.passes.find(p => p.id === id);
       const passe = estado.passes[id];
-      if (!track || !passe?.aberta || passe.adquirido || passe.preco !== track.preco) return;
-      show('Confirmar compra', `<p>${html(track.nome)} por ${br(passe.preco)} créditos.</p>
+      if (!track || !passe?.aberta || passe.adquirido || !Number.isSafeInteger(passe.preco) || passe.preco < 0 || passe.moeda !== track.moeda) return;
+      show('Confirmar compra', `<p>${html(track.nome)} · ${precoPasse(passe.preco, passe.moeda)}.</p>
         <p>Mantenha o jogo aberto na mesma conta para concluir a compra.</p>
         <button id="confirmar-compra-passe" type="button">Confirmar compra</button>
         <p id="compra-passe-status" role="status"></p>`);
@@ -165,15 +176,33 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
         ocupado = true;
         confirmar.disabled = true;
         let compraConfirmada = false;
+        const jaTinhaPobre = estado.passes.pobre?.adquirido;
         try {
-          const compra = await checkout.comprar(id);
+          const compra = await checkout.comprar(id, passe);
           compraConfirmada = true;
           estado.passes[id].adquirido = true;
-          estado.saldo_creditos = compra.saldo_creditos;
-          dialog.close();
+          if (!compra.ja_adquirido) {
+            estado.saldo_creditos = compra.saldo_creditos;
+            estado.saldo_dinheiro = compra.saldo_dinheiro;
+          }
           status.textContent = `${track.nome} adquirido.`;
           void atualizarAbates();
-          try { estado = await checkout.situacao(); } catch { /* O recibo já confirmou a compra. */ }
+          const avisos = [];
+          if (id === 'black' && !jaTinhaPobre) avisos.push('Passe Pobre liberado grátis.');
+          try {
+            estado = await checkout.situacao();
+            for (const outro of catalog.passes) {
+              const oferta = estado.passes[outro.id];
+              if (!oferta?.adquirido && oferta?.desconto > 0) {
+                avisos.push(`${outro.nome} com ${oferta.desconto}% de desconto · ${precoPasse(oferta.preco, oferta.moeda)}.`);
+              }
+            }
+          } catch {
+            avisos.push('Os descontos elegíveis são aplicados automaticamente ao consultar os preços.');
+          }
+          dialog.close();
+          show(compra.ja_adquirido ? 'Passe já adquirido' : 'Compra confirmada', `<p>${html(track.nome)} adquirido.</p>
+            ${avisos.map(aviso => `<p>${html(aviso)}</p>`).join('')}`);
         } catch (erro) {
           const aviso = $('#compra-passe-status');
           if (aviso) aviso.textContent = erro.message;
@@ -285,7 +314,7 @@ function render(catalog, recompensas, atualizarAbates) {
   $('#tabuleiro').innerHTML = `<div class="stage-row"><div class="stage"><strong>Passes</strong><span>Independentes e acumuláveis</span></div>
     ${catalog.metas.map(n => `<div class="stage"><strong>${br(n)}</strong><span>abates</span></div>`).join('')}</div>` +
     catalog.passes.map(track => `<section class="track ${track.id}">
-      <div class="track-name"><h2>${html(track.nome)}</h2><small>${br(track.preco)} créditos</small><button data-comprar="${html(track.id)}" disabled>Compra fechada</button></div>
+      <div class="track-name"><h2>${html(track.nome)}</h2><small data-preco-passe>${precoPasse(track.preco, track.moeda)}</small><button data-comprar="${html(track.id)}" disabled>Compra fechada</button></div>
       ${track.premios.map((reward, i) => {
         const name = `${reward.qtd ? `${br(reward.qtd)}× ` : ''}${reward.nome}`, up = reward.melhorias?.join('.');
         return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}" data-status="bloqueado" title="${html(name)} · Ver detalhes">
@@ -300,7 +329,13 @@ function render(catalog, recompensas, atualizarAbates) {
     if (button?.dataset.view === 'regulamento') {
       const headers = catalog.blueprints.map(row => `<th>${html(row.nome)}</th>`).join('');
       const rows = catalog.garantia.map((odds, streak) => `<tr><th>${streak}</th>${odds.map(o => `<td>${br(o)}%</td>`).join('')}</tr>`).join('');
-      show('Regulamento', `<p>Os abates da temporada são compartilhados pelos passes adquiridos.</p><h3>Roleta de Blueprints</h3><table class="regra"><thead><tr><th>Pistolas seguidas</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`);
+      show('Regulamento', `<p>Os abates da temporada são compartilhados pelos passes adquiridos.</p>
+        <h3>Descontos entre passes</h3>
+        <ul><li>Black Card dá 35% no Emergente e libera o Pobre grátis.</li>
+        <li>Emergente dá 20% no Black Card e 50% no Pobre.</li>
+        <li>Pobre dá 20% no Black Card e 10% no Emergente.</li></ul>
+        <p>O maior desconto disponível é aplicado automaticamente, sem acumular percentuais.</p>
+        <h3>Roleta de Blueprints</h3><table class="regra"><thead><tr><th>Pistolas seguidas</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`);
     }
     if (!button?.dataset.reward) return;
     const [id, index] = button.dataset.reward.split(':');

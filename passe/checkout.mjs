@@ -102,11 +102,11 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
       if (!session || session.user.id !== pedido.conta) throw new Error('Entre novamente na conta do passe.');
       return operarNaPartida('resgate', pedido);
     },
-    async comprar(passe) {
+    async comprar(passe, { preco, moeda }) {
       const conta = aba ? (await consultarPartida()).conta : (await client.auth.getSession()).data.session?.user.id;
       if (!conta) throw new Error('Entre novamente na conta do passe.');
-      const data = await operarNaPartida('compra', { passe, conta, aba });
-      if (data?.passe !== passe || data?.preco !== 999999)
+      const data = await operarNaPartida('compra', { passe, conta, aba, preco, moeda });
+      if (data?.passe !== passe || (!data.ja_adquirido && (data.preco !== preco || data.moeda !== moeda)))
         throw new Error('Não foi possível confirmar a compra. Consulte seu saldo antes de tentar novamente.');
       return data;
     },
