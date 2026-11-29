@@ -1143,7 +1143,7 @@ function drawFurnitureBase(f) {
   if (tallFurn(f)) { drawTallFurn(f); ctx.globalAlpha = 1; return; }
   if (!f._flat) { ctx.fillStyle = "rgba(0,0,0,0.32)"; ctx.fillRect(x + 5, y + 5, w, h); }
   if (f.kind === "decor") { drawDecor(f); ctx.globalAlpha = 1; return; }
-  if (f.kind === "survivor") { ctx.globalAlpha = 1; drawSurvivor(x + w / 2, y + h / 2, Math.atan2(player.y - y - h / 2, player.x - x - w / 2), 0, false); hudT("SOS", x + w / 2, y - 18, 12, "#6fff9a", "center", true); return; }
+  if (f.kind === "survivor") { ctx.globalAlpha = 1; drawSurvivor(x + w / 2, y + h / 2, Math.atan2(player.y - y - h / 2, player.x - x - w / 2), 0, false, "SOS"); return; }
   if (f.kind === "stairs") {
     ctx.globalAlpha = 1; drawStairs(f);
     if (Math.hypot(player.x - (x + w / 2), player.y - (y + h / 2)) < 170) txt(f.label[0].toUpperCase() + f.label.slice(1), x + w / 2, y + h + 16, 11, "#ffd96a", "center", true);

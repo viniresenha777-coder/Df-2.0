@@ -117,6 +117,7 @@ const fmWorld = (() => {
     next.on("broadcast", { event: "zombies" }, event => { if (channel === next) receiveZombies(event); });
     next.on("broadcast", { event: "zombie-hit" }, event => { if (channel === next) receiveHit(event); });
     next.on("broadcast", { event: "zombie-sync" }, event => { if (channel === next) receiveRequest(event); });
+    next.on("broadcast", { event: "rescue-horde" }, event => { if (channel === next) receiveRescueHorde(event); });
   }
   function onChannelReady(next) {
     if (channel !== next) return;
@@ -134,6 +135,22 @@ const fmWorld = (() => {
     if (!p || !channelReady || !isAuthority() || !world ||
         !fmSocial.sameLocation(p)) return;
     sendSnapshot(true);
+  }
+  function requestRescueHorde(house) {
+    if (!isFollower() || game.inside) return;
+    channel.send({ type: "broadcast", event: "rescue-horde", payload: {
+      uid: id(), cx: world.cell.cx, cy: world.cell.cy, location: "street", x: house.x, y: house.y
+    } }).catch(() => {});
+  }
+  function receiveRescueHorde(event) {
+    const p = event?.payload;
+    if (!p || game.inside || !isAuthority() || !fmSocial.sameLocation(p)) return;
+    const peer = fmSocial.online().find(o => o.uid === p.uid && fmSocial.sameLocation(o));
+    const house = world.buildings.find(b => b.x === p.x && b.y === p.y && b.enter && b.door && !b.safe && !b.landmark && !b.noDoor && b.type !== "guarita");
+    if (!peer || !house) return;
+    const front = doorFront(house);
+    if (Math.hypot(peer.x - front.x, peer.y - front.y) >= 210) return;
+    if (spawnRescueHorde(house)) sendSnapshot(true);
   }
   function packedZombie(z) {
     if (!z.netId) z.netId = crypto.randomUUID();
@@ -311,6 +328,7 @@ const fmWorld = (() => {
   return {
     start, tick, nowMs, clock, weatherKind, isAuthority, isFollower,
     onChannel, onChannelReady, reportHit, requestSync, localZombieThreats,
+    requestRescueHorde,
     publishZombiesNow: () => sendSnapshot(true)
   };
 })();

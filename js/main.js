@@ -75,7 +75,7 @@ function resetGame() {
   const f = doorFront(world.outposts[0]);
   player.x = f.x; player.y = f.y;
   game.exitPos = { x: f.x, y: f.y };
-  game.board = makeOffers();
+  game.board = [];
   manageRows();
   if (!save.name) openNameScreen(false); // personagem novo: primeiro o nome, depois a profissão
   else if (!save.prof) game.menu = "prof";
@@ -246,6 +246,7 @@ canvas.addEventListener("mousedown", (e) => {
   if (e.button !== 0 || game.trans || game.updateSaving) return;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * (W / r.width); mouse.y = (e.clientY - r.top) * (H / r.height);
+  if (game.menu === "pack" && INV.fmBagPicker) { handleClick(mouse.x, mouse.y); return; }
   // boneco 3D (inventário ou painel da base): arrastar gira; clique simples resolvido ao soltar
   const spinOk = (game.menu === "pack" && !INV.confirm && !allocOpen()) ||
     (game.hub && !game.menu && !game.shop && !game.found && !game.paused && !game.over && !game.quitting);
@@ -285,8 +286,8 @@ canvas.addEventListener("wheel", (e) => {
     if (!game.input && !game.creditConfirm && e.deltaY) creditShopKey(e.deltaY > 0 ? "arrowdown" : "arrowup");
     return;
   }
-  if (game.menu === "pack" && !INV.confirm && !allocOpen()) {
-    invPackChangePage(e.deltaY > 0 ? 1 : -1);
+  if (game.menu === "pack" && !INV.confirm && !INV.fmBagPicker && !allocOpen()) {
+    if (e.deltaY) invPackScroll(e.deltaY > 0 ? 1 : -1);
     return;
   }
   if (game.menu === "stash") {
@@ -538,7 +539,7 @@ function drawWorldView(shx, shy) {
     for (const z of Zs()) { drawZombie(z); drawZombieExtra(z); }
     for (const online of fmSocial.inSector()) drawOnlinePlayer(online);
     drawProjectiles(); drawNetShots();
-    if (game.escort && !game.over) drawSurvivor(game.escort.x, game.escort.y, game.escort.ang, game.escort.walk, game.escort.moving);
+    if (game.escort && !game.over) drawSurvivor(game.escort.x, game.escort.y, game.escort.ang, game.escort.stepDist, game.escort.moving);
     if (!game.over && !drawPlayerSprite()) drawPlayer();
     drawInteriorWalls("front");   // paredes da frente por cima do personagem
   } else {
@@ -628,6 +629,7 @@ function loop(now) {
   groundDropsTick(now); // o prazo dos itens continua correndo mesmo com menus abertos
   fmGifts.expire(now);
   update(dt);
+  missionAutoTick(now);
   if (!game.trans) checkpointTick(dt);
   draw();
   

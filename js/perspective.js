@@ -208,7 +208,7 @@ function drawSortedScene() {
   for (const g of world.guards || []) if (inView(g.x - 32, g.y - 75, 64, 115)) list.push({ y: g.y + 0.2, f: () => drawBaseGuard(g) });
   for (const z of Zs()) if (inView(z.x - 60, z.y - 120, 120, 160)) list.push({ y: z.y, f: () => { drawZombie(z); drawZombieExtra(z); } });
   const es = game.escort;
-  if (es && !game.over) list.push({ y: es.y, f: () => drawSurvivor(es.x, es.y, es.ang, es.walk, es.moving) });
+  if (es && !game.over) list.push({ y: es.y, f: () => drawSurvivor(es.x, es.y, es.ang, es.stepDist, es.moving) });
   // Jogadores de outras contas: mesmos setores e ruas, ordenados pela profundidade.
   for (const online of fmSocial.inSector()) {
     if (inView(online.x - 60, online.y - 100, 120, 160))
@@ -521,7 +521,8 @@ function pickTwistSuffix(pose) {
   }
   return best;
 }
-function spriteFrame() { const p = player; return p.moving ? Math.floor((p.stepDist || 0) / PSHEET.stride) % 8 : 1; }
+function walkCycleFrame(distance) { return Math.floor(distance / PSHEET.stride) % 8; }
+function spriteFrame() { const p = player; return p.moving ? walkCycleFrame(p.stepDist || 0) : 1; }
 function spriteOrigin() { const S = PSHEET.size; return { x: player.x - S / 2, y: player.y + 6 - S * PSHEET.footY }; }
 // ponto do quadro atual (px de 0 a 128) -> mundo
 function posePt(key, pose) {

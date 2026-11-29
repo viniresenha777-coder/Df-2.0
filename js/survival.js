@@ -168,33 +168,105 @@ function placeSurvivor(h) {
   L.interior.push({ x: p.x - 14, y: p.y - 14, w: 28, h: 28, kind: "survivor", name: "Sobrevivente", opened: false, items: [] });
 }
 function pickupSurvivor(s) {
+  if (game.escort) return;
   const h = game.inside; h.interior.splice(h.interior.indexOf(s), 1);
-  game.escort = { x: s.x + 14, y: s.y + 14, walk: 0, moving: false, ang: 0 };
+  game.escort = { x: s.x + 14, y: s.y + 14, stepDist: 0, moving: false, ang: 0, rescueHouse: h };
   sfx.pickup();
-  game.banner = { text: "Sobrevivente encontrado!", sub: "Ele vai te seguir · leve-o até um posto seguro", t: 3000, gold: true };
+  game.banner = { text: "Sobrevivente encontrado!", sub: "Uma horda se aproxima lá fora. Leve-o até um posto seguro.", t: 3800, gold: true };
+}
+function spawnRescueHorde(house) {
+  if (game.inside || !house?.door || house.safe || !world.buildings.includes(house)) return 0;
+  const now = performance.now();
+  if (now < (world.rescueHordeCooldown || 0)) return 0;
+  const origin = doorFront(house);
+  const size = Math.min(18, 10 + world.cell.tier * 2);
+  const angleStart = Math.random() * Math.PI * 2;
+  const positions = [];
+  for (let i = 0; i < size; i++) {
+    for (let attempt = 0; attempt < 24; attempt++) {
+      const angle = angleStart + i * Math.PI * 2 / size + rand(-.38, .38);
+      const dist = rand(185, 380);
+      const x = origin.x + Math.cos(angle) * dist, y = origin.y + Math.sin(angle) * dist;
+      if (x < 28 || y < 28 || x > WORLD_W - 28 || y > WORLD_H - 28 ||
+          Math.hypot(x - player.x, y - player.y) < 105 || nearSafe(x, y, 195) || !walkable(x, y, 17) ||
+          positions.some(p => Math.hypot(x - p.x, y - p.y) < 28)) continue;
+      positions.push({ x, y });
+      break;
+    }
+  }
+  if (!positions.length) return 0;
+  world.rescueHordeCooldown = now + 30000;
+  for (const { x, y } of positions) {
+    const zone = world.cell.zone, z = makeZombie(x, y, pickZType(zone), zone);
+    z.state = "alert";
+    z.noiseX = origin.x;
+    z.noiseY = origin.y;
+    z.noiseUntil = now + 18000;
+    z.alertT = 700;
+    zombies.push(z);
+  }
+  return positions.length;
 }
 function escortTick(dt, k) {
   const e = game.escort;
   if (!e) return;
+  if (!game.inside && e.rescueHouse) {
+    const house = e.rescueHouse;
+    e.rescueHouse = null;
+    if (world.buildings.includes(house)) {
+      if (fmWorld.isFollower()) fmWorld.requestRescueHorde(house);
+      else if (spawnRescueHorde(house)) fmWorld.publishZombiesNow();
+      // O canal da rua pode ainda estar recebendo a presença logo após sair da casa.
+      setTimeout(() => {
+        if (game.escort === e && !game.inside && world.buildings.includes(house) && fmWorld.isFollower())
+          fmWorld.requestRescueHorde(house);
+      }, 800);
+      game.banner = { text: "Horda no resgate!", sub: "Proteja o caminho até o posto seguro.", t: 3400, color: "#e05a4a" };
+    }
+  }
   const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy);
-  if (d > 320) { e.x = player.x - Math.cos(player.angle) * 30; e.y = player.y - Math.sin(player.angle) * 30; return; }
-  e.moving = d > 44;
-  if (e.moving) {
-    const sp = Math.min(d - 40, 4.6 * k);
-    e.x += (dx / d) * sp; e.y += (dy / d) * sp; e.walk += sp * 0.16; e.ang = Math.atan2(dy, dx);
+  if (d > 320) {
+    e.x = player.x - Math.cos(player.angle) * 30;
+    e.y = player.y - Math.sin(player.angle) * 30;
+    e.moving = false;
+    return;
+  }
+  e.moving = false;
+  if (d > 44) {
+    const x = e.x, y = e.y;
+    const speed = player.moving && player.lastSp > 0 ? player.lastSp : player.speed;
+    const sp = Math.min(d - 40, speed * (d > 100 ? 1.2 : 1) * k);
+    e.x += (dx / d) * sp;
+    e.y += (dy / d) * sp;
     pushOut(e, 12);
+    const moved = Math.hypot(e.x - x, e.y - y);
+    if (moved > .02) {
+      e.moving = true;
+      e.stepDist += moved;
+      e.ang = Math.atan2(e.y - y, e.x - x);
+    }
   }
 }
 function deliverSurvivor() {
-  const m = save.missions.find((mm) => mm.type === "rescue" && mm.progress < mm.target);
+  const m = rescueMission();
   game.escort = null;
-  if (m) { m.progress = m.target; persist(); }
-  game.banner = { text: "Sobrevivente resgatado!", sub: "Entregue a missão no quadro de missões", t: 3200, gold: true };
+  if (m) missionProgress("rescue", 1);
+  game.banner = { text: "Sobrevivente resgatado!", t: 3200, gold: true };
   sfx.level();
 }
-function drawSurvivor(x, y, ang, walk, moving) {
+const RESCUE_SURVIVOR_ART = new Image();
+RESCUE_SURVIVOR_ART.src = "img/sobrevivente-c15.png?v=3";
+function drawSurvivor(x, y, ang, stepDist, moving, label = "SOBREVIVENTE") {
   ctx.fillStyle = "rgba(0,0,0,0.35)"; ellipse(x + 3, y + 5, 14, 10);
-  const ph = Math.sin(walk), st = moving ? ph * 10 : 0;
+  if (RESCUE_SURVIVOR_ART.complete && RESCUE_SURVIVOR_ART.naturalWidth) {
+    const tile = PSHEET.cell, size = PSHEET.size;
+    const row = sheetRow(Math.cos(ang), Math.sin(ang));
+    const col = moving ? 1 + walkCycleFrame(stepDist) : 0;
+    ctx.drawImage(RESCUE_SURVIVOR_ART, col * tile, row * tile, tile, tile, x - size / 2, y + 6 - size * PSHEET.footY, size, size);
+    hudT(label, x, y - 56, 10, "#8fe0a8", "center", true);
+    return;
+  }
+  const st = moving ? Math.sin(stepDist * .16) * 10 : 0;
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   for (const [side, s] of [[-1, st], [1, -st]]) {
     ctx.strokeStyle = "#3a4a5a"; ctx.lineWidth = 6; ctx.lineCap = "round";
@@ -207,7 +279,7 @@ function drawSurvivor(x, y, ang, walk, moving) {
   ctx.fillStyle = "#d8b08a"; circle(2, 0, 6.8);
   ctx.fillStyle = "#5a3a20"; ctx.beginPath(); ctx.arc(0, 0, 7, Math.PI * 0.5, Math.PI * 1.5); ctx.fill();
   ctx.restore();
-  hudT("SOBREVIVENTE", x, y - 22, 9, "#8fe0a8", "center", true);
+  hudT(label, x, y - 22, 9, "#8fe0a8", "center", true);
 }
 
 // ---------- Sirene da horda ----------

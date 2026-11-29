@@ -7,6 +7,10 @@
 // ---------- Teclas dentro dos menus ----------
 function menuKey(k) {
   if (game.menu === "market" && game.marketBusy) return;
+  if (game.menu === "pack" && INV.fmBagPicker) {
+    if (k === "escape") fmSetBagPicker(false);
+    return;
+  }
   if (game.menu === "pack" && INV.confirm) {
     if (k === "escape") INV.confirm = null;
     else if (INV.confirm.discard?.max > 1) {
@@ -202,9 +206,29 @@ function missionText(m) {
 const NATAL_MISSAO = { kills: 150, searches: 200 };
 function natalOffer() { return { type: "natal", target: 2, progress: 0, k: 0, s: 0, money: 0, xp: 0 }; }
 function natalDisponivel() { return !save.natalFeita && !save.missions.some((m) => m.type === "natal"); }
+const MISSION_XP_SHARE = 0.05;
+const MISSION_DAILY_LIMIT = 15;
+const MISSION_ACTIVE_LIMIT = 5;
+const missionDayFormat = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit"
+});
+function missionDay() { return missionDayFormat.format(fmWorld.nowMs()); }
+function missionDeliveriesToday(day = missionDay()) {
+  return save.missionDaily?.day === day ? save.missionDaily.count : 0;
+}
+function missionRewardXp(m) {
+  if (player.level >= MAX_LEVEL || !Number.isFinite(m.xp) || m.xp <= 0) return 0;
+  // Ofertas antigas usavam uma fração de 60% do XP base.
+  return m.xpScaled ? m.xp : Math.round(m.xp * MISSION_XP_SHARE / 0.6);
+}
 function makeOffers() {
   const L = player.level, cats = Object.keys(CATNAME), offers = [];
-  const mk = (type, target, f, extra) => offers.push(Object.assign({ type, target, progress: 0, money: Math.round((300 + 120 * L) * f * econ(game.best).reward), xp: Math.round(baseXpNeed(L) * 0.6 * f) }, extra || {}));
+  const mk = (type, target, f, extra) => offers.push(Object.assign({
+    type, target, progress: 0,
+    money: Math.round((300 + 120 * L) * f * econ(game.best).reward),
+    xp: Math.round(xpNeed(L) * MISSION_XP_SHARE * f),
+    xpScaled: true,
+  }, extra || {}));
   mk("kill", Math.min(80, 8 + Math.floor(L * 0.6)), 1);
   mk("killcat", Math.min(40, 6 + Math.floor(L / 8)), 1.1, { cat: pick(cats) });
   const types = Object.keys(ZTYPES).filter((t) => t !== "walker" && ZTYPES[t].from <= Math.max(game.best, 2));
@@ -231,58 +255,99 @@ function missionProgress(type, n, cat) {
     if ((type === "killcat" || type === "killtype") && m.cat !== cat) continue;
     m.progress = Math.min(m.target, type === "area" ? Math.max(m.progress, n) : m.progress + n);
     changed = true;
-    if (m.progress >= m.target) toast(`Missão concluída: ${missionText(m)} (entregue num posto)`);
+    if (m.progress >= m.target) toast("Missão concluída. Entregue no quadro de missões da base.");
   }
-  if (changed) persist();
+  if (changed) game.missionProgressDirty = true;
 }
 function missionItems() {
-  if (game.atBase && natalDisponivel() && !(game.natalOferta && game.board.includes(game.natalOferta))) game.board.unshift(game.natalOferta = natalOffer());
-  if (!natalDisponivel() && game.natalOferta && game.board.includes(game.natalOferta)) game.board.splice(game.board.indexOf(game.natalOferta), 1);
-  return [...(game.atBase ? game.board.map((m) => ({ src: "offer", m })) : []), ...save.missions.map((m) => ({ src: "active", m }))];
+  const offers = game.atBase && natalDisponivel() ? [{ src: "offer", m: game.natalOferta ||= natalOffer() }] : [];
+  return [...offers, ...save.missions.map((m) => ({ src: "active", m }))];
 }
 function missionKey(k) {
   const items = missionItems();
   if (k === "w" || k === "arrowup") game.cur = Math.max(0, game.cur - 1);
   else if (k === "s" || k === "arrowdown") game.cur = Math.max(0, Math.min(items.length - 1, game.cur + 1));
-  else if (k === "enter") missionAct(items[game.cur]);
+  else if (k === "enter" && items[game.cur]?.m.type === "natal") missionAct(items[game.cur]);
   else if (k === "v") {
     const it = items[game.cur];
     if (it && it.src === "active") {
       if (it.m.type === "rescue") game.escort = null;
-      save.missions.splice(save.missions.indexOf(it.m), 1); persist(); toast("Missão abandonada");
+      save.missions.splice(save.missions.indexOf(it.m), 1);
+      game.missionProgressDirty = true;
+      toast("Missão abandonada");
       game.cur = Math.max(0, Math.min(game.cur, missionItems().length - 1));
     }
   }
 }
 function missionAct(it) {
-  if (!it) return;
+  if (!it || game.menu !== "missions" || !game.atBase || !atBase()) return;
   if (it.src === "offer") {
-    if (it.m.type !== "natal" && save.missions.filter((m) => m.type !== "natal").length >= 3) { toast("Máximo de 3 missões ativas"); return; }
-    game.board.splice(game.board.indexOf(it.m), 1);
-    if (it.m.type === "area") it.m.progress = Math.min(it.m.target, game.best);
+    if (it.m.type !== "natal" || !natalDisponivel()) return;
+    game.natalOferta = null;
     save.missions.push(it.m); persist(); toast("Missão aceita");
   } else if (it.m.progress >= it.m.target) {
-    if (!game.atBase) { toast("Entregue no quadro de missões de um posto"); return; }
+    const index = save.missions.indexOf(it.m);
+    if (index === -1) return;
     if (it.m.type === "natal") {
       const inst = newInst("pistola_natal");
       inst.missao = true;
-      const onde = addWeapon(inst);
-      if (!onde) { toast("Abra espaço na mochila para receber a Pistola Natalina."); return; }
-      save.missions.splice(save.missions.indexOf(it.m), 1);
+      if (!addWeapon(inst)) { toast("Abra espaço na mochila para receber a Pistola Natalina."); return; }
+      save.missions.splice(index, 1);
       save.natalFeita = true;
       registerWeapon("pistola_natal");
       game.banner = { text: "Pistola Natalina recebida!", sub: "45 de dano · sem requisitos · não vende no Mercado Negro", t: 4200, gold: true };
-      sfx.level(); persist(); checkpoint("missão de Natal");
-      game.cur = Math.max(0, Math.min(game.cur, missionItems().length - 1));
-      return;
+      sfx.level(); checkpoint("missão de Natal");
+    } else {
+      const day = missionDay(), delivered = missionDeliveriesToday(day);
+      if (delivered >= MISSION_DAILY_LIMIT) {
+        toast("Limite de 15 entregas hoje. Volte após a meia-noite de Brasília.");
+        return;
+      }
+      save.missionDaily = { day, count: delivered + 1 };
+      save.missions.splice(index, 1);
+      const xp = missionRewardXp(it.m);
+      game.money += it.m.money;
+      logMoney("Missão", it.m.type, it.m.money);
+      if (xp) gainXp(xp, { applyBonus: false });
+      sfx.buy();
+      toast(`Missão entregue: +$${it.m.money}${xp ? ` e ${xp} de XP` : ""}`);
+      fillMissionSlots(delivered + 1);
+      checkpoint("entrega de missão");
     }
-    save.missions.splice(save.missions.indexOf(it.m), 1);
-    game.money += it.m.money; logMoney("Missão", it.m.type, it.m.money); gainXp(it.m.xp); sfx.buy();
-    toast(`Missão entregue: +$${it.m.money} e ${Math.round(it.m.xp * xpMult())} de XP`);
-    if (game.board.length < 2) game.board = makeOffers();
-    persist();
   } else toast("Missão em andamento");
   game.cur = Math.max(0, Math.min(game.cur, missionItems().length - 1));
+}
+function fillMissionSlots(delivered) {
+  const active = save.missions.filter(m => m.type !== "natal");
+  const limit = Math.min(MISSION_ACTIVE_LIMIT, MISSION_DAILY_LIMIT - delivered);
+  const eligible = m => (m.type !== "area" || m.target > game.best) &&
+    !active.some(a => a.type === m.type && (m.type === "rescue" || (a.target === m.target && a.cat === m.cat)));
+  let started = false;
+  while (active.length < limit) {
+    let index = game.board.findIndex(eligible);
+    if (index === -1) {
+      game.board = makeOffers();
+      index = game.board.findIndex(eligible);
+      if (index === -1) break;
+    }
+    const [m] = game.board.splice(index, 1);
+    if (m.type === "area") m.progress = game.best;
+    save.missions.push(m);
+    active.push(m);
+    started = true;
+  }
+  return started;
+}
+function missionAutoTick(now) {
+  if (!save.name || !save.prof || game.over || game.quitting || game.savingExit ||
+      game.trans || game.marketBusy || game.updateSaving) return;
+  const dirty = game.missionProgressDirty;
+  if (!dirty && now < (game.missionCheckAt || 0)) return;
+  game.missionCheckAt = now + 1000;
+  game.missionProgressDirty = false;
+  const started = fillMissionSlots(missionDeliveriesToday());
+  if (game.menu === "missions") game.cur = Math.max(0, Math.min(game.cur, missionItems().length - 1));
+  if (dirty || started) persist();
 }
 
 // ---------- Clínica de implantes ----------
@@ -1533,29 +1598,36 @@ function drawStats() {
   hint("W/S escolhe · Enter +1 · D +5 · Backspace −1 · F confirma · Z desfaz · Shift no +/− soma 5 · C ou Esc");
 }
 
-function drawMissionRow(x, y, w, m, sel, active) {
+function drawMissionRow(x, y, w, m, sel, active, dailyLimitReached = false) {
   const done = active && m.progress >= m.target;
+  const natal = m.type === "natal", inBase = game.atBase && atBase();
+  const action = inBase && ((done && (natal || !dailyLimitReached)) || (natal && !active));
+  const textWidth = w - (action ? 114 : 20);
+  const status = !natal && dailyLimitReached ? "Disponível após meia-noite · " : inBase ? "Pronta · " : "Entregue na base · ";
   rowBox(x, y, w, 48, sel, done ? "#6fae4f" : null);
-  txt(missionText(m), x + 10, y + 19, 14, done ? "#6fae4f" : "#e5e0c8", "left", true, w - 20);
+  txt(missionText(m), x + 10, y + 19, 14, done ? "#6fae4f" : "#e5e0c8", "left", true, textWidth);
+  if (action) btn(x + w - 92, y + 9, 82, 30, active ? "Entregar" : "Aceitar",
+    () => missionAct({ src: active ? "active" : "offer", m }), true);
   if (m.type === "natal") {
     const rew = "Recompensa: Pistola Natalina";
-    txt(active ? (done ? "CONCLUÍDA, entregue num posto · Prêmio: Pistola Natalina" : `Zumbis ${m.k || 0}/${NATAL_MISSAO.kills} · Saques ${m.s || 0}/${NATAL_MISSAO.searches} · Prêmio: Pistola Natalina`) : rew, x + 10, y + 38, 12, "#ffd96a", "left", false, w - 20);
+    txt(active ? (done ? status + rew : `Zumbis ${m.k || 0}/${NATAL_MISSAO.kills} · Saques ${m.s || 0}/${NATAL_MISSAO.searches} · Prêmio: Pistola Natalina`) : rew, x + 10, y + 38, 12, "#ffd96a", "left", false, textWidth);
     return;
   }
-  const rew = `Recompensa: $${m.money} + ${Math.round(m.xp * xpMult())} XP`;
-  txt(active ? `${done ? "CONCLUÍDA, entregue num posto · " : `${m.progress}/${m.target} · `}${rew}` : rew, x + 10, y + 38, 12, "#a9a58f", "left", false, w - 20);
+  const xp = missionRewardXp(m);
+  const rew = `Recompensa: $${m.money}${xp ? ` + ${xp} XP` : ""}`;
+  txt(active ? `${done ? status : `${m.progress}/${m.target} · `}${rew}` : rew, x + 10, y + 38, 12, "#a9a58f", "left", false, textWidth);
 }
 function drawMissions() {
+  const delivered = missionDeliveriesToday();
   menuFrame(game.atBase ? "Quadro de missões" : "Missões ativas",
-    `Ativas: ${save.missions.filter((m) => m.type !== "natal").length}/3 · Dinheiro: $${game.money}${game.atBase ? "" : " · entregue as concluídas no quadro de um posto"}`);
-  missionItems();   // garante a Missão de Natal no quadro
-  const offers = game.atBase ? game.board : [];
-  if (game.atBase) txt("Disponíveis", 40, 104, 14, "#e5e0c8", "left", true);
-  txt("Ativas", game.atBase ? 500 : 40, 104, 14, "#e5e0c8", "left", true);
+    `Ativas: ${save.missions.filter((m) => m.type !== "natal").length}/${MISSION_ACTIVE_LIMIT} · Entregues hoje: ${delivered}/${MISSION_DAILY_LIMIT} · Dinheiro: $${game.money}`);
+  const offers = missionItems().filter(it => it.src === "offer").map(it => it.m);
+  if (offers.length) txt("Disponíveis", 40, 104, 14, "#e5e0c8", "left", true);
+  txt("Ativas", offers.length ? 500 : 40, 104, 14, "#e5e0c8", "left", true);
   offers.forEach((m, i) => drawMissionRow(40, 114 + i * 54, 440, m, game.cur === i, false));
-  save.missions.forEach((m, j) => drawMissionRow(game.atBase ? 500 : 40, 114 + j * 54, game.atBase ? 420 : 880, m, game.cur === offers.length + j, true));
+  save.missions.forEach((m, j) => drawMissionRow(offers.length ? 500 : 40, 114 + j * 54, offers.length ? 420 : 880, m, game.cur === offers.length + j, true, delivered >= MISSION_DAILY_LIMIT));
   if (!offers.length && !save.missions.length) txt("Nenhuma missão no momento.", 40, 140, 15, "#6d6a58");
-  hint("W/S move · Enter aceita/entrega · V abandona · M ou E fecha");
+  hint("Missões comuns entram ativas · Entregue na base · W/S seleciona · V abandona · Esc fecha");
 }
 
 

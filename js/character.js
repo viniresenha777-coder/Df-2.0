@@ -274,9 +274,9 @@ function syncChar(writeImmediately = true) {
   save.char.level = player.level; save.char.xp = player.xp; save.char.points = player.points; save.char.wpoints = player.wpoints; save.char.skillCurve = WEAPON_CURVE;
   if (writeImmediately) persist();
 }
-function gainXp(n) {
+function gainXp(n, { applyBonus = true } = {}) {
   if (player.level >= MAX_LEVEL) return;
-  player.xp += n * xpMult();
+  player.xp += applyBonus ? n * xpMult() : n;
   let up = 0;
   while (player.level < MAX_LEVEL && player.xp >= xpNeed(player.level)) {
     player.xp -= xpNeed(player.level); player.level++;

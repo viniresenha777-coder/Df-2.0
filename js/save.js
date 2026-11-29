@@ -82,7 +82,14 @@ function loadSave() {
         .slice(-100).map(x => ({ id: x.id.slice(0,50), text: x.text.slice(0,200),
           createdAt: Number(x.createdAt) || Date.now(), read: !!x.read })) : [];
     save.receivedGifts = Array.isArray(s.receivedGifts) ? s.receivedGifts.filter(id => typeof id === "string" && /^[0-9a-f-]{36}$/i.test(id)).slice(-2000) : [];
-    save.missions = (s.missions || []).filter((m) => m && m.type && m.target).slice(0, 3);
+    let commonMissions = 0, christmasMissions = 0;
+    save.missions = (Array.isArray(s.missions) ? s.missions : []).filter((m) => {
+      if (!m || !m.type || !m.target) return false;
+      return m.type === "natal" ? christmasMissions++ === 0 : commonMissions++ < MISSION_ACTIVE_LIMIT;
+    });
+    const daily = s.missionDaily;
+    save.missionDaily = daily && typeof daily.day === "string" && Number.isInteger(daily.count)
+      ? { day: daily.day, count: clamp(daily.count, 0, MISSION_DAILY_LIMIT) } : null;
     save.vest = typeof s.vest === "number" ? s.vest : -1;
     if (s.vestVer !== 2 && save.vest >= 0) save.vest = [0, 2, 4][save.vest] != null ? [0, 2, 4][save.vest] : 0; // coletes do save antigo
     save.giftVests = Object.fromEntries(Object.entries(s.giftVests || {}).filter(([key, v]) =>
