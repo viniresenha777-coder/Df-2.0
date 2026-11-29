@@ -161,6 +161,7 @@ const fmCloud = (() => {
     saleTotal = Number(data?.progresso?.saleTotal) || 0;
     pending = Promise.resolve();
     retainedWallet = retainedBank = 0;
+    creditAdjustment = 0;
     await saveJournal.recover(user.id, revision, writeRemote);
   }
   async function resume() {
@@ -192,7 +193,7 @@ const fmCloud = (() => {
     await openSession(data.user, inviteCode);
     return true;
   }
-  let saleTotal = 0;
+  let saleTotal = 0, creditAdjustment = 0;
   async function syncSales() {
     const uid = user?.id;
     if (!uid) return null;
@@ -307,6 +308,7 @@ const fmCloud = (() => {
     try { progress = JSON.parse(str); } catch (error) { return Promise.reject(error); }
     const userId = user.id;
     const walletAtCapture = retainedWallet, bankAtCapture = retainedBank;
+    const creditAtCapture = creditAdjustment;
     // trava: nunca gravar a partida de outro personagem nesta conta (duas contas no mesmo navegador)
     if (ownerName && progress.name && progress.name !== ownerName)
       return Promise.reject(new Error(`Esta aba está com a partida de "${progress.name}", mas a conta logada é de "${ownerName}". Nada foi salvo: recarregue a página.`));
@@ -318,6 +320,7 @@ const fmCloud = (() => {
       saveJournal.sending(ticket, revision, nextRevision);
       if (progress.run?.g) progress.run.g.money = Math.max(0, (Number(progress.run.g.money) || 0) - (retainedWallet - walletAtCapture));
       progress.bank = Math.max(0, (Number(progress.bank) || 0) - (retainedBank - bankAtCapture));
+      progress.credits = Math.max(0, (Number(progress.credits) || 0) + creditAdjustment - creditAtCapture);
       let result;
       if (revision) {
         const saveCurrent = () => {
@@ -338,6 +341,11 @@ const fmCloud = (() => {
       if (!result.data || result.data.length !== 1 || result.data[0].revisao !== nextRevision)
         throw new Error("Esta partida foi alterada em outra aba ou dispositivo. Saia e entre novamente antes de salvar.");
       const accepted = result.data[0].progresso || progress;
+      const previous = snapshot ? JSON.parse(snapshot) : {};
+      const creditDelta = (Number(accepted.credits) || 0) - (Number(progress.credits) || 0);
+      const award = Math.max(0, (Number(accepted.creditLootTotal) || 0) - (Number(previous.creditLootTotal) || 0));
+      creditAdjustment += creditDelta;
+      if (creditDelta || award) window.dispatchEvent(new CustomEvent("fm-credits-confirmed", { detail: { delta: creditDelta, award } }));
       // ganho acima do limite por hora: o servidor guardou a diferença como "Bloqueado" (em análise)
       const cortadoMochila = (Number(progress.run?.g?.money) || 0) - (Number(accepted.run?.g?.money) || 0);
       const cortadoBanco = (Number(progress.bank) || 0) - (Number(accepted.bank) || 0);
