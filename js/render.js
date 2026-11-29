@@ -35,11 +35,13 @@ function lootSpotActive(o) {
     (typeof SAFE_KINDS === "undefined" || !SAFE_KINDS.includes(o.kind)) &&
     typeof spotHasRealLoot === "function" && spotHasRealLoot(o);
 }
-function drawLootQuestion(o, x, y) {
+function drawLootQuestion(o, x, y, glow = true) {
   if (!lootSpotActive(o)) return;
   ctx.save();
-  ctx.shadowColor = "#ffdc36";
-  ctx.shadowBlur = 9;
+  if (glow) {
+    ctx.shadowColor = "#ffdc36";
+    ctx.shadowBlur = 9;
+  }
   sparkle(x, y);
   ctx.restore();
 }
@@ -1116,12 +1118,9 @@ function drawStairs(f) {
 }
 
 function drawFurniture(f) {
-  const active = lootSpotActive(f) && (f.kind === "furniture" || f.kind === "chest");
-  if (active) { ctx.save(); ctx.filter = LOOT_YELLOW_FILTER; }
   drawFurnitureBase(f);
-  if (active) {
-    ctx.restore();
-    drawLootQuestion(f, f.x + f.w / 2, f.y - 13 - (tallFurn(f) ? furnH(f) * LEAN : 0));
+  if (f.kind === "furniture" || f.kind === "chest") {
+    drawLootQuestion(f, f.x + f.w / 2, f.y - 13 - (tallFurn(f) ? furnH(f) * LEAN : 0), false);
   }
 }
 function drawFurnitureBase(f) {
@@ -1138,9 +1137,8 @@ function drawFurnitureBase(f) {
   // móveis com modelo 3D (models.js): ocupam o mesmo lugar no chão
   const mid = typeof FURN_MODEL !== "undefined" && FURN_MODEL[n];
   if (mid && modelOk(mid)) {
-    const active = lootSpotActive(f) && (f.kind === "furniture" || f.kind === "chest");   // mesmo destaque amarelo de drawFurniture
     const d = PROP_SPR[mid], k = Math.min(w / d.fw, h / d.fd) * 1.05;
-    if (drawModel(mid, x + w / 2, y + h / 2, k, active ? LOOT_YELLOW_FILTER : f.opened ? "brightness(0.7)" : null)) { ctx.globalAlpha = 1; return; }
+    if (drawModel(mid, x + w / 2, y + h / 2, k, f.opened ? "brightness(0.7)" : null)) { ctx.globalAlpha = 1; return; }
   }
   if (tallFurn(f)) { drawTallFurn(f); ctx.globalAlpha = 1; return; }
   if (!f._flat) { ctx.fillStyle = "rgba(0,0,0,0.32)"; ctx.fillRect(x + 5, y + 5, w, h); }
