@@ -114,11 +114,17 @@
       <canvas id="game" width="960" height="600" aria-label="Fronteira Morta"></canvas>
     </div>
     <p class="help">WASD andar · Shift correr · mouse mirar e atacar · 1 2 3 / roda trocar arma · R recarregar · E usar · B mochila · M mapa · N cidade · Esc menu · Enter chat <span id="vip-footer" class="vip-footer" aria-live="off">VIP: carregando...</span> <span id="trindade-footer" class="trindade-footer" hidden aria-live="off"></span></p>
+    <details id="passe-progresso-jogo" class="help">
+      <summary>Passe de Sobrevivência</summary>
+      <p role="status" id="passe-abates-confirmados">Consulte seus abates confirmados.</p>
+      <a href="passe.html" target="_blank" rel="noopener noreferrer">Ver recompensas do Passe</a>
+    </details>
   </main>
   <template id="game-scripts">
     <script src="js/jogo.min.js?v=cf908912e4"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/conta.min.js?v=b12e435e66"></script>
+  <script src="passe/abates-jogo.js" defer></script>
 </body>
 </html>
