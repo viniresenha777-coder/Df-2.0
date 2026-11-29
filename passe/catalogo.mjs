@@ -1,3 +1,5 @@
+import { criarCheckout } from './checkout.mjs';
+
 const $ = selector => document.querySelector(selector);
 const br = value => Number(value).toLocaleString('pt-BR');
 const html = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[ch]);
@@ -29,13 +31,105 @@ function show(title, markup) {
   dialog.showModal();
 }
 
+async function ligarCompras(catalog) {
+  const checkout = criarCheckout();
+  const buttons = [...document.querySelectorAll('[data-comprar]')];
+  const status = $('#status');
+  let estado = null;
+  let ocupado = false;
+  const aberto = await checkout.aberto();
+  if (!aberto) return;
+  $('#progresso strong').textContent = 'Compras disponíveis';
+
+  function atualizar() {
+    const saldo = estado?.saldo_creditos;
+    for (const button of buttons) {
+      const passe = estado?.passes?.[button.dataset.comprar];
+      button.disabled = ocupado || (estado != null && (!passe?.aberta || passe.adquirido || !Number.isSafeInteger(saldo) || saldo < passe.preco));
+      button.textContent = estado == null ? 'Entrar para comprar' : passe?.adquirido ? 'Adquirido' :
+        passe?.aberta ? (Number.isSafeInteger(saldo) && saldo >= passe.preco ? 'Comprar' : 'Saldo insuficiente') : 'Compra fechada';
+    }
+    if (estado) $('#saldo').textContent = `${estado.personagem || 'Conta autenticada'} · Créditos: ${Number.isSafeInteger(saldo) ? br(saldo) : 'indisponível'}`;
+  }
+
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      if (ocupado) return;
+      if (!estado) {
+        show('Entrar na conta do jogo', `<form id="login-passe">
+          <label>E-mail <input name="email" type="email" autocomplete="username" required></label>
+          <label>Senha <input name="senha" type="password" autocomplete="current-password" required></label>
+          <button type="submit">Entrar</button><p role="status" id="login-passe-status"></p>
+        </form>`);
+        const form = $('#login-passe');
+        form.addEventListener('submit', async event => {
+          event.preventDefault();
+          if (ocupado) return;
+          ocupado = true;
+          const submit = form.querySelector('button');
+          submit.disabled = true;
+          const fields = new FormData(form);
+          form.elements.senha.value = '';
+          try {
+            estado = await checkout.entrar(String(fields.get('email')).trim(), String(fields.get('senha')));
+            dialog.close();
+            status.textContent = 'Escolha o passe que deseja comprar.';
+          } catch (erro) {
+            form.querySelector('[role="status"]').textContent = erro.message;
+            submit.disabled = false;
+          } finally {
+            ocupado = false;
+            atualizar();
+          }
+        });
+        return;
+      }
+
+      const id = button.dataset.comprar;
+      const track = catalog.passes.find(p => p.id === id);
+      const passe = estado.passes[id];
+      if (!track || !passe?.aberta || passe.adquirido || passe.preco !== track.preco) return;
+      show('Confirmar compra', `<p>${html(track.nome)} por ${br(passe.preco)} créditos.</p>
+        <button id="confirmar-compra-passe" type="button">Confirmar compra</button>
+        <p id="compra-passe-status" role="status"></p>`);
+      const confirmar = $('#confirmar-compra-passe');
+      confirmar.addEventListener('click', async () => {
+        if (ocupado) return;
+        ocupado = true;
+        confirmar.disabled = true;
+        let compraConfirmada = false;
+        try {
+          const compra = await checkout.comprar(id);
+          compraConfirmada = true;
+          estado.passes[id].adquirido = true;
+          estado.saldo_creditos = compra.saldo_creditos;
+          dialog.close();
+          status.textContent = `${track.nome} adquirido.`;
+          try { estado = await checkout.situacao(); } catch { /* O recibo já confirmou a compra. */ }
+        } catch (erro) {
+          const aviso = $('#compra-passe-status');
+          if (aviso) aviso.textContent = erro.message;
+          confirmar.disabled = false;
+        } finally {
+          if (!compraConfirmada) {
+            try { estado = await checkout.situacao(); } catch { /* Permite consultar a compra novamente. */ }
+          }
+          ocupado = false;
+          atualizar();
+        }
+      });
+    });
+  }
+  atualizar();
+}
+
 function render(catalog) {
   $('#nome-temporada').textContent = `Temporada ${catalog.temporada} · ${catalog.nome}`;
   $('#tempo').textContent = `Duração: ${catalog.dias} dias`;
   $('#tabuleiro').innerHTML = `<div class="stage-row"><div class="stage"><strong>Passes</strong><span>Independentes e acumuláveis</span></div>
     ${catalog.metas.map(n => `<div class="stage"><strong>${br(n)}</strong><span>abates</span></div>`).join('')}</div>` +
     catalog.passes.map(track => `<section class="track ${track.id}">
-      <div class="track-name"><h2>${html(track.nome)}</h2><small>${br(track.preco)} créditos</small><button disabled>Compra fechada</button></div>
+      <div class="track-name"><h2>${html(track.nome)}</h2><small>${br(track.preco)} créditos</small><button data-comprar="${html(track.id)}" disabled>Compra fechada</button></div>
       ${track.premios.map((reward, i) => {
         const name = `${reward.qtd ? `${br(reward.qtd)}× ` : ''}${reward.nome}`, up = reward.melhorias?.join('.');
         return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}" data-status="bloqueado" title="${html(name)} · Ver detalhes">
@@ -50,7 +144,7 @@ function render(catalog) {
     if (button?.dataset.view === 'regulamento') {
       const headers = catalog.blueprints.map(row => `<th>${html(row.nome)}</th>`).join('');
       const rows = catalog.garantia.map((odds, streak) => `<tr><th>${streak}</th>${odds.map(o => `<td>${br(o)}%</td>`).join('')}</tr>`).join('');
-      show('Regulamento', `<p>As compras, os giros e os resgates estão fechados. Quando a temporada abrir, os abates da temporada serão compartilhados pelos passes adquiridos.</p><h3>Roleta de Blueprints</h3><table class="regra"><thead><tr><th>Pistolas seguidas</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`);
+      show('Regulamento', `<p>Os abates da temporada são compartilhados pelos passes adquiridos.</p><h3>Roleta de Blueprints</h3><table class="regra"><thead><tr><th>Pistolas seguidas</th>${headers}</tr></thead><tbody>${rows}</tbody></table>`);
     }
     if (!button?.dataset.reward) return;
     const [id, index] = button.dataset.reward.split(':');
@@ -67,7 +161,9 @@ function render(catalog) {
 try {
   const response = await fetch(new URL('./catalogo.json', import.meta.url));
   if (!response.ok) throw new Error('Catálogo indisponível');
-  render(await response.json());
+  const catalog = await response.json();
+  render(catalog);
+  void ligarCompras(catalog);
 } catch {
   $('#status').textContent = 'Não foi possível carregar o Passe. Atualize a página para tentar novamente.';
 }
