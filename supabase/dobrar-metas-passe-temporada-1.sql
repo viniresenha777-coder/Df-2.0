@@ -26,9 +26,12 @@ begin
     raise exception 'As metas atuais da Temporada 1 diferem das esperadas.';
   end if;
 
-  update fm_passe.etapas
-    set abates = metas_novas[etapa::integer]
-    where temporada = 1;
+  -- Primeiro move as maiores metas para evitar colisões na chave única.
+  for indice in reverse 10..1 loop
+    update fm_passe.etapas
+      set abates = metas_novas[indice]
+      where temporada = 1 and etapa = indice;
+  end loop;
 end
 $$;
 
