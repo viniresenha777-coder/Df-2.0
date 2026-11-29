@@ -8,10 +8,10 @@ const fmPagamento = (() => {
   const uid = () => fmCloud.userId();
   const PACOTES = [
     // promoção de inauguração (40% off): "de" = preço cheio · valor = o que o servidor cobra (fm-pagamento-criar)
-    { id: "p200", cr: 500, de: 9.9, valor: 5.9, bonus: "" },
-    { id: "p550", cr: 1400, de: 24.9, valor: 14.9, bonus: "+12% de bônus" },
-    { id: "p1200", cr: 3000, de: 49.9, valor: 29.9, bonus: "+20% de bônus", tag: "MAIS VENDIDO" },
-    { id: "p2600", cr: 6500, de: 99.9, valor: 59.9, bonus: "+30% de bônus", tag: "MELHOR VALOR" },
+    { id: "p200", cr: 500, de: 9.9, valor: 5.9 },
+    { id: "p550", base: 1250, cr: 1400, bonus: 12, de: 24.9, valor: 14.9 },
+    { id: "p1200", base: 2500, cr: 3000, bonus: 20, de: 49.9, valor: 29.9, tag: "MAIS VENDIDO" },
+    { id: "p2600", base: 5000, cr: 6500, bonus: 30, de: 99.9, valor: 59.9, tag: "MELHOR VALOR" },
   ];
   const KEY = "fm-compras-abertas";
   let box = null, busy = false, polling = false, timer = null;
@@ -58,8 +58,8 @@ const fmPagamento = (() => {
     const g = box.querySelector(".g");
     for (const p of PACOTES) {
       const c = document.createElement("div"); c.className = "c";
-      c.innerHTML = `${p.tag ? `<div class="t">${p.tag}</div>` : ""}<div class="n">${p.cr.toLocaleString("pt-BR")}</div><div class="u">créditos</div>
-        <div class="b">${p.bonus}</div>${p.de ? `<div class="de">de <s>${brl(p.de)}</s></div>` : ""}<div class="v">${brl(p.valor)}</div>`;
+      c.innerHTML = `${p.tag ? `<div class="t">${p.tag}</div>` : ""}<div class="n">${(p.base ?? p.cr).toLocaleString("pt-BR")}</div><div class="u">créditos</div>
+        <div class="b">${p.bonus ? `+${p.bonus}% de bônus<br>Total: ${p.cr.toLocaleString("pt-BR")} créditos` : ""}</div>${p.de ? `<div class="de">de <s>${brl(p.de)}</s></div>` : ""}<div class="v">${brl(p.valor)}</div>`;
       c.onclick = () => comprar(p);
       g.appendChild(c);
     }
