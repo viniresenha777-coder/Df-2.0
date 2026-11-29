@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151513">
+  <title>Passe de Sobrevivência · Fronteira Morta</title>
+  <link rel="stylesheet" href="css/passe.css">
+  <script type="module" src="passe/catalogo.mjs"></script>
+</head>
+<body>
+  <main class="poster-scroll" aria-label="Passe de Sobrevivência">
+    <div class="pass-poster">
+      <h1 class="visually-hidden" id="titulo">Passe de Sobrevivência</h1>
+      <nav class="poster-nav" aria-label="Passe">
+      <a class="test-link" href="index.html">Voltar ao jogo</a>
+      <button data-view="regulamento">Regulamento</button>
+      </nav>
+      <p class="eyebrow" id="nome-temporada">Temporada 1 · Armas Infernais</p>
+      <p class="time" id="tempo">Duração: 30 dias</p>
+      <div class="progresso" id="progresso">
+        <div><strong>Compras fechadas</strong></div>
+        <div class="progress-track" aria-hidden="true"><span></span></div>
+        <small>Veja os prêmios de cada etapa.</small>
+      </div>
+      <section class="actions" aria-label="Ações e saldos">
+        <p class="balance" id="saldo">Clique numa recompensa para ver os detalhes.</p>
+        <div class="buttons"><button id="roleta" disabled>Roleta indisponível</button><button class="primary" id="resgatar-tudo" disabled>Resgates fechados</button></div>
+      </section>
+        <div class="scroller" tabindex="0" aria-label="Recompensas por etapa">
+          <section class="board" id="tabuleiro" aria-label="Recompensas dos três passes"></section>
+        </div>
+        <aside class="featured" id="destaques" aria-label="Armas exclusivas"></aside>
+        <p class="status" id="status" role="status">Passe em exibição.</p>
+    </div>
+  </main>
+  <dialog id="janela" aria-labelledby="janela-titulo"><div class="dialog-head"><h2 id="janela-titulo"></h2><form method="dialog"><button aria-label="Fechar">×</button></form></div><div id="janela-conteudo"></div></dialog>
+</body>
+</html>

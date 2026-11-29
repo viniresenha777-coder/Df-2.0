@@ -198,6 +198,10 @@ HUB_NATAL.src = "img/hub_natal.webp?v=20261123-natal1";
 // posição das 9 salas e dos 3 botões dentro da arte, já na escala da tela (960x600)
 const HUB_NATAL_COLS = [[311, 506], [519, 714], [727, 921]], HUB_NATAL_ROWS = [[66, 204], [213, 346], [354, 494]];
 const HUB_NATAL_BTNS = { credit: [28, 10, 132, 29], market: [697, 10, 126, 29], exit: [845, 10, 90, 29] };
+function openSurvivalPass() {
+  window.open("passe.html", "_blank", "noopener,noreferrer");
+}
+
 function hubNatalReady() { return !HUB_NATAL.bad && HUB_NATAL.complete && HUB_NATAL.naturalWidth > 0; }
 // brilho dourado em volta de um botão ou sala quando o mouse passa
 function hubNatalHover(x, y, w, h, r) {
@@ -286,7 +290,7 @@ function drawHub() {
   // barra de cima
   ctx.fillStyle = "#17150f"; ctx.fillRect(0, 0, W, 38);
   ctx.fillStyle = "#3d3220"; ctx.fillRect(0, 37, W, 2);
-  shadowTxt(h.name.toUpperCase(), 272, 26, 20, "#c8483a", "left", true);
+  shadowTxt(h.name.toUpperCase(), 318, 26, 18, "#c8483a", "left", true, W - 801);
   btn(W - 128, 6, 118, 26, "Sair (E)", () => leaveHouse());
   // Acesso à Loja de Créditos no canto superior esquerdo da base.
   // Imagem original do botão no mesmo ponto do cabeçalho (não criar novo link lateral).
@@ -305,6 +309,7 @@ function drawHub() {
   }
 
   drawBuyCreditsBtn(cbx + cbw + 8, 5, 150, 28);   // Compre Créditos (Pix ou cartão), ao lado da Loja de Créditos
+  btn(W - 473, 6, 165, 26, "Passe de Sobrevivência", openSurvivalPass, true);
   btn(W - 300, 6, 158, 26, "Mercado Negro", openMarket);
 
   // planta da base
@@ -442,9 +447,10 @@ function drawHubNatal() {
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(HUB_NATAL, 0, 0, W, H);
   uiSnow(268, 50, 678, 545, 0.5);                    // neve caindo sobre as salas
-  shadowTxt(h.name.toUpperCase(), 438, 31, 20, "#ffe2a8", "center", true, 420);
+  shadowTxt(h.name.toUpperCase(), 421, 31, 20, "#ffe2a8", "center", true, 190);
   hubNatalButton("credit", openCreditShop);
   drawBuyCreditsBtn(168, 10, 150, 29);
+  btn(524, 10, 165, 29, "Passe de Sobrevivência", openSurvivalPass, true);
   hubNatalButton("market", openMarket);
   hubNatalButton("exit", () => leaveHouse());
   drawHubNatalRooms();
