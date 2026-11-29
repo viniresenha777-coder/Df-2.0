@@ -63,7 +63,10 @@ function regularLootResult(item, bonusCredit) {
   const rarity = item?.type === "weapon" ? WDEF[item.inst.id].rar : null;
   const keep = rarity === 4 ? 0.65 : rarity === 3 ? 0.75 : item?.type === "vest" ? 0.80 : 1;
   const result = item && (keep === 1 || Math.random() < keep) ? [item] : [];
-  if (bonusCredit) result.push({ type: "credit", amt: 1 });
+  if (bonusCredit) {
+    if (typeof fmCloud !== "undefined" && fmCloud.isActive()) result.creditEligible = true;
+    else if (Math.random() >= 0.98) result.push({ type: "credit", amt: 1 });
+  }
   return result;
 }
 function lootAmt(e) { return e[1] + Math.floor(Math.random() * (e[2] - e[1] + 1)); }
@@ -150,7 +153,7 @@ function rollLoot(table, zone) {
   const imd = lootImplantDrop(t, zone, 2, vipActive() ? 1 : 0);
   if (imd) special.push(imd);
   if (t.weapon && Math.random() < vestChance(t)) special.push(lootVest(zone));
-  const bonusCredit = table !== "body" && table !== "trash" && Math.random() >= 0.98;
+  const bonusCredit = table !== "body" && table !== "trash";
   // Componentes e blueprints conservam seus sorteios e ocupam o mesmo espaço do item principal.
   const bonuses = [...implantPartsDrop(table, t, zone), ...blueprintDrop(table, zone)];
   let item = null;
@@ -346,7 +349,10 @@ function spotLootPrepared(spot) {
 function spotHasRealLoot(spot) { return spotLootPrepared(spot).length > 0; }
 function openSpot(s) {
   if (s.opened || game.found) return;
-  const found = spotLootPrepared(s).slice();
+  const prepared = spotLootPrepared(s);
+  const found = prepared.slice();
+  const creditSearch = !!prepared.creditEligible && typeof fmCloud !== "undefined" && fmCloud.isActive();
+  if (creditSearch) save.creditLootSearch = (save.creditLootSearch || 0) + 1;
   s.opened = true; s.openedAt = game.time;
   missionProgress("search", 1); stat("searches");
   if (s.kind === "airdrop") stat("airdrops");
@@ -355,6 +361,7 @@ function openSpot(s) {
     game.banner = { text: "Implante da Zona Morta!", sub: "Recompensa rara", t: 3200, gold: true };
   if (!found.length) { sfx.empty(); toast(`${s.name}: vazio`); checkpoint("busca sem saque"); return; }
   game.found = found; game.foundSrc = s.name; game.foundSpot = s; game.foundDrop = null; mouse.down = false;
+  if (creditSearch) checkpoint("busca elegível para crédito");
   sfx.pickup();
 }
 
