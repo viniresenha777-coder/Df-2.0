@@ -29,9 +29,13 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
     const { data: { session } } = await client.auth.getSession();
     const origem = session ? client : sessaoJogo() ? progressoJogo : null;
     if (!origem) return null;
-    const { data, error } = await origem.rpc('fm_passe_abates_confirmados');
-    if (error || !data) throw new Error('Não foi possível consultar os abates.');
-    return data;
+    const [progresso, compras] = await Promise.all([
+      origem.rpc('fm_passe_abates_confirmados'),
+      origem.rpc('fm_passe_situacao_compra'),
+    ]);
+    if (progresso.error || !progresso.data) throw new Error('Não foi possível consultar os abates.');
+    const passes = compras.data?.temporada === progresso.data.temporada ? compras.data?.passes : null;
+    return { ...progresso.data, passes, sessaoPasse: session?.user.id };
   }
 
   async function situacao() {
@@ -56,6 +60,19 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
       if (error) throw new Error('Não foi possível entrar. Confira seu e-mail e senha.');
     },
     situacao,
+    async resgatar({ temporada, passe, etapa, calibre, conta }) {
+      const { data: { session } } = await client.auth.getSession();
+      if (!session || session.user.id !== conta) throw new Error('Entre novamente na conta do passe.');
+      const { data: partida, error: falhaSave } = await client.from('fm_partidas')
+        .select('revisao').eq('jogador', conta).maybeSingle();
+      if (falhaSave || !partida?.revisao) throw new Error('Salve a partida antes de resgatar.');
+      const { data, error } = await client.rpc('fm_passe_resgatar', {
+        p_temporada: temporada, p_passe: passe, p_etapa: etapa,
+        p_revisao: partida.revisao, p_calibre: calibre,
+      });
+      if (error || !data) throw new Error('Não foi possível confirmar o resgate. Tente novamente.');
+      return data;
+    },
     async comprar(passe) {
       const { data, error } = await client.rpc('fm_passe_comprar', { p_passe: passe });
       if (error || data?.passe !== passe || data?.preco !== 999999) {

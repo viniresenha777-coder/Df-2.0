@@ -56,7 +56,7 @@ function loginPasse(checkout, depoisDeEntrar) {
   });
 }
 
-function ligarAbates(catalog, checkout) {
+function ligarAbates(catalog, checkout, mostrarProgresso) {
   const contador = $('#abates-passe');
   const barra = $('#progresso .progress-track');
   const status = $('#abates-status');
@@ -66,7 +66,7 @@ function ligarAbates(catalog, checkout) {
 
   async function atualizar() {
     const pedido = ++consulta;
-    let abates, meta = metaCatalogo, mensagem, precisaEntrar = false;
+    let progresso, abates, meta = metaCatalogo, mensagem, precisaEntrar = false;
     try {
       const dados = await checkout.abates();
       if (!dados) {
@@ -77,6 +77,7 @@ function ligarAbates(catalog, checkout) {
       } else {
         if (!Number.isSafeInteger(dados.abates) || dados.abates < 0) throw new Error();
         abates = dados.abates;
+        progresso = dados;
         if (Number.isSafeInteger(dados.meta) && dados.meta > 0) meta = dados.meta;
         mensagem = 'Zumbis abatidos na temporada';
       }
@@ -89,6 +90,7 @@ function ligarAbates(catalog, checkout) {
     status.textContent = mensagem;
     status.hidden = precisaEntrar;
     entrar.hidden = !precisaEntrar;
+    mostrarProgresso(progresso);
   }
 
   entrar.addEventListener('click', () => loginPasse(checkout, atualizar));
@@ -165,6 +167,7 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
           estado.saldo_creditos = compra.saldo_creditos;
           dialog.close();
           status.textContent = `${track.nome} adquirido.`;
+          void atualizarAbates();
           try { estado = await checkout.situacao(); } catch { /* O recibo já confirmou a compra. */ }
         } catch (erro) {
           const aviso = $('#compra-passe-status');
@@ -183,7 +186,92 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
   atualizar();
 }
 
-function render(catalog) {
+const calibresPasse = [
+  '9mm', '.45', '.50', '5.56', '7.62', 'cartucho', 'combustível',
+  'virote', 'granada', 'Célula de Energia', '12.7mm Rifle',
+];
+
+function ligarRecompensas(catalog, checkout) {
+  let progresso = null;
+  const entregues = new Set();
+  function estado(id, index) {
+    if (!progresso?.passes?.[id]?.adquirido || progresso.abates < catalog.metas[index]) return 'bloqueado';
+    return entregues.has(`${progresso.sessaoPasse}:${progresso.temporada}:${id}:${index}`) ? 'resgatado' : 'disponível';
+  }
+
+  function atualizar(dados) {
+    progresso = dados;
+    for (const button of document.querySelectorAll('.reward[data-reward]')) {
+      const [passe, index] = button.dataset.reward.split(':');
+      button.dataset.status = estado(passe, Number(index));
+      button.querySelector('[data-reward-status]').textContent = {
+        bloqueado: '🔒', disponível: 'Disponível', resgatado: 'Resgatado',
+      }[button.dataset.status];
+    }
+  }
+
+  function controles(passe, index, reward) {
+    const situacao = estado(passe, index);
+    if (situacao === 'resgatado') return '<p>Recompensa resgatada.</p>';
+    if (situacao !== 'disponível') return '';
+    const munição = reward.arte === 'municao';
+    return `<form id="resgate-etapa">
+      ${munição ? `<label>Calibre <select name="calibre" required>
+        <option value="">Escolha um calibre</option>
+        ${calibresPasse.map(calibre => `<option value="${html(calibre)}">${html(calibre)}</option>`).join('')}
+      </select></label>` : ''}
+      <p>Salve e feche o jogo antes de resgatar. Depois, abra o jogo para carregar a recompensa.</p>
+      <button type="submit">${progresso.sessaoPasse ? 'Resgatar recompensa' : 'Entrar para resgatar'}</button>
+      <p role="status"></p>
+    </form>`;
+  }
+
+  function ligar(passe, index, atualizarAbates) {
+    const form = $('#resgate-etapa');
+    if (!form) return;
+    const submit = form.querySelector('button');
+    const antes = progresso;
+    if (!antes.sessaoPasse) form.elements.calibre?.removeAttribute('required');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (submit.disabled) return;
+      if (!antes.sessaoPasse) {
+        loginPasse(checkout, async () => {
+          await atualizarAbates();
+          dialog.close();
+          document.querySelector(`.reward[data-reward="${passe}:${index}"]`)?.click();
+        });
+        return;
+      }
+      const status = form.querySelector('[role="status"]');
+      const calibre = new FormData(form).get('calibre');
+      submit.disabled = true;
+      try {
+        const resposta = await checkout.resgatar({
+          temporada: antes.temporada, conta: antes.sessaoPasse, passe, etapa: index + 1, calibre,
+        });
+        if (resposta.status === 'entregue') {
+          entregues.add(`${antes.sessaoPasse}:${antes.temporada}:${passe}:${index}`);
+          atualizar(progresso);
+          status.textContent = resposta.ja_entregue ? 'Recompensa já resgatada.' : 'Recompensa entregue. Abra o jogo para carregá-la.';
+          return;
+        }
+        status.textContent = {
+          inventario_cheio: 'Libere espaço na mochila, salve a partida e tente novamente.',
+          save_desatualizado: 'O save mudou durante a consulta. Feche o jogo e tente novamente.',
+          inventario_indisponivel: 'Salve a partida antes de tentar novamente.',
+        }[resposta.motivo] ?? 'Esta recompensa está com a entrega pendente.';
+      } catch (erro) {
+        status.textContent = erro.message;
+      }
+      submit.disabled = false;
+    });
+  }
+
+  return { atualizar, controles, ligar };
+}
+
+function render(catalog, recompensas, atualizarAbates) {
   $('#nome-temporada').textContent = `Temporada ${catalog.temporada} · ${catalog.nome}`;
   $('#tempo').textContent = `Duração: ${catalog.dias} dias`;
   $('#tabuleiro').innerHTML = `<div class="stage-row"><div class="stage"><strong>Passes</strong><span>Independentes e acumuláveis</span></div>
@@ -193,7 +281,7 @@ function render(catalog) {
       ${track.premios.map((reward, i) => {
         const name = `${reward.qtd ? `${br(reward.qtd)}× ` : ''}${reward.nome}`, up = reward.melhorias?.join('.');
         return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}" data-status="bloqueado" title="${html(name)} · Ver detalhes">
-          ${art(reward.arte)}<span class="short">${html(name)}</span><small>${up ? `<b>${up}</b> · ` : ''}🔒</small></button>`;
+          ${art(reward.arte)}<span class="short">${html(name)}</span><small>${up ? `<b>${up}</b> · ` : ''}<span data-reward-status>🔒</span></small></button>`;
       }).join('')}</section>`).join('');
   $('#destaques').innerHTML = `
     <button class="feature infernal-crossbow" data-reward="emergente:9" title="Ver detalhes da Empaladora"><span class="visually-hidden">Empaladora RR-10</span><span>4 flechas sequenciais de 175 de dano cada. Aos 5.000 abates com o exemplar, ganha flechas infinitas.</span></button>
@@ -214,7 +302,8 @@ function render(catalog) {
       ${reward.melhorias ? `<dt>Melhorias</dt><dd>${reward.melhorias.join('.')}</dd>` : ''}
       ${reward.maestria ? `<dt>Maestria</dt><dd>${br(reward.maestria)} abates com o próprio exemplar</dd>` : ''}
       ${reward.espacos ? `<dt>Mochila</dt><dd>+${reward.espacos} espaços · +${reward.velocidade}% velocidade</dd>` : ''}
-      </dl></div>`);
+      </dl></div>${recompensas.controles(id, Number(index), reward)}`);
+    recompensas.ligar(id, Number(index), atualizarAbates);
   });
 }
 
@@ -222,9 +311,10 @@ try {
   const response = await fetch(new URL('./catalogo.json', import.meta.url));
   if (!response.ok) throw new Error('Catálogo indisponível');
   const catalog = await response.json();
-  render(catalog);
   const checkout = criarCheckout();
-  const atualizarAbates = ligarAbates(catalog, checkout);
+  const recompensas = ligarRecompensas(catalog, checkout);
+  const atualizarAbates = ligarAbates(catalog, checkout, recompensas.atualizar);
+  render(catalog, recompensas, atualizarAbates);
   void ligarCompras(catalog, checkout, atualizarAbates);
 } catch {
   $('#status').textContent = 'Não foi possível carregar o Passe. Atualize a página para tentar novamente.';
