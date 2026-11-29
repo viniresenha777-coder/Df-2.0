@@ -400,13 +400,18 @@ ARROW_ZHNETS.src = "img/flechas_zh.svg?v=231126-zh1";
 const weaponEmissionImages = new Map();
 // Shotgun Sweet: pisca-pisca de Natal enrolado nos canos (espiral), acendendo em onda; ao atirar, todas brilham
 const SWEET_BULBS = ["255,70,60", "255,206,90", "90,230,120", "110,180,255"];
-function drawSweetLights(g, x, y, width, flash) {
-  const t = performance.now() / 1000, fire = Math.min(1, Math.max(0, flash / 60));
+const SWEET_LIGHT_FRAME_COUNT = 32;
+const sweetLightFrames = [];
+function sweetLightFrame(frame) {
+  if (sweetLightFrames[frame]) return sweetLightFrames[frame];
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const g = canvas.getContext("2d");
+  g.scale(2, 2);
+  const phase = frame * 2 * Math.PI / SWEET_LIGHT_FRAME_COUNT;
   const wy = (px) => 30.5 + 4.6 * Math.sin((px - 58) * 0.33);       // fio enrolado nos dois canos
   const front = (px) => Math.cos((px - 58) * 0.33) > -0.2;           // parte da volta que fica na frente
-  g.save();
-  g.translate(x, y);
-  g.scale(width / 128, width / 128);
   g.lineCap = g.lineJoin = "round";
   // fio verde-escuro: só os trechos da frente aparecem por cima da arma
   g.strokeStyle = "rgba(24,70,30,0.95)"; g.lineWidth = 0.55;
@@ -419,7 +424,7 @@ function drawSweetLights(g, x, y, width, flash) {
   g.globalCompositeOperation = "lighter";
   for (let i = 0, px = 60; px <= 123; i++, px += 4.1) {
     const py = wy(px), c = SWEET_BULBS[i % SWEET_BULBS.length];
-    const on = Math.max(fire, 0.25 + 0.75 * Math.max(0, Math.sin(t * 4.2 - i * 0.85)));
+    const on = frame === SWEET_LIGHT_FRAME_COUNT ? 1 : 0.25 + 0.75 * Math.max(0, Math.sin(phase - i * 0.85));
     const depth = front(px) ? 1 : 0.35;                              // lâmpadas atrás do cano ficam mais fracas
     const gr = 5 + 2.5 * on;
     const glow = g.createRadialGradient(px, py, 0, px, py, gr);
@@ -433,14 +438,33 @@ function drawSweetLights(g, x, y, width, flash) {
     g.fillStyle = `rgba(255,255,255,${0.75 * on * depth})`;
     g.beginPath(); g.arc(px - 0.35, py - 0.5, 0.45, 0, 6.283); g.fill();
   }
+  sweetLightFrames[frame] = canvas;
+  return canvas;
+}
+function drawSweetLights(g, x, y, width, flash) {
+  const t = performance.now() / 1000;
+  const fire = Math.min(1, Math.max(0, flash / 60));
+  const frame = Math.floor(t * 4.2 * SWEET_LIGHT_FRAME_COUNT / (2 * Math.PI)) % SWEET_LIGHT_FRAME_COUNT;
+  g.drawImage(sweetLightFrame(fire === 1 ? SWEET_LIGHT_FRAME_COUNT : frame), x, y, width, width / 2);
+  if (fire > 0 && fire < 1) {
+    g.save();
+    g.globalAlpha *= fire;
+    g.drawImage(sweetLightFrame(SWEET_LIGHT_FRAME_COUNT), x, y, width, width / 2);
+    g.restore();
+  }
   // brilhinho de neve que passa pelo cano de vez em quando
   const s = (t * 0.45) % 1;
   if (s < 0.5) {
+    g.save();
+    g.translate(x, y);
+    g.scale(width / 128, width / 128);
+    g.lineCap = "round";
+    g.globalCompositeOperation = "lighter";
     const sx = 60 + s * 2 * 64, sy = 27 + Math.sin(s * 9) * 1.5, a = Math.sin(s * 2 * Math.PI);
     g.strokeStyle = `rgba(255,255,255,${0.8 * a})`; g.lineWidth = 0.35;
     g.beginPath(); g.moveTo(sx - 1.6, sy); g.lineTo(sx + 1.6, sy); g.moveTo(sx, sy - 1.6); g.lineTo(sx, sy + 1.6); g.stroke();
+    g.restore();
   }
-  g.restore();
 }
 function drawWeaponEnergy(g, id, x, y, width, equipped, flash = 0) {
   if (id === "minigun_inf_oficina") id = "minigun_inf";
