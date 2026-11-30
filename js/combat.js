@@ -492,6 +492,26 @@ function spawnGroup(x, y, type, zone, list) {
   const t = ZTYPES[type], n = t.pack ? t.pack[0] + Math.floor(Math.random() * (t.pack[1] - t.pack[0] + 1)) : 1;
   for (let i = 0; i < n; i++) spawnZombie(x + (i ? rand(-30, 30) : 0), y + (i ? rand(-30, 30) : 0), type, zone, list);
 }
+const SANTA_RUN_SPEED = 1.45 * 1.20;
+const SANTA_WINDUP_RANGE = 120 * 1.30 * 1.20, SANTA_HIT_RANGE = 124 * 1.30 * 1.20;
+const SANTA_ATTACK_INTERVAL_MS = 1500;
+function santaRunSpeed(zone, level) {
+  const tier = regionOf(zone);
+  const levelProgress = (clamp(level, 1, 100) - 1) / 99;
+  const difficulty = 0.50 + tier * 0.04 + levelProgress * 0.18;
+  return (0.95 + Math.min(0.5, diffOf(zone) * 0.1)) * BOSSES.santa_natal.spd * BOSS_SPEED * SANTA_RUN_SPEED * difficulty;
+}
+function santaSectorLevel() {
+  let level = player.level;
+  if (typeof fmSocial === "undefined") return level;
+  const now = performance.now();
+  for (const peer of fmSocial.online()) {
+    if (peer.active !== false && now - peer.at < 7000 && fmSocial.sameLocation(peer) &&
+        Number.isInteger(peer.level) && peer.level >= 1 && peer.level <= MAX_LEVEL)
+      level = Math.min(level, peer.level);
+  }
+  return level;
+}
 function spawnBoss(x, y, zone, forceId, encounter = null) {
   const R = REGIONS[regionOf(zone)], reg = diffOf(zone), cell = world.cell;
   const id = forceId || cell.boss || pick(bossesOfRegion(regionOf(zone))), B = BOSSES[id];
@@ -499,7 +519,9 @@ function spawnBoss(x, y, zone, forceId, encounter = null) {
   const z = makeZombie(x, y, "brute", zone);
   const saved = encounter && cell.bossEncounter === encounter && cell.bossHp > 0 ? Math.min(maxHp, cell.bossHp) : maxHp;
   Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter, bossName: B.name, pveArmor: enemyArmorForZone(zone, true), hp: saved, maxHp,
-    dmg: id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900, speed: (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED, skin: B.skin, cloth: B.cloth,
+    dmg: id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900,
+    speed: id === "santa_natal" ? santaRunSpeed(zone, santaSectorLevel()) : (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED,
+    skin: B.skin, cloth: B.cloth,
     abil: 2500 + Math.random() * 1500, abilT: 0, phase: 0, minions: 0, announced: false });
   zombies.push(z);
   return z;
@@ -512,7 +534,7 @@ function cleanReindeerStates(states, zone) {
     const state = states[index];
     if (!state || ![state.hp, state.x, state.y, state.angle].every(Number.isFinite) ||
         state.hp < 0 || state.hp > maxHp || state.x < 0 || state.x > WORLD_W || state.y < 0 || state.y > WORLD_H) return null;
-    return { hp: state.hp, x: state.x, y: state.y, angle: state.angle };
+    return { hp: state.hp, x: state.x, y: state.y, angle: state.angle, roadSpawned: state.roadSpawned === true };
   });
 }
 function rememberReindeer(z) {
@@ -521,7 +543,8 @@ function rememberReindeer(z) {
   const index = REINDEER_KEYS.indexOf(z.xpTarget);
   if (index < 0 || cell.reindeer?.[index]?.hp === 0) return;
   (cell.reindeer ??= [null, null, null, null])[index] = {
-    hp: Math.max(0, z.hp), x: clamp(z.x, 0, WORLD_W), y: clamp(z.y, 0, WORLD_H), angle: z.angle,
+    hp: Math.max(0, z.hp), x: clamp(z.x, 0, WORLD_W), y: clamp(z.y, 0, WORLD_H),
+    angle: z.angle, roadSpawned: z.roadSpawned === true,
   };
 }
 function rememberReindeerPositions() {
@@ -544,27 +567,53 @@ function restoreReindeerCorpses(cell) {
   }
 }
 const REINDEER_KEYS = ["alce0", "alce1", "alce2", "alce3"];
-function spawnReindeerPack(x, y, cell) {
+const REINDEER_RUN_SPEED = 1.25 * 1.25 * 1.30;
+const REINDEER_WINDUP_RANGE = 105 * 1.15, REINDEER_HIT_RANGE = 100 * 1.15;
+const REINDEER_WINDUP_MS = 510;
+function reindeerRoadSpawns() {
+  const margin = 30, spacing = 64, candidates = [];
+  const lane = (value, bands) => bands.some(([start, end]) => value >= start + margin && value <= end - margin);
+  for (let y = margin; y <= WORLD_H - margin; y += spacing) {
+    for (let x = margin; x <= WORLD_W - margin; x += spacing) {
+      if (!lane(y, H_STREETS) && !lane(x, V_STREETS)) continue;
+      const distance = Math.hypot(x - player.x, y - player.y);
+      if (distance < 145) continue;
+      candidates.push({ x, y, distance });
+    }
+  }
+  candidates.sort((a, b) => a.distance - b.distance);
+  const open = candidates.filter(p => p.distance <= 400 && walkable(p.x, p.y, margin) &&
+    losClear(player.x, player.y, p.x, p.y));
+  if (open.length >= REINDEER_KEYS.length) {
+    const anchor = open.find(p => open.filter(other => Math.hypot(other.x - p.x, other.y - p.y) <= 155).length >= 4);
+    if (anchor) return open.filter(p => Math.hypot(p.x - anchor.x, p.y - anchor.y) <= 155).slice(0, 4);
+    return open.slice(0, REINDEER_KEYS.length);
+  }
+  const nearby = candidates.filter(p => !open.includes(p) && walkable(p.x, p.y, margin));
+  return open.concat(nearby).slice(0, REINDEER_KEYS.length);
+}
+function spawnReindeerPack(cell) {
   const zone = cell.zone, maxHp = Math.round(natalBossHp(zone) * 0.28);
   const santaSpeed = (0.95 + Math.min(0.5, diffOf(zone) * 0.1)) * BOSSES.santa_natal.spd * BOSS_SPEED;
-  const rotation = Math.random() * Math.PI * 2;
+  const spawns = reindeerRoadSpawns();
+  let spawned = 0;
   for (const [index, key] of REINDEER_KEYS.entries()) {
     const state = cell.reindeer?.[index];
     if (state?.hp === 0) continue;
-    const angle = rotation + index * Math.PI / 2;
-    const px = state?.x ?? clamp(x + Math.cos(angle) * 112, 38, WORLD_W - 38);
-    const py = state?.y ?? clamp(y + Math.sin(angle) * 112, 38, WORLD_H - 38);
-    const z = makeZombie(px, py, "alce_natal", zone);
+    const pos = state?.roadSpawned ? state : spawns[index];
+    if (!pos) continue;
+    const z = makeZombie(pos.x, pos.y, "alce_natal", zone);
     Object.assign(z, { hp: state?.hp ?? maxHp, maxHp, angle: state?.angle ?? z.angle,
-      dmg: natalBossDamage(zone) * 0.45, speed: santaSpeed * 1.25,
+      dmg: natalBossDamage(zone) * 0.45, speed: santaSpeed * REINDEER_RUN_SPEED,
       hitDelay: 1800, abil: 2000 + index * 200, abilT: 0, r: 24,
-      christmasPack: true, xpEncounter: cell.bossEncounter, xpTarget: key, netId: cell.bossEncounter + ":" + key });
-    if (!state) pushOut(z, z.r);
+      christmasPack: true, roadSpawned: true, xpEncounter: cell.bossEncounter, xpTarget: key, netId: cell.bossEncounter + ":" + key });
     zombies.push(z);
     alertZombie(z);
     rememberReindeer(z);
+    spawned++;
   }
   restoreReindeerCorpses(cell);
+  return spawned;
 }
 const BOSS_XP_BY_REGION = [1000, 2500, 4000, 6000, 9000, 12000, 16000, 20000, 25000];
 function isBossXpTarget(z) { return z.boss || z.type === "alce_natal"; }
@@ -821,7 +870,7 @@ function reaperAttack(z, dt) {
 // devolve true quando o chefe está ocupado com o ataque (não anda normal neste quadro)
 function bossAbility(z, d, dt, k) {
   const id = z.bossId || (z.type === "alce_natal" ? "alce_natal" : null), reg = diffOf(z.zone);
-  z.abil -= dt * ZOMBIE_ATTACK_RATE;
+  z.abil -= id === "santa_natal" ? dt : dt * ZOMBIE_ATTACK_RATE;
   if (id === "ceifador") return reaperAttack(z, dt);
   const minions = () => zombies.filter((m) => m.mother === z && m.hp > 0).length;
   const summon = (type, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const m = makeZombie(z.x + Math.cos(a) * (z.r + 20), z.y + Math.sin(a) * (z.r + 20), type, z.zone); m.mother = z; alertZombie(m); zombies.push(m); } };
@@ -835,12 +884,7 @@ function bossAbility(z, d, dt, k) {
     }
     if (z.abilT <= 0) {
       // O golpe só causa dano no fim da animação, à frente do animal ou do pirulito.
-      if ((id === "santa_natal" || id === "alce_natal") && d < (id === "santa_natal" ? 124 : 100) &&
-          Math.abs(angDiff(z.angle, Math.atan2(player.y - z.y, player.x - z.x))) < 1.1 &&
-          losClear(z.x, z.y, player.x, player.y)) {
-        damagePlayer(z.dmg); game.shake = Math.min(14, game.shake + (id === "santa_natal" ? 7 : 5));
-        game.flashes.push({ x: player.x, y: player.y, r: 40, t: 180 });
-      }
+      if (id === "alce_natal" || id === "santa_natal") holidayStrike(z);
       if (id === "acougueiro" && d < 105 && Math.abs(angDiff(z.angle, Math.atan2(player.y - z.y, player.x - z.x))) < 1.1) { damagePlayer(z.dmg * 1.5); game.shake = 10; }
       if (id === "capataz") { game.flashes.push({ x: z.x, y: z.y, r: 120, t: 200 }); if (d < 110) damagePlayer(z.dmg); game.shake = 8; }
 
@@ -849,11 +893,13 @@ function bossAbility(z, d, dt, k) {
   }
   if (z.abil > 0) return false;
   switch (id) {
-    case "santa_natal": if (d < 120 && losClear(z.x, z.y, player.x, player.y)) {
-      z.abilT = 670; z.abil = 2600; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true;
+    case "santa_natal": if (d < SANTA_WINDUP_RANGE && losClear(z.x, z.y, player.x, player.y)) {
+      z.swingId = (z.swingId || 0) + 1;
+      z.abilT = 670; z.abil = SANTA_ATTACK_INTERVAL_MS; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true;
     } break;
-    case "alce_natal": if (d < 105 && losClear(z.x, z.y, player.x, player.y)) {
-      z.abilT = 510; z.abil = 2100; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true;
+    case "alce_natal": if (d < REINDEER_WINDUP_RANGE && losClear(z.x, z.y, player.x, player.y)) {
+      z.swingId = (z.swingId || 0) + 1;
+      z.abilT = REINDEER_WINDUP_MS; z.abil = 2100; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true;
     } break;
     case "acougueiro": if (d < 90) { z.abilT = 450; z.abil = 2400; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true; } break;
     case "matriarca": if (minions() < 8) { summon("walker", 2); z.abil = 6000; } break;
@@ -865,6 +911,17 @@ function bossAbility(z, d, dt, k) {
 
   }
   return false;
+}
+function holidayStrike(z) {
+  if (!z.swingId || z.holidayStrikeId === z.swingId) return;
+  z.holidayStrikeId = z.swingId;
+  const santa = z.bossId === "santa_natal";
+  const dx = player.x - z.x, dy = player.y - z.y;
+  if (Math.hypot(dx, dy) >= (santa ? SANTA_HIT_RANGE : REINDEER_HIT_RANGE) || Math.abs(angDiff(z.angle, Math.atan2(dy, dx))) >= 1.1 ||
+      !losClear(z.x, z.y, player.x, player.y)) return;
+  damagePlayer(z.dmg);
+  game.shake = Math.min(14, game.shake + (santa ? 7 : 5));
+  game.flashes.push({ x: player.x, y: player.y, r: 40, t: 180 });
 }
 // Ataque corpo a corpo dos zumbis: param a uma distância (não entram no personagem), fazem o golpe
 // (folha img/z_*_attack.png, 8 quadros) e o dano sai no meio dele, se você ainda estiver ao alcance.
@@ -936,6 +993,10 @@ function updateZombies(dt, k) {
     if (z.boss && z.state === "chase" && !z.announced) {
       z.announced = true;
       game.banner = { text: z.bossName || "Chefe", sub: `apareceu! · deixa: ${BOSSES[z.bossId] ? BOSSES[z.bossId].drop : "saque raro"}`, t: 3200, color: "#e05a4a" };
+    }
+    if (z.bossId === "santa_natal" && game.time >= (z.nextSpeedUpdate || 0)) {
+      z.speed = santaRunSpeed(z.zone, santaSectorLevel());
+      z.nextSpeedUpdate = game.time + 1000;
     }
     if ((z.boss || z.type === "alce_natal") && z.state === "chase" && bossAbility(z, d, dt, k)) continue;
     // investida (mutante, chefes) e salto (demônio, Alfa)

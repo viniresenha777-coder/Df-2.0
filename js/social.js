@@ -93,7 +93,7 @@ const fmSocial = (() => {
       sectorSince = typeof fmWorld !== "undefined" ? fmWorld.nowMs() : Date.now();
     }
     return {
-      uid: userId, name: textName(save.name), cx: world.cell.cx, cy: world.cell.cy,
+      uid: userId, name: textName(save.name), cx: world.cell.cx, cy: world.cell.cy, level: player.level,
       x: Math.round(pos.x), y: Math.round(pos.y),
       angle: Number.isFinite(player.angle) ? player.angle : 0,
       skin: save.skin | 0, clothing: clothingClean(save.clothing), location: location(), inside: !!(game.inside || game.hub),
@@ -240,6 +240,7 @@ const fmSocial = (() => {
       cx: p.cx, cy: p.cy, x: p.x, y: p.y,
       fromX: teleport ? p.x : pos.x, fromY: teleport ? p.y : pos.y,
       at: now, angle: p.angle,
+      level: Number.isInteger(p.level) && p.level >= 1 && p.level <= MAX_LEVEL ? p.level : prev.level,
       location: p.location, moving: !!p.moving, inside: !!p.inside, active: p.active !== false, since: Number(p.since) || 0,
       skin: clamp(p.skin | 0, 0, SKINS.length - 1), clothing: clothingClean(p.clothing),
       ...netLook(p), sent: p.sent
@@ -267,6 +268,7 @@ const fmSocial = (() => {
                    Math.hypot(pos.x - x, pos.y - y) > 160;
       next.set(p.uid, {
         uid: p.uid, name: textName(p.name), cx: p.cx, cy: p.cy,
+        level: Number.isInteger(p.level) && p.level >= 1 && p.level <= MAX_LEVEL ? p.level : prev?.level,
         x, y, fromX: snap ? x : pos.x, fromY: snap ? y : pos.y,
         at: now, angle: p.angle, skin: clamp(p.skin | 0, 0, SKINS.length - 1), clothing: clothingClean(p.clothing), ...netLook(p),
         location: p.location, moving: !!p.moving, inside: !!p.inside, active: p.active !== false, since: Number(p.since) || 0, sent: Number(p.sent) || 0

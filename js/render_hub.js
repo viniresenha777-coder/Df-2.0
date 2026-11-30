@@ -494,9 +494,9 @@ function drawAreaMap(x, y, w, h) {
     ctx.strokeStyle = `rgba(255,217,106,${p})`; ctx.lineWidth = 3; ctx.strokeRect(X(here.x) - 3, Y(here.y) - 3, here.w * k + 6, here.h * k + 6);
   }
   // chefe da área
-  const boss = zombies.find((z) => z.boss && z.hp > 0);
+  const boss = world.cell.boss === "renas_natal" ? nearestReindeer() : zombies.find(z => z.boss && z.hp > 0);
   if (boss) hudT("☠", X(boss.x), Y(boss.y) + 6, 16,
-    boss.bossId === "santa_natal" ? "#68f18c" : "#ff4a3a", "center", true);
+    isHolidayEnemy(boss) ? "#68f18c" : "#ff4a3a", "center", true);
   // Posição dos jogadores conectados nesta área.
   for (const online of fmSocial.inSector()) {
     const xOnline = X(online.x), yOnline = Y(online.y);

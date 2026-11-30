@@ -460,7 +460,7 @@ function drawBonusPanel() {
 function nearestBoss() {
   const c = world.cell;
   if (c.boss) {
-    const z = zombies.find((m) => m.boss && m.hp > 0);
+    const z = c.boss === "renas_natal" ? nearestReindeer() : zombies.find(m => m.boss && m.hp > 0);
     if (z && !game.inside) return { cell: c, dist: 0, ang: Math.atan2(z.y - player.y, z.x - player.x), z };
   }
   let best = null;
@@ -471,12 +471,21 @@ function nearestBoss() {
   }
   return best;
 }
+function nearestReindeer() {
+  let nearest = null, distance = Infinity;
+  for (const z of zombies) {
+    if (z.type !== "alce_natal" || z.hp <= 0 || z.xpEncounter !== world.cell.bossEncounter) continue;
+    const d = Math.hypot(z.x - player.x, z.y - player.y);
+    if (d < distance) { nearest = z; distance = d; }
+  }
+  return nearest;
+}
 function drawBossCompass() {
   if (game.over || game.menu || game.shop) return;
   const t = nearestBoss();
   if (!t) return;
   const B = BOSSES[t.cell.boss], RG = REGIONS[t.cell.tier];
-  const isNatal = t.cell.boss === "santa_natal";
+  const isNatal = B.natal;
   const bossAccent = isNatal ? "#68f18c" : "#e04a4a";
   const label = t.dist === 0 ? `☠ ${B.name} está nesta área` : `☠ ${B.name} · ${t.cell.code} (${RG.name}) · ${t.dist} ${t.dist > 1 ? "áreas" : "área"}`;
   ctx.font = `bold 12px ${FONT}`;

@@ -597,10 +597,11 @@ function spawnScheduledBoss(now = bossNow()) {
   if (cell.boss === "renas_natal") {
     if (zombies.some(z => z.xpEncounter === cell.bossEncounter && z.hp > 0)) return;
     if (cell.reindeer?.every(state => state?.hp === 0)) { restoreReindeerCorpses(cell); return; }
+    if (!spawnReindeerPack(cell)) return;
+  } else {
+    const p = randomInArea(520) || { x: MID_X, y: MID_Y };
+    alertZombie(spawnBoss(p.x, p.y, cell.zone, cell.boss, cell.bossEncounter));
   }
-  const p = randomInArea(520) || { x: MID_X, y: MID_Y };
-  if (cell.boss === "renas_natal") spawnReindeerPack(p.x, p.y, cell);
-  else alertZombie(spawnBoss(p.x, p.y, cell.zone, cell.boss, cell.bossEncounter));
   game.banner = { text: `☠ ${BOSSES[cell.boss].name}`, sub: cell.cleared ? "O chefe está aqui · menos zumbis nesta área" : "O chefe sentiu sua presença: todos os zumbis da área vêm atrás de você!", t: 4200, color: "#e04a4a" };
   game.shake = 6; sfx.groan(1);
 }

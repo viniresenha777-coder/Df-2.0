@@ -162,7 +162,7 @@ const fmWorld = (() => {
       r: z.r, angle: z.angle, state: z.state, anim: z.anim,
       noiseX: z.noiseX, noiseY: z.noiseY, noiseRemaining: Math.max(0, (z.noiseUntil || 0) - performance.now()),
       boss: !!z.boss, bossId: z.bossId || null, bossName: z.bossName || null, bossEncounter: z.bossEncounter || null,
-      xpEncounter: z.xpEncounter || null, xpTarget: z.xpTarget || null,
+      xpEncounter: z.xpEncounter || null, xpTarget: z.xpTarget || null, roadSpawned: z.roadSpawned === true,
       speed: z.speed, dmg: z.dmg, hitDelay: z.hitDelay,
       skin: z.skin, cloth: z.cloth, stains: z.stains, flash: z.flash,
       burn: z.burn, burnDps: z.burnDps, bleed: z.bleed, bleedDps: z.bleedDps,
@@ -240,6 +240,13 @@ const fmWorld = (() => {
         const previous = sameSwing ? previousTimer : REAPER_SWING_MS;
         z.abilT = Math.min(previous, Math.max(0, Number(z.abilT) || 0));
         if (z.abilT < previous) reaperStrike(z, previous, z.abilT);
+      }
+      if (isHolidayEnemy(z) && z.swingId) {
+        if (d.abilT <= 0 && !sameSwing) z.holidayStrikeId = z.swingId;
+        else if (sameSwing) {
+          z.abilT = Math.min(previousTimer, Math.max(0, Number(d.abilT) || 0));
+          if (previousTimer > 0 && z.abilT <= 0) holidayStrike(z);
+        }
       }
       z.noiseUntil = now + Math.max(0, Math.min(18000, Number(d.noiseRemaining) || 0));
       if (!wasNew && ZTYPES[z.type].screams && z.screamCount > previousScreams) playCreeperScream(z);
@@ -352,6 +359,13 @@ const fmWorld = (() => {
     if (!isFollower() || game.trans || game.paused || game.menu) return;
     for (const z of Zs()) {
       if (z.hp <= 0 || ZTYPES[z.type].screams) continue;
+      if (isHolidayEnemy(z)) {
+        if (z.abilT > 0) {
+          z.abilT = Math.max(0, z.abilT - dt);
+          if (z.abilT === 0) holidayStrike(z);
+        }
+        continue;
+      }
       if (z.bossId === "ceifador") {
         if (z.abilT > 0) {
           const previous = z.abilT;
