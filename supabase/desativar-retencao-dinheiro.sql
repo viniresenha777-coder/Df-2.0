@@ -85,7 +85,7 @@ begin
 
   if vip1 > greatest(vip0, agora_ms) then
     permitido := greatest(vip0, agora_ms)
-               + (floor(greatest(cred0 - cred1, 0) / 200) + presente_vip_meses) * mes_ms
+               + (floor(greatest(cred0 - cred1, 0) / 1250) + presente_vip_meses) * mes_ms
                + 24::numeric * 3600 * 1000;
     if vip1 > permitido then
       depois := jsonb_set(depois, '{vipUntil}', to_jsonb(greatest(vip0, 0)));

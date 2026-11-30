@@ -10,7 +10,7 @@
 -- O que é conferido:
 --   * VIP legado (gm): só um administrador liga.
 --   * Créditos: só sobem se o banco pagou ($500 por crédito) — no máximo isso.
---   * VIP (vipUntil): só aumenta se foram gastos créditos (200 por mês) ou se chegou um presente de VIP.
+--   * VIP (vipUntil): só aumenta se foram gastos créditos (1.250 por mês) ou se chegou um presente de VIP.
 --   * Dinheiro (banco + mochila): ganho máximo por salvamento, proporcional ao tempo jogado, mais presentes.
 --   * Nível: o jogo grava a cada subida de nível; mais de 3 níveis num salvamento é desfeito inteiro.
 --   * Loja grátis (shopFreeUntil): só aumenta se um Token da Loja foi gasto (até 24 h por token).
@@ -121,10 +121,10 @@ begin
     end if;
   end if;
 
-  -- 3) VIP: precisa ter gastado 200 créditos por mês, ou ter recebido presente de VIP (1 dia de folga)
+  -- 3) VIP: precisa ter gastado 1.250 créditos por mês, ou ter recebido presente de VIP (1 dia de folga)
   if vip1 > greatest(vip0, extract(epoch from now()) * 1000) then
     permitido := greatest(vip0, extract(epoch from now()) * 1000)
-               + (floor(greatest(cred0 - cred1, 0) / 200) + presente_vip_meses) * mes_ms
+               + (floor(greatest(cred0 - cred1, 0) / 1250) + presente_vip_meses) * mes_ms
                + 24::numeric * 3600 * 1000;
     if vip1 > permitido then
       depois := jsonb_set(depois, '{vipUntil}', to_jsonb(greatest(vip0, 0)));
