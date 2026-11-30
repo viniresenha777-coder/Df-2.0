@@ -659,13 +659,16 @@ function drawHeldWeapon(w, pose) {
 // ---------- Rastro dos olhos da máscara HOPE ----------
 // Andando com a máscara, cada olho deixa uma linha de brilho ciano para trás que some aos poucos.
 // Os pontos dos olhos (eL/eR) vêm do SPRITE_POSES (gerados no Blender junto com o resto da pose).
-const EYE_TRAIL = { L: [], R: [], life: 700, color: [90, 235, 255] };
+const EYE_TRAIL = { L: [], R: [], life: 1400, lastSample: -Infinity };
+const EYE_TRAIL_STROKES = ["rgba(90,235,255,.68)", "rgba(90,235,255,.42)", "rgba(90,235,255,.18)"];
 function eyeTrailOn() { return typeof clothingLayer === "function" && clothingLayer("mask") === "mask_hope"; }
 function eyeTrailTick() {
   const now = game.time, T = EYE_TRAIL;
-  for (const k of ["L", "R"]) while (T[k].length && now - T[k][0].t > T.life) T[k].shift();
-  if (!eyeTrailOn() || !player.moving) return;
-  const pose = weaponSpritePose(curW()), info = SPRITE_POSES[pose] && SPRITE_POSES[pose][player.sRow | 0][spriteFrame()];
+  if (!eyeTrailOn()) { T.L.length = T.R.length = 0; T.lastSample = -Infinity; return; }
+  for (const a of [T.L, T.R]) while (a.length && (now < a[0].t || now - a[0].t > T.life)) a.shift();
+  if (!player.moving || (now >= T.lastSample && now - T.lastSample < 100)) return;
+  T.lastSample = now;
+  const pose = weaponSpritePose(curW()), info = SPRITE_POSES[pose]?.[player.sRow | 0]?.[spriteFrame()];
   if (!info || !info.eL) return;
   for (const k of ["L", "R"]) {
     const p = posePt("e" + k, pose), a = T[k], last = a[a.length - 1];
@@ -673,18 +676,19 @@ function eyeTrailTick() {
   }
 }
 function drawEyeTrails() {
-  const T = EYE_TRAIL, now = game.time, [r, g, b] = T.color;
-  if (!T.L.length && !T.R.length) return;
-  ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
-  ctx.shadowColor = `rgb(${r},${g},${b})`; ctx.shadowBlur = 8;
-  for (const k of ["L", "R"]) {
-    const a = T[k];
-    for (let i = 1; i < a.length; i++) {
-      const f = 1 - (now - a[i].t) / T.life;              // 1 = acabou de sair do olho, 0 = sumiu
-      if (f <= 0) continue;
-      ctx.strokeStyle = `rgba(${r},${g},${b},${0.75 * f})`; ctx.lineWidth = 0.8 + 1.6 * f;
-      ctx.beginPath(); ctx.moveTo(a[i - 1].x, a[i - 1].y); ctx.lineTo(a[i].x, a[i].y); ctx.stroke();
+  const T = EYE_TRAIL, now = game.time;
+  if (T.L.length < 2 && T.R.length < 2) return;
+  ctx.save(); ctx.lineCap = "round";
+  for (let band = 2; band >= 0; band--) {
+    let drawn = false;
+    ctx.beginPath();
+    for (const a of [T.L, T.R]) for (let i = 1; i < a.length; i++) {
+      const f = (now - a[i].t) / T.life;
+      if (f < 0 || Math.floor(f * 3) !== band) continue;
+      ctx.moveTo(a[i - 1].x, a[i - 1].y); ctx.lineTo(a[i].x, a[i].y);
+      drawn = true;
     }
+    if (drawn) { ctx.strokeStyle = EYE_TRAIL_STROKES[band]; ctx.lineWidth = 2.4 - band * 0.55; ctx.stroke(); }
   }
   ctx.restore();
 }
