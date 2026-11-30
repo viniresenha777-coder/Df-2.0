@@ -83,11 +83,12 @@ function weaponDetail(d, inst, x, y, w) {
     rows.push(["Cone de mira", `${(thunderSpread(st) * 360 / Math.PI).toFixed(2)}°`]);
     rows.push(["Crítico", `${Math.round(vindicatorCritChance())}% · ${criticalDamageMultiplier(d).toLocaleString("pt-BR")}×`]);
     rows.push(["Alvos por tiro", "1"]);
-    rows.push(["Ignora armadura PvE", "100%"]);
+    rows.push(["Capataz", "Ignora o bloqueio frontal"]);
   }
   else if (d.thunder) {
     rows.push(["Cone de mira", `${(thunderSpread(st) * 360 / Math.PI).toFixed(2)}°`]);
-    rows.push(["Crítico", "sempre (100%)"]);
+    rows.push(["Crítico base", "100%"]);
+    rows.push(["Crítico vermelho", `${standardCritChance(A("crit"), player.fx.crit, d.crit || 0).toLocaleString("pt-BR")}% · ${criticalDamageMultiplier(d).toLocaleString("pt-BR")}×`]);
     rows.push(["Tipo de dano", "Energia"]);
   }
   else if (d.infinite) { rows.push(["Crítico", "nunca"]); rows.push(["Precisão", `${Math.round(100 - st.spread * 250)}%`]); }

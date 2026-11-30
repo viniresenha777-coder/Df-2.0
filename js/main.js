@@ -582,7 +582,7 @@ function drawWorldView(shx, shy) {
   ctx.translate(-Math.round(cam.x) + shx, -Math.round(cam.y) + shy);
   for (const f of game.floats) {
     ctx.globalAlpha = Math.min(1, f.t / 300);
-    txt(f.text, f.x, f.y - (700 - f.t) / 20, f.crit ? 16 : 12, f.money ? "#8fe08a" : f.crit ? "#ffd96a" : "#ffb0a0", "center", true);
+    txt(f.text, f.x, f.y - (700 - f.t) / 20, f.crit ? 16 : 12, f.money ? "#8fe08a" : f.thunderCrit ? "#ff4f4f" : f.crit ? "#ffd96a" : "#ffb0a0", "center", true);
   }
   ctx.globalAlpha = 1;
   ctx.restore();

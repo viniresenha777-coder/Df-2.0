@@ -19,7 +19,7 @@ test('armadura sobe com a dificuldade da região e penetração ignora apenas su
   assert.ok(Math.abs(attack(36,{shotCrit:false,armorPenetration:.9}).damage - 96.4) < 1e-9);
   const front = { bossId:'capataz', angle:Math.PI };
   assert.equal(attack(20,{shotCrit:false},front).damage,20);
-  assert.equal(attack(20,{shotCrit:true,vindicator:true,pveArmorPierce:true},front).damage,132);
+  assert.equal(attack(20,{shotCrit:true,vindicator:true,pveArmorPierce:true},front).damage,136);
 });
 
 test('a chance comum aumenta, com teto de 85%, e armas sem crítico continuam sem crítico', () => {
@@ -28,5 +28,5 @@ test('a chance comum aumenta, com teto de 85%, e armas sem crítico continuam se
   const high = { ...player, critAttribute:100, critBonus:50 };
   assert.equal(damage(100, {}, 0, {}, high, () => .85).critical,false);
   assert.equal(damage(100, {}, 0, {}, high, () => .849).critical,true);
-  assert.equal(attack(0,{alwaysCrit:true}).damage,82.5);
+  assert.equal(attack(0,{alwaysCrit:true}).damage,165);
 });

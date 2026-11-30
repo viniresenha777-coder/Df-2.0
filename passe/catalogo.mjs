@@ -323,7 +323,7 @@ function render(catalog, recompensas, atualizarAbates) {
       }).join('')}</section>`).join('');
   $('#destaques').innerHTML = `
     <button class="feature infernal-crossbow" data-reward="emergente:9" title="Ver detalhes da Empaladora"><span class="visually-hidden">Empaladora RR-10</span><span>4 flechas sequenciais de 175 de dano cada. Aos 5.000 abates com o exemplar, ganha flechas infinitas.</span></button>
-    <button class="feature infernal-mythic" data-reward="black:9" title="Ver detalhes da Dominadora"><span class="visually-hidden">Dominadora X-10</span><span>Mítica, 12.12.12. Aos 10.000 abates com o exemplar, evolui para 20.20.20.</span></button>`;
+    <button class="feature infernal-mythic" data-reward="black:9" title="Ver detalhes da Dominadora"><span class="visually-hidden">Dominadora X-10</span><span>Escopeta mítica · Escopetas 120 · 12.12.12. Aos 10.000 abates com o exemplar, evolui para 20.20.20.</span></button>`;
 
   document.addEventListener('click', event => {
     const button = event.target.closest('button');

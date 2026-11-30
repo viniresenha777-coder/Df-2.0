@@ -24,7 +24,7 @@ function makeMap(seed) {
       const tier = TIER_OF[ch], op = OUTPOSTS.find((o) => o.cx === cx && o.cy === cy);
       cells[cy].push({
         cx, cy, tier, zone: tier * REGION_ROWS + ((cx * 2 + cy) % REGION_ROWS), code: cellCode(cx, cy),
-        name: HOODS[(cx * 7 + cy * 11) % HOODS.length], op: op ? op.id : null, seed: Math.floor(R() * 1e9),
+        name: HOODS[(cx * 7 + cy * 11) % HOODS.length], op: op?.id ?? null, layout: op?.layout, seed: Math.floor(R() * 1e9),
         w: null, boss: null, bossEncounter: null, bossHp: null, bossRespawnAt: 0, cleared: false, leftAt: -1e9, visited: false
       });
     }
@@ -32,9 +32,14 @@ function makeMap(seed) {
   // pontos especiais: hospital, prisão e bunker em áreas sorteadas de cada região (sem base)
   const LR = mulberry(seed + 99173);
   for (const tier in LANDMARKS) {
-    const opts = cells.flat().filter((c) => c && c.tier === +tier && c.op == null);
+    const opts = cells.flat().filter((c) => c && c.tier === +tier && (c.op == null || c.layout));
     for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(LR() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
-    LANDMARKS[tier].forEach((t, i) => { if (opts[i]) opts[i].landmark = t; });
+    let substitute = LANDMARKS[tier].length;
+    LANDMARKS[tier].forEach((t, i) => {
+      let cell = opts[i];
+      while (cell && cell.op != null) cell = opts[substitute++];
+      if (cell) cell.landmark = t;
+    });
   }
   MAP = { cells, seed, bossCycle: null };
   syncBossSchedule();

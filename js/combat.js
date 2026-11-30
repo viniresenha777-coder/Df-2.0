@@ -203,7 +203,7 @@ function explode(x, y, r, dmg) {
   if (!fmPlaySample("explosion", {x,y,volume:.90})) sfx.shot({cat:"shotguns"});
 }
 function hurt(z, dmg, ang, quiet, fx) {
-  const { damage: d, critical: crit, blocked } = combatDamage(dmg, {
+  const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg, {
     bossId: z.bossId, angle: z.angle,
     pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
     energyResistance: fx?.damageType === "energy"
@@ -224,7 +224,7 @@ function hurt(z, dmg, ang, quiet, fx) {
     fmWorld.reportHit(z, d, ang, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0);
     z.flash = 90;
     if (!quiet) {
-      game.floats.push({ x: z.x, y: z.y - z.r, text: Math.round(d).toString(), t: 700 });
+      game.floats.push({ x: z.x, y: z.y - z.r, text: fx?.thunder ? `${Math.round(d)}!` : Math.round(d).toString(), t: 700, crit: !!fx?.thunder && crit, thunderCrit });
       sfx.hit();
     }
     return d;
@@ -241,7 +241,7 @@ function hurt(z, dmg, ang, quiet, fx) {
   }
   if (!quiet) {
     bloodSpray(z.x, z.y, ang == null ? Math.random() * 6.283 : ang, crit ? 10 : 5);
-    game.floats.push({ x: z.x + rand(-6, 6), y: z.y - z.r, text: crit ? `${Math.round(d)}!` : `${Math.round(d)}`, t: 700, crit });
+    game.floats.push({ x: z.x + rand(-6, 6), y: z.y - z.r, text: crit ? `${Math.round(d)}!` : `${Math.round(d)}`, t: 700, crit, thunderCrit });
     sfx.hit();
   }
   if (z.hp <= 0) { if (!z.dead) killZombie(z, fx?.passWeapon); } else alertZombie(z);

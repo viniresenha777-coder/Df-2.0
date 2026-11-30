@@ -5,14 +5,14 @@ function standardCritChance(attribute, bonus = 0, weaponBonus = 0) {
   return Math.min(85, Math.max(0, attribute * 0.6 + bonus + weaponBonus));
 }
 function criticalDamageMultiplier(effect, critDamage = 0) {
-  const extra = effect?.vindicator ? 0 : critDamage / 100;
-  const multiplier = 1 + (1 + extra) * 0.65;
-  // O dano cadastrado do Trovão já inclui o crítico antigo de 2×.
-  return effect?.alwaysCrit ? multiplier / 2 : multiplier;
+  if (effect?.thunder || effect?.vindicator) return 1.7;
+  return 1 + (1 + critDamage / 100) * 0.65;
 }
 function combatDamage(base, target, angle, effect, attacker, random = Math.random) {
-  let damage = base * (1 + attacker.firepower / 100) * attacker.adminDamage * (attacker.trindade ? 1.35 : 1);
-  if (attacker.rage && attacker.hp / attacker.maxHp < 0.4) damage *= 1 + attacker.rage / 100;
+  let playerMultiplier = (1 + attacker.firepower / 100) * (attacker.trindade ? 1.35 : 1);
+  if (attacker.rage && attacker.hp / attacker.maxHp < 0.4) playerMultiplier *= 1 + attacker.rage / 100;
+  if (effect?.thunder) playerMultiplier = 1 + (playerMultiplier - 1) / 10;
+  let damage = base * playerMultiplier * attacker.adminDamage;
   const critical = !!(effect?.alwaysCrit || (effect?.shotCrit ?? (!effect?.noCrit &&
     random() * 100 < standardCritChance(attacker.critAttribute, attacker.critBonus, effect?.crit || 0))));
   if (critical) damage *= criticalDamageMultiplier(effect, attacker.critDamage);
@@ -28,7 +28,7 @@ function combatDamage(base, target, angle, effect, attacker, random = Math.rando
     blocked = Math.cos(Math.atan2(Math.sin(relative), Math.cos(relative))) > 0.35;
     if (blocked) damage *= 1 - .75 * (1 - penetration);
   }
-  return { damage, critical, blocked };
+  return { damage, critical: critical || !!effect?.baseCrit, thunderCrit: !!effect?.thunder && critical, blocked };
 }
 
 if (typeof module !== "undefined" && module.exports) module.exports = combatDamage;

@@ -40,7 +40,7 @@ function runSnapshot() {
     g: { money: game.money, clock: game.clock, kills: game.kills, best: game.best, time: game.time },
     map: typeof MAP !== "undefined" && MAP ? {
       cells: allCells().map((cell) => ({
-        cx: cell.cx, cy: cell.cy,
+        cx: cell.cx, cy: cell.cy, layout: cell.layout,
         ...(cell.bossEncounter && (cell.bossHp || cell.bossRespawnAt || cell.cleared) ? {
           bossEncounter: cell.bossEncounter, bossHp: cell.bossHp, bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
         } : {}),
@@ -155,8 +155,11 @@ function restoreRun() {
         }
         cell.leftAt = Number.isFinite(previous.leftAt) ? previous.leftAt : -1e9;
         cell.visited = !!previous.visited;
-        cell._savedLoot = Array.isArray(previous.loot) ? previous.loot.slice() : null;
-        cell._savedIn = previous.ins && typeof previous.ins === "object" ? previous.ins : null;
+        // Os pontos de saque são indexados pela ordem da planta de cada área.
+        if (previous.layout === cell.layout) {
+          cell._savedLoot = Array.isArray(previous.loot) ? previous.loot.slice() : null;
+          cell._savedIn = previous.ins && typeof previous.ins === "object" ? previous.ins : null;
+        }
       }
     }
     const p = r.p;

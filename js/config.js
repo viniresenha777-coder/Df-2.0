@@ -88,7 +88,8 @@ const OUTPOSTS = [
   { id: 2, name: "Base 3 · Forte",     cx: 12, cy: 18 },
   { id: 3, name: "Base 4 · Bastião",   cx: 15, cy: 12 },
   { id: 4, name: "Base 5 · Muralha",   cx: 20, cy: 17 },
-  { id: 5, name: "Base 6 · Sentinela", cx: 23, cy: 21 }
+  { id: 5, name: "Base 6 · Sentinela", cx: 23, cy: 21 },
+  { id: 6, name: "Base 7 · Setor Negro", cx: 26, cy: 14, layout: 1 }
 ];
 // Faixas de dificuldade (cores do mapa): hp/dmg = multiplicadores dos zumbis · loot = chance de cada raridade
 const REGIONS = [

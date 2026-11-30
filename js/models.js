@@ -268,6 +268,33 @@ function addSidewalkWorklights(wd, R) {
     }
   }
 }
+function scatterStreetProps(wd) {
+  const random = mulberry((wd.cell.seed ^ 0x571ee7) >>> 0);
+  const placed = [];
+  for (const block of wd.blocks) {
+    if (block.kind === "outpost") continue;
+    for (const horizontal of [true, false]) {
+      const length = horizontal ? block.w : block.h;
+      const farEdge = horizontal ? block.i < 2 : block.i % 2 === 0;
+      const across = horizontal ? block.y : block.x;
+      const depth = horizontal ? block.h : block.w;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const id = pick(SCENERY.street, random);
+        const sprite = PROP_SPR[id];
+        if (!sprite) continue;
+        const inset = SIDEWALK + 12 + MODEL_K * (horizontal ? sprite.fd : sprite.fw) / 2;
+        const cross = across + (farEdge ? depth - inset : inset);
+        const along = 86 + random() * (length - 172);
+        const x = horizontal ? block.x + along : cross;
+        const y = horizontal ? cross : block.y + along;
+        if (placed.some(o => Math.hypot(o.x - x, o.y - y) < 100)) continue;
+        if (wd.buildings.some(b => b.door && Math.hypot(b.door.x - x, b.door.y - y) < 66)) continue;
+        const model = addModel(wd, id, x, y, { margin: 16 });
+        if (model) { placed.push(model); break; }
+      }
+    }
+  }
+}
 function genScenery(wd) {
   wd.models = [];
   if (typeof PROP_SPR === "undefined") return;
@@ -279,7 +306,8 @@ function genScenery(wd) {
     const k = Math.min(150 / d.fw, 120 / d.fd, 18);
     if (addModel(wd, id, p.x, p.y + 10, { k, margin: 4 })) p.hidden = true;
   }
-  // barris, caixas e tralhas nas calçadas e nas ruas do meio
+  // Recria os obstáculos antigos durante a geração para preservar a ordem e as posições do saque salvo.
+  const streetModelStart = wd.models.length, streetObstacleStart = wd.obstacles.length;
   const nStreet = 10 + Math.floor(R() * 8) + zone;
   for (let i = 0; i < nStreet; i++) for (let t = 0; t < 12; t++) {
     const horiz = R() < 0.5;
@@ -292,6 +320,8 @@ function genScenery(wd) {
     if (id.startsWith("barrel") && R() < 0.6) addModel(wd, pick(["barrel_red", "barrel_blue", "barrel_black"], R), x + 14 + R() * 6, y + (R() - 0.5) * 12);
     break;
   }
+  const oldStreetModels = wd.models.length - streetModelStart;
+  const oldStreetObstacles = wd.obstacles.length - streetObstacleStart;
   // hidrantes e pontos de ônibus nas calçadas das quadras
   for (const b of wd.blocks) {
     if (b.kind === "outpost") continue;
@@ -333,6 +363,9 @@ function genScenery(wd) {
     for (let i = 0; i < 4; i++) tryPlace(wd, pick(SCENERY.military, R), a, R, 10);
     if (zone >= 2 && R() < 0.5) tryPlace(wd, R() < 0.5 ? "tank" : "tank_90", a, R, 15, { k: 15, margin: 6 });
   }
+  wd.models.splice(streetModelStart, oldStreetModels);
+  for (const obstacle of wd.obstacles.splice(streetObstacleStart, oldStreetObstacles)) wd.obs.remove(obstacle);
+  scatterStreetProps(wd);
   wd.models.sort((a, b) => a.south - b.south);
   // Os modelos deadbody/bodybag já tinham coordenadas fixas por semente.
   // Mantemos o gerador e os mesmos RNG calls, mudando somente o desenho.
