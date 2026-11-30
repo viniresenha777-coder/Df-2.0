@@ -501,16 +501,20 @@ function santaRunSpeed(zone, level) {
   const difficulty = 0.50 + tier * 0.04 + levelProgress * 0.18;
   return (0.95 + Math.min(0.5, diffOf(zone) * 0.1)) * BOSSES.santa_natal.spd * BOSS_SPEED * SANTA_RUN_SPEED * difficulty;
 }
-function santaSectorLevel() {
-  let level = player.level;
-  if (typeof fmSocial === "undefined") return level;
+function santaSectorLevel(zone) {
+  const ownLevel = player.level;
+  if (typeof fmSocial === "undefined") return ownLevel;
+  let lowest = ownLevel, total = ownLevel, count = 1;
   const now = performance.now();
   for (const peer of fmSocial.online()) {
     if (peer.active !== false && now - peer.at < 7000 && fmSocial.sameLocation(peer) &&
-        Number.isInteger(peer.level) && peer.level >= 1 && peer.level <= MAX_LEVEL)
-      level = Math.min(level, peer.level);
+        Number.isInteger(peer.level) && peer.level >= 1 && peer.level <= MAX_LEVEL) {
+      lowest = Math.min(lowest, peer.level);
+      total += peer.level;
+      count++;
+    }
   }
-  return level;
+  return regionOf(zone) <= 1 ? lowest : total / count;
 }
 function spawnBoss(x, y, zone, forceId, encounter = null) {
   const R = REGIONS[regionOf(zone)], reg = diffOf(zone), cell = world.cell;
@@ -520,7 +524,7 @@ function spawnBoss(x, y, zone, forceId, encounter = null) {
   const saved = encounter && cell.bossEncounter === encounter && cell.bossHp > 0 ? Math.min(maxHp, cell.bossHp) : maxHp;
   Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter, bossName: B.name, pveArmor: enemyArmorForZone(zone, true), hp: saved, maxHp,
     dmg: id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900,
-    speed: id === "santa_natal" ? santaRunSpeed(zone, santaSectorLevel()) : (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED,
+    speed: id === "santa_natal" ? santaRunSpeed(zone, santaSectorLevel(zone)) : (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED,
     skin: B.skin, cloth: B.cloth,
     abil: 2500 + Math.random() * 1500, abilT: 0, phase: 0, minions: 0, announced: false });
   zombies.push(z);
@@ -995,7 +999,7 @@ function updateZombies(dt, k) {
       game.banner = { text: z.bossName || "Chefe", sub: `apareceu! · deixa: ${BOSSES[z.bossId] ? BOSSES[z.bossId].drop : "saque raro"}`, t: 3200, color: "#e05a4a" };
     }
     if (z.bossId === "santa_natal" && game.time >= (z.nextSpeedUpdate || 0)) {
-      z.speed = santaRunSpeed(z.zone, santaSectorLevel());
+      z.speed = santaRunSpeed(z.zone, santaSectorLevel(z.zone));
       z.nextSpeedUpdate = game.time + 1000;
     }
     if ((z.boss || z.type === "alce_natal") && z.state === "chase" && bossAbility(z, d, dt, k)) continue;
