@@ -188,7 +188,7 @@ const ZTYPES = {
   demon:   { name: "Demônio",     plural: "demônios",    hp: 3.2, spd: 1.6,  dmg: 2.2, r: 17, from: 15, weight: 1.2, xp: 5, group: "Demônio" },
   abomination: { name: "Abominação", plural: "abominações", hp: 9, spd: 0.75, dmg: 3.4, r: 27, from: 18, weight: 1, xp: 9, slam: true, energyResistance: 20, group: "Mutante" },
   // Companheiro do Papai Noel: não pode nascer como zumbi aleatório.
-  alce_natal: { name: "Alce Zumbi", plural: "alces zumbis", hp: 3, spd: 1.65, dmg: 1.5, r: 24, from: 999, weight: 0, xp: 4, group: "Evento Natalino" }
+  alce_natal: { name: "Rena Zumbi", plural: "renas zumbis", hp: 3, spd: 1.65, dmg: 1.5, r: 24, from: 999, weight: 0, xp: 4, group: "Evento Natalino" }
 };
 // Chefes: aparecem em áreas sorteadas. tiers = em quais cores de área cada um pode surgir
 const BOSSES = {
@@ -200,10 +200,11 @@ const BOSSES = {
   necromante: { name: "O Necromante", tiers: [5, 6],       healthByTier: [30000, 100000],    spd: 0.9,  r: 24, skin: "#5a6a4a", cloth: "#1e2a1e", drop: "Implantes raros" },
   alfa:       { name: "O Alfa",       tiers: [6, 7],       healthByTier: [100000, 100000],  spd: 2.1,  r: 26, skin: "#7a4a3a", cloth: "#4a2a20", drop: "Equipamento premium", demonHeartChance: 0.20 },
   ceifador:   { name: "O Ceifador",   tiers: [7, 8],       healthByTier: [200000, 300000],  spd: 1.2,  r: 26, skin: "#3a3a3a", cloth: "#121214", drop: "Itens lendários", demonHeartChance: 0.20 },
-  santa_natal: { name: "Papai Noel Zumbi", tiers: [0,1,2,3,4,5,6,7,8], hp: 1.3, spd: 1.05, r: 37, skin: "#9b6c5c", cloth: "#a12226", drop: "Equipamento de Natal conforme a cor da área" }
+  santa_natal: { name: "Papai Noel Zumbi", tiers: [0,1,2,3,4,5,6,7,8], hp: 1.3, spd: 1.05, r: 37, skin: "#9b6c5c", cloth: "#a12226", drop: "1 equipamento ou Gorro de Natal", natal: true },
+  renas_natal: { name: "Renas Zumbis", tiers: [], r: 24, drop: "4 renas · 1 item por rena", natal: true }
 };
 const BOSS_SPEED = 1.2; // todos os chefes andam 20% mais rápido
-function bossesOfRegion(tier) { return Object.keys(BOSSES).filter((k) => k !== "santa_natal" && BOSSES[k].tiers.includes(tier)); }
+function bossesOfRegion(tier) { return Object.keys(BOSSES).filter((k) => !BOSSES[k].natal && BOSSES[k].tiers.includes(tier)); }
 function regionalBossHp(id, tier) {
   const boss = BOSSES[id];
   const index = boss.tiers.indexOf(tier);

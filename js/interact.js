@@ -247,6 +247,11 @@ function bossVest(a, b) { return { type: "vest", idx: a + Math.floor(Math.random
 function upgrades(n) { const up = {}; for (let i = 0; i < n; i++) { const s = pick(UP_STATS).id; up[s] = Math.min(UP_MAX, (up[s] || 0) + 1); } return up; }
 const SANTA_GORRO_CHANCE = 0.35;
 function bossLoot(id, zone) {
+  if (id === "santa_natal" && Math.random() < SANTA_GORRO_CHANCE)
+    return [{ type: "mat", id: "gorro_natal", amt: 1 }];
+  const heartChance = BOSSES[id]?.demonHeartChance;
+  if (heartChance && Math.random() < heartChance)
+    return [{ type: "mat", id: "coracao_demonio", amt: 1 }];
   const rb = Math.random() * 100 < player.fx.bossRare ? 1 : 0;      // Matador: raridade maior no saque dos chefes
   const Wp = (a, b, up) => ({ type: "weapon", inst: newInst(weaponBetween(Math.min(4, a + rb), Math.min(4, b + rb)), up || (upBonus() ? upgrades(upBonus()) : {})) });
   const special = () => ({ type: "weapon", inst: newInst(pick(["besta", "serra", "lancachamas"])) });
@@ -274,12 +279,7 @@ function bossLoot(id, zone) {
     }
     default:           out = [Wp(2, 3), bossVest(1, 4)];
   }
-  if (id === "santa_natal" && Math.random() < SANTA_GORRO_CHANCE) {
-    out.push({ type: "mat", id: "gorro_natal", amt: 1 });
-  }
-  const heartChance = BOSSES[id]?.demonHeartChance;
-  if (heartChance && Math.random() < heartChance) out.push({ type: "mat", id: "coracao_demonio", amt: 1 });
-  return out;
+  return [pick(out)];
 }
 
 // Caixa de Natal (evento): sempre uma arma, de comum até lendária, respeitando a lista de drops.
@@ -372,7 +372,7 @@ function spotLootPrepared(spot) {
   if (spot.bossEncounter) {
     if (!bossLootEncounterValid(spot.bossEncounter)) return [];
     const remaining = save.bossLootClaims[spot.bossEncounter];
-    if (remaining) return remaining;
+    if (remaining) return remaining.slice(0, 1);
   }
   const now = game.time || 0;
   const bossDrop = spot.table === "boss" || spot.table === "alce_natal";
@@ -404,7 +404,7 @@ function spotLootPrepared(spot) {
     spot.preparedLoot = found;
     spot.preparedAt = now;
   }
-  return spot.preparedLoot;
+  return bossDrop ? spot.preparedLoot.slice(0, 1) : spot.preparedLoot;
 }
 function spotHasRealLoot(spot) { return spotLootPrepared(spot).length > 0; }
 function openSpot(s) {
@@ -415,7 +415,7 @@ function openSpot(s) {
     if (!bossLootEncounterValid(s.bossEncounter)) { toast("Encontro encerrado."); return; }
     const remaining = save.bossLootClaims[s.bossEncounter];
     if (remaining && !remaining.length) { toast("Você já saqueou este chefe neste ciclo."); return; }
-    if (!remaining) {
+    if (!remaining || remaining.length > 1) {
       for (const key of Object.keys(save.bossLootClaims)) if (!bossLootEncounterValid(key)) delete save.bossLootClaims[key];
       save.bossLootClaims[s.bossEncounter] = found.slice();
       if (found.length) checkpoint("saque de chefe reservado");

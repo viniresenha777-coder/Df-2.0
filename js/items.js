@@ -293,7 +293,7 @@ function wStat(inst) {
     // Rifles: recarga 15% mais lenta, mantendo upgrades e atributos ativos.
     reload: (d.reload || 0) * (1 - 0.06 * u.rel) * (d.cat === "rifles" && !d.thunder && !d.vindicator ? 1.15 : 1),
     delay: d.melee ? d.delay * (1 - 0.04 * u.rel) : d.delay,
-    range: d.melee ? d.range * (1 + 0.04 * u.acc) : 0
+    range: d.melee ? d.range * (d.fists ? 1 : 1.25) * (1 + 0.04 * u.acc) : 0
   };
 }
 // Trovão: limites adaptados ao cap de 100 pontos dos atributos gerais.

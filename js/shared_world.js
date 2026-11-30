@@ -180,6 +180,7 @@ const fmWorld = (() => {
     const now = performance.now();
     if (!force && now - lastSnapshot < SNAPSHOT_MS) return;
     lastSnapshot = now;
+    rememberReindeerPositions();
     const data = {
       cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), host: id(), stream, seq: ++seq,
       ts: Date.now(), zombies: Zs().filter(z => z.hp > 0).slice(0, 100).map(packedZombie),
@@ -187,7 +188,8 @@ const fmWorld = (() => {
         id: c.netId, bossId: c.bossId, encounter: c.bossEncounter || null,
         x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime)
       })),
-      bossEncounter: world.cell.bossEncounter, bossRespawnAt: world.cell.bossRespawnAt
+      bossEncounter: world.cell.bossEncounter, bossRespawnAt: world.cell.bossRespawnAt,
+      reindeer: game.inside ? null : world.cell.reindeer
     };
     snapshotBusy = true;
     Promise.resolve(channel.send({ type: "broadcast", event: "zombies", payload: data }))
@@ -204,6 +206,15 @@ const fmWorld = (() => {
     if (data.host !== lastLeader) { lastReceived = 0; lastLeader = data.host; }
     lastReceived = data.seq;
     lastStream = data.stream;
+    const cell = world.cell;
+    if (!game.inside && cell.boss === "renas_natal" && data.bossEncounter === cell.bossEncounter) {
+      const incoming = cleanReindeerStates(data.reindeer, cell.zone);
+      if (incoming) {
+        cell.reindeer = incoming.map((state, index) => cell.reindeer?.[index]?.hp === 0
+          ? cell.reindeer[index] : state ?? cell.reindeer?.[index] ?? null);
+        restoreReindeerCorpses(cell);
+      }
+    }
     const previous = new Map(Zs().filter(z => z.netId).map(z => [z.netId, z]));
     const now = performance.now(), next = [];
     for (const d of data.zombies) {
@@ -211,6 +222,11 @@ const fmWorld = (() => {
           !Number.isFinite(d.x) || !Number.isFinite(d.y) ||
           d.x < 0 || d.y < 0 || d.x > IW() || d.y > IH() ||
           !Number.isFinite(d.hp) || d.hp <= 0 || !Number.isFinite(d.maxHp)) continue;
+      if (d.type === "alce_natal") {
+        const slot = REINDEER_KEYS.indexOf(d.xpTarget);
+        if (game.inside || cell.boss !== "renas_natal" || d.xpEncounter !== cell.bossEncounter || slot < 0 ||
+            d.netId !== cell.bossEncounter + ":" + d.xpTarget || cell.reindeer?.[slot]?.hp === 0) continue;
+      }
       let z = previous.get(d.netId);
       const wasNew = !z;
       if (!z) z = makeZombie(d.x, d.y, d.type, world.cell.zone);
@@ -269,7 +285,7 @@ const fmWorld = (() => {
       z.y = z.netFromY + (z.netToY - z.netFromY) * t;
     }
   }
-  function reportHit(zombie, damage, angle, stunMs = 0) {
+  function reportHit(zombie, damage, angle, stunMs = 0, knockback = null) {
     if (!isFollower() || !channelReady || !channel || !zombie.netId) return false;
     const uid = id();
     if (!uid) return false;
@@ -280,6 +296,7 @@ const fmWorld = (() => {
       stunMs: Math.max(0, Math.min(1500, Number(stunMs) || 0)),
       at: Date.now()
     };
+    if (knockback) payload.knockback = knockback;
     if (isBossXpTarget(zombie) && payload.damage > 0) {
       payload.xpRequest = crypto.randomUUID();
       if (pendingBossHits.size >= 256) pendingBossHits.delete(pendingBossHits.keys().next().value);
@@ -306,7 +323,12 @@ const fmWorld = (() => {
         cx: p.cx, cy: p.cy, location: p.location, hp: z.hp, damage: Math.min(p.damage, z.hp),
       } }).catch(() => {});
     }
+    const rawKnock = p.knockback;
+    const displacement = rawKnock && Number.isFinite(rawKnock.x) && Number.isFinite(rawKnock.y)
+      ? holidayKnockback(z, clamp(rawKnock.x, -48, 48), clamp(rawKnock.y, -48, 48)) : null;
     z.hp -= p.damage;
+    if (displacement && z.hp > 0) { z.x += displacement.x; z.y += displacement.y; }
+    if (z.type === "alce_natal") rememberReindeer(z);
     z.flash = 110;
     if (p.stunMs > 0) z.stun = Math.max(z.stun || 0, Math.min(z.boss ? 300 : 1500, Number(p.stunMs) || 0));
     if (z.hp <= 0 && !z.dead) killZombie(z);

@@ -31,6 +31,7 @@ function storeWrite(str) {
 }
 
 function runSnapshot() {
+  rememberReindeerPositions();
   const pos = game.inside ? game.exitPos : { x: player.x, y: player.y };
   const p = player;
   return {
@@ -41,8 +42,9 @@ function runSnapshot() {
     map: typeof MAP !== "undefined" && MAP ? {
       cells: allCells().map((cell) => ({
         cx: cell.cx, cy: cell.cy, layout: cell.layout,
-        ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.bossRespawnAt || cell.cleared) ? {
-          bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
+        ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.reindeer || cell.bossRespawnAt || cell.cleared) ? {
+          bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, reindeer: cell.reindeer,
+          bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
         } : {}),
         leftAt: cell.leftAt, visited: !!cell.visited,
         loot: cell.w ? cell.w.lootList.map((it) => it.opened ? Math.max(1, Math.round(it.openedAt || 0)) : null) : cell._savedLoot || null,
@@ -150,6 +152,7 @@ function restoreRun() {
         if (!cell) continue;
         if (cell.bossEncounter && previous.bossEncounter === cell.bossEncounter) {
           cell.bossXp = previous.bossXp ? cleanBossXp(previous.bossXp) : null;
+          if (cell.boss === "renas_natal") cell.reindeer = cleanReindeerStates(previous.reindeer, cell.zone);
           cell.bossHp = Number.isFinite(previous.bossHp) && previous.bossHp > 0 ? previous.bossHp : null;
           cell.bossRespawnAt = Number.isFinite(previous.bossRespawnAt) ? Math.max(0, previous.bossRespawnAt) : 0;
           cell.cleared = !!previous.cleared;
@@ -160,6 +163,18 @@ function restoreRun() {
         if (previous.layout === cell.layout) {
           cell._savedLoot = Array.isArray(previous.loot) ? previous.loot.slice() : null;
           cell._savedIn = previous.ins && typeof previous.ins === "object" ? previous.ins : null;
+        }
+      }
+      const deerByTier = new Map(bossCells().filter(cell => cell.boss === "renas_natal").map(cell => [cell.tier, cell]));
+      for (const santa of bossCells()) {
+        if (santa.boss !== "santa_natal" || !santa.bossXp) continue;
+        const deer = deerByTier.get(santa.tier);
+        if (!deer) continue;
+        for (const key of REINDEER_KEYS) {
+          if (santa.bossXp[key] == null) continue;
+          const progress = deer.bossXp ??= {};
+          progress[key] = Math.min(progress[key] ?? 1, santa.bossXp[key]);
+          delete santa.bossXp[key];
         }
       }
     }

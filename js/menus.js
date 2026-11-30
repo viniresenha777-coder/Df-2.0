@@ -1972,6 +1972,14 @@ function mapKey(k) {
   else if (k === "c") game.mapSel = { cx: world.cell.cx, cy: world.cell.cy };
 }
 function tierTextColor(t) { return REGIONS[t].color === "#2a2a2e" ? "#9a9aa0" : REGIONS[t].color; }
+function drawMapBase(x, y, size, color, regionColor) {
+  const right = x + size - 1, bottom = y + size - 1, middle = x + size / 2;
+  const eaves = y + Math.round(size * 0.47), inset = Math.round(size * 0.18);
+  poly([[x + 1, eaves], [middle, y + 1], [right, eaves], [right - inset, eaves],
+    [right - inset, bottom], [x + 1 + inset, bottom], [x + 1 + inset, eaves]], color);
+  ctx.fillStyle = shade(regionColor, -0.25);
+  ctx.fillRect(middle - 1.5, bottom - Math.round(size * 0.32), 3, Math.round(size * 0.32));
+}
 function drawMap() {
   const here = world.cell;
   if (!game.mapSel) game.mapSel = { cx: here.cx, cy: here.cy };
@@ -1981,13 +1989,18 @@ function drawMap() {
     const c = cellAt(cx, cy), x = gx + cx * cs, y = gy + cy * cs;
     if (!c) { ctx.fillStyle = "#121210"; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); continue; }
     const RG = REGIONS[c.tier];
-    ctx.fillStyle = RG.color; ctx.globalAlpha = c.visited ? 0.95 : 0.6; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.globalAlpha = 1;
-    if (c.tier === 6) { ctx.strokeStyle = "#55555c"; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); }
+    const selected = game.mapSel.cx === cx && game.mapSel.cy === cy, base = c.op != null;
+    if (base) {
+      const color = c === here ? "#ffd96a" : selected ? "#ffffff" : save.outposts[c.op] ? "#fff1c8" : "#b8b9ad";
+      drawMapBase(x, y, cs, color, RG.color);
+    } else {
+      ctx.fillStyle = RG.color; ctx.globalAlpha = c.visited ? 0.95 : 0.6; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.globalAlpha = 1;
+      if (c.tier === 6) { ctx.strokeStyle = "#55555c"; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); }
+    }
     if (c.landmark) { ctx.fillStyle = "rgba(0,0,0,0.55)"; rr(x + 2, y + cs - 12, 10, 10, 2); ctx.fill(); txt({ hospital: "H", prisao: "P", bunker: "B" }[c.landmark], x + 7, y + cs - 4, 8, { hospital: "#ff7a6a", prisao: "#ffc060", bunker: "#a8e07a" }[c.landmark], "center", true); }
-    if (c.op != null) txt("⌂", x + cs / 2, y + cs / 2 + 7 * fs, Math.round(20 * fs), save.outposts[c.op] ? "#ffffff" : "rgba(255,255,255,0.45)", "center", true);
     if (c.boss) {
       const p = 0.7 + 0.3 * Math.sin(now / 220 + cx);
-      const natal = c.boss === "santa_natal";
+      const natal = BOSSES[c.boss].natal;
       ctx.fillStyle = `rgba(0,0,0,${0.45 * p})`; circle(x + cs / 2, y + cs / 2, 12 * fs);
       // A caveira é a mesma dos outros chefes; só muda para verde natalino.
       const skullColor = natal ? `rgb(${Math.round(70 + 30 * p)},255,${Math.round(95 + 40 * p)})`
@@ -1995,8 +2008,8 @@ function drawMap() {
       txt("☠", x + cs / 2, y + cs / 2 + 7 * fs, Math.round(19 * fs), skullColor, "center", true);
     }
     if (c.tier === 8 && player.level < GRAY_LEVEL) txt("🔒", x + cs - 6, y + 9, 7, "#fff", "center");
-    if (c === here) { ctx.strokeStyle = "#ffd96a"; ctx.lineWidth = 2.5 + Math.sin(now / 200); ctx.strokeRect(x + 2, y + 2, cs - 4, cs - 4); }
-    if (game.mapSel.cx === cx && game.mapSel.cy === cy) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.strokeRect(x + 4, y + 4, cs - 8, cs - 8); ctx.setLineDash([]); }
+    if (!base && c === here) { ctx.strokeStyle = "#ffd96a"; ctx.lineWidth = 2.5 + Math.sin(now / 200); ctx.strokeRect(x + 2, y + 2, cs - 4, cs - 4); }
+    if (!base && selected) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.strokeRect(x + 4, y + 4, cs - 8, cs - 8); ctx.setLineDash([]); }
     regClick(x, y, cs, cs, () => {
       game.mapSel = { cx, cy };
       if (canUseAdmin() && c !== here) game.mapAsk = { kind: "cell", cx, cy };   // admin: pergunta se teletransporta
@@ -2045,9 +2058,8 @@ function drawMap() {
     if (sel.op != null) { txt(`⌂ ${save.outposts[sel.op] ? OUTPOSTS[sel.op].name : "Base ainda não descoberta"}`, lx, y, 13, save.outposts[sel.op] ? "#6fd08a" : "#6d6a58", "left", true); y += 18; }
     if (sel.landmark) { txt(`★ ${BTYPES[sel.landmark].name}: o melhor saque da região`, lx, y, 13, "#ffb070", "left", true, 380); y += 18; }
     if (sel.boss) {
-      const B = BOSSES[sel.boss], natal = sel.boss === "santa_natal";
-      const label = natal ? " · 4 alces · 1 Papai Noel" : ` · deixa: ${B.drop}`;
-      txt(`☠ ${B.name}${label}`, lx, y, 13, natal ? "#68f18c" : "#e04a4a", "left", true, 380);
+      const B = BOSSES[sel.boss];
+      txt(`☠ ${B.name} · ${B.natal ? B.drop : "1 item por abate"}`, lx, y, 13, B.natal ? "#68f18c" : "#e04a4a", "left", true, 380);
       y += 18;
       if (B.demonHeartChance) {
         txt(`Coração do Demônio · ${Math.round(B.demonHeartChance * 100)}% de chance`, lx, y, 12, "#e04a4a");

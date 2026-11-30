@@ -142,7 +142,7 @@ function loadSave() {
     save.gfx = s.gfx === 0 || s.gfx === 1 ? s.gfx : 2;
     save.stats = s.stats && typeof s.stats === "object" ? s.stats : {};
     save.bossLootClaims = Object.fromEntries(Object.entries(s.bossLootClaims || {}).filter(([key, items]) =>
-      /^b\d+:[A-Z]+\d+:[a-z_]+$/.test(key) && Array.isArray(items)));
+      BOSS_CLAIM_KEY.test(key) && Array.isArray(items)));
     save.story = s.story | 0; save.ach = s.ach && typeof s.ach === "object" ? s.ach : {};
     save.daily = s.daily && s.daily.list ? s.daily : null;
     save.coll = Array.isArray(s.coll) ? s.coll.filter((id) => WDEF[id]) : [];

@@ -86,8 +86,10 @@ function carExplode(c) {
   for (const z of Zs()) {
     const d = Math.hypot(z.x - cx, z.y - cy);
     if (z.hp <= 0 || d > r + z.r) continue;
-    hurt(z, (260 + reg * 180) * (1 - d / (r * 1.4)), Math.atan2(z.y - cy, z.x - cx), true, { burn: 25 + reg * 15 });
-    if (!z.boss) { const a = Math.atan2(z.y - cy, z.x - cx); z.x += Math.cos(a) * 30; z.y += Math.sin(a) * 30; }
+    const a = Math.atan2(z.y - cy, z.x - cx);
+    hurt(z, (260 + reg * 180) * (1 - d / (r * 1.4)), a, true, { burn: 25 + reg * 15 },
+      holidayKnockback(z, Math.cos(a) * 30, Math.sin(a) * 30));
+    if (!z.boss && !isHolidayEnemy(z)) { z.x += Math.cos(a) * 30; z.y += Math.sin(a) * 30; }
   }
   game.killSrc = null;
   const pd = Math.hypot(player.x - cx, player.y - cy);
@@ -192,7 +194,10 @@ function finishReload() {
   it.ammo += take; spendAmmo(w.ammo, take);
 }
 function explode(x, y, r, dmg) {
-  for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) hurt(z, dmg, Math.atan2(z.y - y, z.x - x), true);
+  for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) {
+    const angle = Math.atan2(z.y - y, z.x - x);
+    hurt(z, dmg, angle, true, null, holidayKnockback(z, Math.cos(angle) * 30, Math.sin(angle) * 30));
+  }
   if (!game.inside) for (const o of world.obs.query(x - r, y - r, x + r, y + r)) if (o.kind === "car") carHit(o, dmg * 2);
   for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, s = rand(1, 6); game.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(250, 550), max: 550, color: pick(["#ffd96a", "#ff8a3a", "#e05a2a", "#8fb3ff"]), size: rand(2, 4.5), fr: 0.85 }); }
   game.flashes.push({ x, y, r: r * 2.2, t: 220 });
@@ -202,7 +207,11 @@ function explode(x, y, r, dmg) {
   // Explosão espacial do pacote Military_Free; fallback ao som original.
   if (!fmPlaySample("explosion", {x,y,volume:.90})) sfx.shot({cat:"shotguns"});
 }
-function hurt(z, dmg, ang, quiet, fx) {
+function isHolidayEnemy(z) { return z.bossId === "santa_natal" || z.type === "alce_natal"; }
+function holidayKnockback(z, x, y) {
+  return isHolidayEnemy(z) && z.hp > 0 && z.hp < z.maxHp * 0.2 ? { x, y } : null;
+}
+function hurt(z, dmg, ang, quiet, fx, knockback = null) {
   const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg, {
     bossId: z.bossId, angle: z.angle,
     pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
@@ -221,7 +230,7 @@ function hurt(z, dmg, ang, quiet, fx) {
   // Os tiros de outros jogadores são encaminhados ao líder via Broadcast.
   if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) {
     if (!isBossXpTarget(z)) xpForDamage(z, d);
-    fmWorld.reportHit(z, d, ang, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0);
+    fmWorld.reportHit(z, d, ang, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0, knockback);
     z.flash = 90;
     if (!quiet) {
       game.floats.push({ x: z.x, y: z.y - z.r, text: fx?.thunder ? `${Math.round(d)}!` : Math.round(d).toString(), t: 700, crit: !!fx?.thunder && crit, thunderCrit });
@@ -231,6 +240,8 @@ function hurt(z, dmg, ang, quiet, fx) {
   }
   xpForDamage(z, d);
   z.hp -= d; z.flash = 90;
+  if (knockback && z.hp > 0) { z.x += knockback.x; z.y += knockback.y; }
+  if (z.type === "alce_natal") rememberReindeer(z);
   if (player.fx.leech) player.hp = Math.min(player.maxHp, player.hp + Math.min(player.maxHp * 0.05, d * player.fx.leech / 100));
   if (fx && z.hp > 0) {
     if (fx.burn) { z.burn = 3000; z.burnDps = fx.burn * (1 + player.fx.firepower / 100); }
@@ -300,10 +311,10 @@ function attack() {
       if (Math.hypot(z.x - player.x, z.y - player.y) > st.range + z.r) continue;
       const zc = zCenter(z); // mira no meio do corpo desenhado
       if (Math.abs(angDiff(Math.atan2(zc.y - player.y, zc.x - player.x), player.angle)) > w.arc && Math.abs(angDiff(Math.atan2(z.y - player.y, z.x - player.x), player.angle)) > w.arc) continue;
-      const d = hurt(z, st.dmg * dmgMult(w), player.angle, false, w);
+      const push = w.knock ? 34 : 8, x = Math.cos(player.angle) * push, y = Math.sin(player.angle) * push;
+      const d = hurt(z, st.dmg * dmgMult(w), player.angle, false, w, holidayKnockback(z, x, y));
       if (w.lifesteal) player.hp = Math.min(player.maxHp, player.hp + d * w.lifesteal);
-      const push = w.knock ? 34 : 8;
-      if (!z.boss && z.hp > 0) { z.x += Math.cos(player.angle) * push; z.y += Math.sin(player.angle) * push; }
+      if (!z.boss && !isHolidayEnemy(z) && z.hp > 0) { z.x += x; z.y += y; }
     }
     return;
   }
@@ -491,43 +502,74 @@ function spawnBoss(x, y, zone, forceId, encounter = null) {
     dmg: id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900, speed: (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED, skin: B.skin, cloth: B.cloth,
     abil: 2500 + Math.random() * 1500, abilT: 0, phase: 0, minions: 0, announced: false });
   zombies.push(z);
-  if (id === "santa_natal" && (!encounter || !cell.bossRespawnAt)) {
-    // Um Papai Noel e quatro alces, cada um com própria vida e cabeçada.
-    // Coloca as renas ao redor do boss (sem nascerem uma dentro da outra).
-    const positions = [];
-    for (let i = 0; i < 4; i++) {
-      let pos = null;
-      for (let attempt = 0; attempt < 20; attempt++) {
-        const a = z.angle + i * Math.PI / 2 + Math.floor(attempt / 4) * 0.28;
-        const radius = 112 + Math.floor(attempt / 4) * 22;
-        const ax = clamp(z.x + Math.cos(a) * radius, 38, WORLD_W - 38);
-        const ay = clamp(z.y + Math.sin(a) * radius, 38, WORLD_H - 38);
-        if (positions.some(p => Math.hypot(p.x - ax, p.y - ay) < 62)) continue;
-        if (walkable(ax, ay, 27)) { pos = { x: ax, y: ay }; break; }
-      }
-      if (!pos) {
-        // Plano B quando o boss estiver muito perto de obstáculos.
-        const a = z.angle + i * Math.PI / 2;
-        pos = { x: clamp(z.x + Math.cos(a) * 155, 38, WORLD_W - 38),
-          y: clamp(z.y + Math.sin(a) * 155, 38, WORLD_H - 38) };
-      }
-      positions.push(pos);
-      const alce = makeZombie(pos.x, pos.y, "alce_natal", zone);
-      const hpAlce = Math.round(maxHp * 0.28);
-      Object.assign(alce, { hp: hpAlce, maxHp: hpAlce,
-        dmg: natalBossDamage(zone) * 0.45, speed: z.speed * 1.25,
-        hitDelay: 1800, abil: 2000 + i * 200, abilT: 0,
-        mother: z, r: 24, christmasPack: true, xpEncounter: encounter, xpTarget: "alce" + i });
-      pushOut(alce, alce.r);
-      zombies.push(alce); alertZombie(alce);
-    }
-  }
   return z;
+}
+
+function cleanReindeerStates(states, zone) {
+  if (!Array.isArray(states)) return null;
+  const maxHp = Math.round(natalBossHp(zone) * 0.28);
+  return Array.from({ length: 4 }, (_, index) => {
+    const state = states[index];
+    if (!state || ![state.hp, state.x, state.y, state.angle].every(Number.isFinite) ||
+        state.hp < 0 || state.hp > maxHp || state.x < 0 || state.x > WORLD_W || state.y < 0 || state.y > WORLD_H) return null;
+    return { hp: state.hp, x: state.x, y: state.y, angle: state.angle };
+  });
+}
+function rememberReindeer(z) {
+  const cell = world.cell;
+  if (game.inside || !z.xpEncounter || z.xpEncounter !== cell.bossEncounter || cell.boss !== "renas_natal") return;
+  const index = REINDEER_KEYS.indexOf(z.xpTarget);
+  if (index < 0 || cell.reindeer?.[index]?.hp === 0) return;
+  (cell.reindeer ??= [null, null, null, null])[index] = {
+    hp: Math.max(0, z.hp), x: clamp(z.x, 0, WORLD_W), y: clamp(z.y, 0, WORLD_H), angle: z.angle,
+  };
+}
+function rememberReindeerPositions() {
+  if (world?.cell.boss === "renas_natal" && !game.inside)
+    for (const z of zombies) if (z.type === "alce_natal") rememberReindeer(z);
+}
+function restoreReindeerCorpses(cell) {
+  if (!cell.reindeer || world.cell !== cell || game.inside) return;
+  const corpses = curCorpses(), size = 48;
+  for (const [index, state] of cell.reindeer.entries()) {
+    if (state?.hp !== 0) continue;
+    const claim = cell.bossEncounter + ":" + REINDEER_KEYS[index];
+    if (corpses.some(corpse => corpse.netId === claim)) continue;
+    corpses.push({
+      x: state.x - size / 2, y: state.y - size / 2, w: size, h: size,
+      kind: "corpse", table: "alce_natal", name: "Rena Zumbi", netId: claim,
+      bossEncounter: claim, zone: cell.zone, opened: false, life: Infinity,
+      ang: state.angle, deathTime: game.time, radius: 24, skin: "#61724e", cloth: "#514c35"
+    });
+  }
+}
+const REINDEER_KEYS = ["alce0", "alce1", "alce2", "alce3"];
+function spawnReindeerPack(x, y, cell) {
+  const zone = cell.zone, maxHp = Math.round(natalBossHp(zone) * 0.28);
+  const santaSpeed = (0.95 + Math.min(0.5, diffOf(zone) * 0.1)) * BOSSES.santa_natal.spd * BOSS_SPEED;
+  const rotation = Math.random() * Math.PI * 2;
+  for (const [index, key] of REINDEER_KEYS.entries()) {
+    const state = cell.reindeer?.[index];
+    if (state?.hp === 0) continue;
+    const angle = rotation + index * Math.PI / 2;
+    const px = state?.x ?? clamp(x + Math.cos(angle) * 112, 38, WORLD_W - 38);
+    const py = state?.y ?? clamp(y + Math.sin(angle) * 112, 38, WORLD_H - 38);
+    const z = makeZombie(px, py, "alce_natal", zone);
+    Object.assign(z, { hp: state?.hp ?? maxHp, maxHp, angle: state?.angle ?? z.angle,
+      dmg: natalBossDamage(zone) * 0.45, speed: santaSpeed * 1.25,
+      hitDelay: 1800, abil: 2000 + index * 200, abilT: 0, r: 24,
+      christmasPack: true, xpEncounter: cell.bossEncounter, xpTarget: key, netId: cell.bossEncounter + ":" + key });
+    if (!state) pushOut(z, z.r);
+    zombies.push(z);
+    alertZombie(z);
+    rememberReindeer(z);
+  }
+  restoreReindeerCorpses(cell);
 }
 const BOSS_XP_BY_REGION = [1000, 2500, 4000, 6000, 9000, 12000, 16000, 20000, 25000];
 function isBossXpTarget(z) { return z.boss || z.type === "alce_natal"; }
 function zombieXpTotal(z) {
-  if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] * (z.type === "alce_natal" ? 0.6 : 1);
+  if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : 1);
   return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1);
 }
 function cleanBossXp(progress) {
@@ -588,7 +630,11 @@ function killZombie(z, passWeapon) {
   if (player.fx.killHeal) player.hp = Math.min(player.maxHp, player.hp + player.fx.killHeal);
   const zt0 = ZTYPES[z.type];
   if (zt0.gas && !z.boss) { addHazard(z.x, z.y, 70, 4500, 6 + diffOf(z.zone) * 3, "gas"); }
-  if (zt0.acidDeath && !z.boss) { addHazard(z.x, z.y, 60, 5000, 8 + diffOf(z.zone) * 4, "acid"); acidSplash(z.x, z.y); if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * vestAcidImpactFactor()); }
+  if (zt0.acidDeath && !z.boss) {
+    addHazard(z.x, z.y, 60, 3000, toxicAcidDps(z.zone), "acid");
+    acidSplash(z.x, z.y);
+    if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * 0.65 * vestAcidImpactFactor());
+  }
   if (z.bossId === "matriarca" || z.bossId === "pestilento") addHazard(z.x, z.y, 120, 8000, 15 + diffOf(z.zone) * 5, "acid");
   missionProgress("kill", 1); missionProgress("killcat", 1, curW().cat); missionProgress("killtype", 1, z.type);
   sfx.kill(z); // morte com distância, panorâmica e abafamento
@@ -611,18 +657,11 @@ function killZombie(z, passWeapon) {
   // Cada um dos quatro alces de Natal deixa UM drop garantido, separado
   // do loot do Papai Noel. O corpo é vasculhável (E) como os demais saques.
   if (z.type === "alce_natal") {
-    const size = Math.max(48, z.r * 2);
-    corpses.push({
-      x: z.x - size / 2, y: z.y - size / 2, w: size, h: size,
-      kind: "corpse", table: "alce_natal", name: "Alce Zumbi",
-      zone: z.zone, opened: false, life: Infinity,
-      ang: z.angle || 0, deathTime: game.time, radius: z.r, skin: z.skin || "#61724e",
-      cloth: z.cloth || "#514c35"
-    });
-    // Preservar saques do evento mesmo com muitos cadáveres na área.
-    if (corpses.length > 30) {
-      const idx = corpses.findIndex(c => c.table !== "boss" && c.table !== "alce_natal");
-      if (idx >= 0) corpses.splice(idx, 1);
+    rememberReindeer(z);
+    restoreReindeerCorpses(world.cell);
+    if (z.xpEncounter === world.cell.bossEncounter) {
+      checkpoint("rena derrotada");
+      if (typeof fmWorld !== "undefined") fmWorld.publishZombiesNow();
     }
     return;
   }
@@ -663,6 +702,7 @@ function damagePlayer(dmg) {
 }
 
 // ---------- Atualização: balas, cuspe e zumbis ----------
+function toxicAcidDps(zone) { return (8 + diffOf(zone) * 4) * 0.65; }
 function updateBullets(dt, k) {
   const list = Zs();
   const knockbacks = [];
@@ -688,12 +728,14 @@ function updateBullets(dt, k) {
         const first = !enhanced || !b.shotTargets.has(z);
         if (enhanced && first) {
           b.shotTargets.add(z);
-          if (!z.boss) knockbacks.push({ z, vx: b.vx * .6, vy: b.vy * .6 });
+          if (!z.boss && !isHolidayEnemy(z)) knockbacks.push({ z, vx: b.vx * .6, vy: b.vy * .6 });
         }
-        if (!z.boss && !b.fire && !enhanced) { const kb = b.knock ? 1.2 : 0.3; z.x += b.vx * kb; z.y += b.vy * kb; }
+        const kb = enhanced ? (first ? .6 : 0) : b.knock ? 1.2 : .3;
+        if (!z.boss && !isHolidayEnemy(z) && !b.fire && !enhanced) { z.x += b.vx * kb; z.y += b.vy * kb; }
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
         const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
-        hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 });
+        hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 },
+          kb ? holidayKnockback(z, b.vx * kb, b.vy * kb) : null);
         if (b.explode) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg * 0.5); break; }
         if (b.pierce) { b.hit.push(z); b.dmg *= 0.8; } else { b.life = 0; break; }
       }
