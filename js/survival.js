@@ -143,10 +143,17 @@ function wearVest(absorbed) {
   else if (before >= 25 && after < 25) toast(`${vestDefinition(i).name} está quebrando (${vestDurDisplay(i).text}) · conserte na oficina`);
   return after > 0 ? 1 : clamp(remaining / wear, 0, 1);
 }
-function repairBase(v) { return v.price || (v.credits || 0) * 50 || RECIPES.find(r => VESTS[r.vest] === v)?.money || v.scrap || 1; }
+// Custo em dinheiro por ponto de durabilidade perdido, por raridade.
+const VEST_REPAIR_POINT_COST = [15, 20, 25, 30, 35, 40];
+function repairPointCost(v) {
+  // Corrupted possui raridade Mítica explícita, embora rar seja 4.
+  const tier = v.rarity?.name === "Mítica" ? 5 : v.rar;
+  return VEST_REPAIR_POINT_COST[tier] ?? VEST_REPAIR_POINT_COST[0];
+}
 function repairCost() {
+  if (save.vest < 0) return 0;
   const v = vestDefinition(save.vest), missing = 1 - vestDur() / 100;
-  return v && missing > 0 ? Math.max(1, Math.round(missing * repairBase(v) * 0.15 * (1 - profVal("repair")))) : 0;
+  return v && missing > 0 ? Math.max(1, Math.round(missing * vestMaxDur(save.vest) * repairPointCost(v) * (1 - profVal("repair")))) : 0;
 }
 function repairVest() {
   if (save.vest < 0) { toast("Você não está usando colete"); return; }
