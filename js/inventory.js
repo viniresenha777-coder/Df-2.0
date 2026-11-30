@@ -984,7 +984,7 @@ function fmStashWithdraw(index) {
       const key = Math.max(10000, ...Object.keys(save.giftVests).map(Number)) + 1;
       save.giftVests[key] = { ...obj, i: key };
       save.vestDur[key] = obj.dur ?? 100;
-      save.vestUpgrades[key] = cleanVestUpgrade(obj.upgrades);
+      save.vestUpgrades[key] = cleanVestUpgrade(obj.upgrades, obj);
     } else {
       save.vestsOwned[obj.id] = true;
       if (Number.isFinite(obj.dur)) save.vestDur[obj.id] = obj.dur;
