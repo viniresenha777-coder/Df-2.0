@@ -146,7 +146,7 @@ function wearVest(absorbed) {
 function repairBase(v) { return v.price || (v.credits || 0) * 50 || RECIPES.find(r => VESTS[r.vest] === v)?.money || v.scrap || 1; }
 function repairCost() {
   const v = vestDefinition(save.vest), missing = 1 - vestDur() / 100;
-  return v && missing > 0 ? Math.max(1, Math.round(missing * repairBase(v) * 0.3 * (1 - profVal("repair")))) : 0;
+  return v && missing > 0 ? Math.max(1, Math.round(missing * repairBase(v) * 0.15 * (1 - profVal("repair")))) : 0;
 }
 function repairVest() {
   if (save.vest < 0) { toast("Você não está usando colete"); return; }
