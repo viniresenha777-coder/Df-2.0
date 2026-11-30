@@ -23,17 +23,21 @@ const fmt = n => Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const signed = n => (n >= 0 ? '+' : '') + fmt(n);
 const rarity = ['Comum','Incomum','Rara','Épica','Lendária'];
 const colors = ['#c9c4b4','#6fd06a','#4aa3ff','#b46bff','#ffb030'];
+const rarityGlows = ['','uncommon','rare','epic','legendary'];
 const mythicColor = '#fa60dd';
+const implantRarityIndex = implant => implant.tier === 1 ? 2 : implant.tier === 2 ? 3 : 4;
 const rewardGlows = {
+  'mochila:fm_pack_basica':'rare',
   'mochila:fm_pack_expedicao':'epic',
   'mochila:mochila_black_card':'mythic',
-  'implante:implante_06':'epic',
-  'implante:implante_14':'legendary',
 };
 export function brilhoRecompensa(reward, color) {
   if (reward.tipo === 'giro') return 'blueprint';
+  if (reward.tipo === 'implante' && Object.hasOwn(implants,reward.id)) {
+    return rarityGlows[implantRarityIndex(implants[reward.id])];
+  }
   if (color === mythicColor) return 'mythic';
-  return rewardGlows[`${reward.tipo}:${reward.id}`] || '';
+  return rewardGlows[`${reward.tipo}:${reward.id}`] || rarityGlows[colors.indexOf(color)] || '';
 }
 export function detalhesItem(reward) {
   const rows=[];
@@ -91,7 +95,10 @@ export function detalhesItem(reward) {
     add('Tipo','Mochila','blue');add('Espaços','+'+p.slots,'green');add('Velocidade',signed(-p.speedPenalty)+'%',p.speedPenalty>0?'orange':'green');add('Nível mínimo',p.level,'green');add('Ferro-Velho','Não vende','gold');
   } else if(reward.tipo==='implante' && implants[reward.id]) {
     const i=implants[reward.id];
+    const rank=implantRarityIndex(i);
+    color=colors[rank];
     add('Tipo','Implante'+(i.tier?' · Tier '+i.tier:''),'blue');
+    add('Raridade',rarity[rank]);
     Object.entries(i.fx).forEach(([k,n])=>add('',signed(n)+'% '+labels[k],n<0?'orange':'green'));
     add('Ferro-Velho',money(i.scrap),'gold');
   } else return null;

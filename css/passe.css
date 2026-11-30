@@ -125,10 +125,22 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
 .opcoes-roleta { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .opcoes-roleta > span { display:flex; flex-direction:column; align-items:center; padding:8px 2px; border:1px solid #70532f; border-radius:4px; }
 .opcoes-roleta .sorteado { border-color:#ffd269; background:#704317; }
-.reward[data-glow="epic"] { --reward-glow:#b46bff; }
-.reward[data-glow="legendary"] { --reward-glow:#ffb030; }
-.reward[data-glow="blueprint"] { --reward-glow:#69baff; }
-.reward[data-glow="mythic"] { --reward-glow:#fa60dd; --reward-surface:#351727; }
+.reward[data-glow="uncommon"] { --reward-glow:#6fd06a; --reward-frames:url('../img/inspecao/raridade-incomum.png'); }
+.reward[data-glow="rare"] { --reward-glow:#4aa3ff; --reward-frames:url('../img/inspecao/raridade-raro.png'); }
+.reward[data-glow="epic"] { --reward-glow:#b46bff; --reward-frames:url('../img/inspecao/raridade-epico.png'); }
+.reward[data-glow="legendary"] { --reward-glow:#ffb030; --reward-frames:url('../img/inspecao/raridade-lendario.png'); }
+.reward[data-glow="blueprint"] { --reward-glow:#69baff; --reward-frames:url('../img/inspecao/raridade-raro.png'); }
+.reward[data-glow="mythic"] { --reward-glow:#fa60dd; --reward-frames:url('../img/inspecao/raridade-mitico.png'); --reward-surface:#351727; }
+.reward[data-glow] { isolation:isolate; }
+.reward[data-glow] > :not(.reward-edge) { position:relative; }
+.reward-edge {
+  position:absolute; inset:0; overflow:hidden; border-radius:inherit;
+  pointer-events:none; mix-blend-mode:screen; opacity:.26;
+}
+.reward-edge::before {
+  content:""; position:absolute; inset:-75% -18%;
+  background:var(--reward-frames) 0 0 / 400% 400% no-repeat;
+}
 .pass-poster .reward[data-glow], .pass-poster .track.black .reward[data-exclusive="true"][data-glow] {
   border-color:color-mix(in srgb,var(--reward-glow) 74%,#201722);
   background:linear-gradient(155deg,var(--reward-surface,var(--dark)),#110d13 85%);
@@ -138,15 +150,32 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
   content:""; position:absolute; inset:-1px; border-radius:inherit; pointer-events:none;
   box-shadow:0 0 0 1px color-mix(in srgb,var(--reward-glow) 88%,transparent),
     0 0 8px color-mix(in srgb,var(--reward-glow) 82%,transparent);
-  opacity:.52;
+  opacity:.32;
 }
 .pass-poster .reward[data-glow] .short { color:color-mix(in srgb,var(--reward-glow) 85%,white); }
 .pass-poster .reward[data-glow="mythic"] .short { color:var(--reward-glow); }
 .reward[data-glow="mythic"] small b { color:#ffc3f0; }
 .reward[data-glow]:focus-visible { outline:2px solid var(--reward-glow); outline-offset:1px; }
 @media (prefers-reduced-motion:no-preference) {
-  .reward[data-glow]::after { animation:pulsar-borda-recompensa 1.55s ease-in-out infinite alternate; }
-  @keyframes pulsar-borda-recompensa { from { opacity:.19; } to { opacity:.96; } }
+  .reward-edge::before { animation:borda-recompensa 1472ms step-end infinite; }
+  @keyframes borda-recompensa {
+    0% { background-position:0 0; }
+    6.25% { background-position:33.3333% 0; }
+    12.5% { background-position:66.6667% 0; }
+    18.75% { background-position:100% 0; }
+    25% { background-position:0 33.3333%; }
+    31.25% { background-position:33.3333% 33.3333%; }
+    37.5% { background-position:66.6667% 33.3333%; }
+    43.75% { background-position:100% 33.3333%; }
+    50% { background-position:0 66.6667%; }
+    56.25% { background-position:33.3333% 66.6667%; }
+    62.5% { background-position:66.6667% 66.6667%; }
+    68.75% { background-position:100% 66.6667%; }
+    75% { background-position:0 100%; }
+    81.25% { background-position:33.3333% 100%; }
+    87.5% { background-position:66.6667% 100%; }
+    93.75% { background-position:100% 100%; }
+  }
   .opcoes-roleta .sorteado { animation:revelar-blueprint .4s ease-out; }
   @keyframes revelar-blueprint { from { transform:scale(.92); opacity:.5; } }
 }

@@ -1,5 +1,5 @@
 import { criarCheckout } from './checkout.mjs';
-import { ligarTooltips, htmlDetalhes, detalhesItem, brilhoRecompensa } from './item-tooltip.mjs?v=20261130-coletes';
+import { ligarTooltips, htmlDetalhes, detalhesItem, brilhoRecompensa } from './item-tooltip.mjs?v=20261130-bordas';
 import { ligarRanking } from './ranking.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -434,9 +434,8 @@ function render(catalog, recompensas) {
         const name = `${reward.qtd ? `${br(reward.qtd)}× ` : ''}${reward.nome}`, up = reward.melhorias?.join('.');
         const cor = detalhesItem(reward)?.color;
         const brilho = brilhoRecompensa(reward, cor);
-        const corNome = !brilho && ['#ffb030', '#b46bff'].includes(cor) ? cor : null;
         return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}"${brilho ? ` data-glow="${brilho}"` : ''} data-status="bloqueado" title="${html(name)} · Ver detalhes">
-          ${art(reward.arte)}<span class="short"${corNome ? ` style="color:${corNome}"` : ''}>${html(name)}</span><small>${up ? `<b>${up}</b> · ` : ''}<span data-reward-status>🔒</span></small></button>`;
+          ${brilho ? '<span class="reward-edge" aria-hidden="true"></span>' : ''}${art(reward.arte)}<span class="short">${html(name)}</span><small>${up ? `<b>${up}</b> · ` : ''}<span data-reward-status>🔒</span></small></button>`;
       }).join('')}</section>`).join('');
   $('#destaques').innerHTML = `
     <button class="feature infernal-crossbow" data-reward="emergente:9" title="Ver detalhes da Empaladora"><span class="visually-hidden">Empaladora RR-10</span><span>4 flechas sequenciais de 175 de dano cada. Aos 5.000 abates com o exemplar, ganha flechas infinitas.</span></button>
