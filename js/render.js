@@ -2175,6 +2175,7 @@ function drawHUD() {
     hbar(W / 2 - 120, 60, 360, 14, boss.hp / boss.maxHp, "#b03a2e");
     ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 1.5; rr(W / 2 - 120, 60, 360, 14, 3); ctx.stroke();
     txt(`${boss.bossName || "Chefe"} · ${Math.ceil(Math.max(0, boss.hp))}/${boss.maxHp}${boss.half ? "" : " · chama a horda com 50%"}`, W / 2 + 60, 90, 13, "#e5e0c8", "center", true);
+    txt(`Armadura ${enemyArmorForZone(boss.zone, true)}%`, W / 2 + 60, 106, 11, "#d4af37", "center", true);
   } else drawBossCompass();
 
   // faixa de aviso (zona, nível, chefe)

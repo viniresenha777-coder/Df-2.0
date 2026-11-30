@@ -203,22 +203,20 @@ function explode(x, y, r, dmg) {
   if (!fmPlaySample("explosion", {x,y,volume:.90})) sfx.shot({cat:"shotguns"});
 }
 function hurt(z, dmg, ang, quiet, fx) {
-  let d = dmg * (1 + player.fx.firepower / 100) * adm.dmg * (trindadeActive() ? 1.35 : 1), crit = false;
-  if (player.fx.rage && player.hp / player.maxHp < 0.4) d *= 1 + player.fx.rage / 100;
-  if (fx?.alwaysCrit || (fx?.shotCrit ?? (!(fx && fx.noCrit) && Math.random() * 100 < Math.min(85, A("crit") * 0.5 + player.fx.crit + (fx && fx.crit ? fx.crit : 0))))) {
-    // O dano do Trovão já inclui o crítico base; não duplicar os 1000.
-    d *= fx?.alwaysCrit ? 1 + player.fx.critDmg / 200 : fx?.vindicator ? 2 : 2 + player.fx.critDmg / 100;
-    crit = true;
-  }
-  if (fx?.damageType === "energy") {
-    const resistance = z.energyResistance ?? (z.boss ? BOSSES[z.bossId]?.energyResistance : ZTYPES[z.type]?.energyResistance) ?? 0;
-    d *= 1 - Math.max(0, Math.min(100, resistance)) / 100;
-  }
-  // o Capataz bloqueia de frente: atire pelas costas ou pelos lados
-  if (!fx?.pveArmorPierce && z.bossId === "capataz" && ang != null && Math.cos(angDiff(z.angle, ang + Math.PI)) > 0.35) {
-    d *= 1 - 0.75 * (1 - (fx?.armorPenetration || 0));
-    if (!quiet && !fx?.armorPenetration && Math.random() < 0.3) game.floats.push({ x: z.x, y: z.y - z.r - 10, text: "BLOQUEADO", t: 600 });
-  }
+  const { damage: d, critical: crit, blocked } = combatDamage(dmg, {
+    bossId: z.bossId, angle: z.angle,
+    pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
+    energyResistance: fx?.damageType === "energy"
+      ? z.energyResistance ?? (z.boss ? BOSSES[z.bossId]?.energyResistance : ZTYPES[z.type]?.energyResistance) ?? 0
+      : 0,
+  }, ang, fx, {
+    firepower: player.fx.firepower, adminDamage: adm.dmg, trindade: trindadeActive(),
+    rage: player.fx.rage, hp: player.hp, maxHp: player.maxHp,
+    critAttribute: !fx?.alwaysCrit && fx?.shotCrit == null && !fx?.noCrit ? A("crit") : 0,
+    critBonus: player.fx.crit, critDamage: player.fx.critDmg,
+  });
+  if (blocked && !quiet && !fx?.armorPenetration && Math.random() < 0.3)
+    game.floats.push({ x: z.x, y: z.y - z.r - 10, text: "BLOQUEADO", t: 600 });
   // Em um setor compartilhado, só o líder altera a vida dos zumbis.
   // Os tiros de outros jogadores são encaminhados ao líder via Broadcast.
   if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) {
@@ -278,7 +276,7 @@ function fireThunder(x, y, angle, damage, weapon) {
   }
   hits.sort((a, b) => a.forward - b.forward);
   if (weapon) {
-    const shotCrit = !!weapon.alwaysCrit || Math.random() * 100 < Math.min(85, A("crit") * 0.5 + player.fx.crit + (weapon.crit || 0));
+    const shotCrit = !!weapon.alwaysCrit || (!weapon.noCrit && Math.random() * 100 < standardCritChance(A("crit"), player.fx.crit, weapon.crit || 0));
     const effect = { ...weapon, shotCrit };
     hits.forEach(({ zombie }, i) => hurt(zombie, damage * (i === 0 ? 1 : i === 1 ? 0.4 : 0.2), angle, false, effect));
     if (trace.obstacle?.kind === "car") carHit(trace.obstacle, damage);
@@ -460,7 +458,7 @@ function pickZType(zone) {
 }
 function makeZombie(x, y, type, zone) {
   const t = ZTYPES[type], R = REGIONS[regionOf(zone)], reg = diffOf(zone), sub = zone % REGION_ROWS;
-  const hp = Math.round((120 + sub * 12) * t.hp * R.hp);
+  const hp = Math.round((120 + sub * 12) * t.hp * R.hp * 1.15);
   const LOOK = {
     hazmat:   { skin: "#8aa06a", cloth: "#c9a820" },
     infected: { skin: pick(["#c9a07a", "#b08a6a", "#d8b08a"]), cloth: pick(ZCLOTHES) },
@@ -468,7 +466,7 @@ function makeZombie(x, y, type, zone) {
     demon:    { skin: "#9a2a22", cloth: "#2a0a0a" }
   }[type];
   const z = Object.assign({
-    netId: crypto.randomUUID(), x, y, r: t.r, type, zone, row: zone, hp, maxHp: hp, dmg: (8 + sub) * t.dmg * R.dmg, hitDelay: t.hitDelay || 750,
+    netId: crypto.randomUUID(), x, y, r: t.r, type, zone, row: zone, pveArmor: enemyArmorForZone(zone, false), hp, maxHp: hp, dmg: (8 + sub) * t.dmg * R.dmg, hitDelay: t.hitDelay || 750,
     speed: Math.min(2.9, (0.7 + Math.random() * 0.35 + reg * 0.1 + sub * 0.02) * t.spd) * (type === "dog" ? 0.8 : 1), hitCd: 0, angle: Math.random() * 6.283,
     burn: 0, bleed: 0, stun: 0, chargeCd: 2000 + Math.random() * 2000, chargeT: 0, windT: 0, slamCd: 1500, slamT: 0,
     skin: pick(ZSKIN), cloth: pick(ZCLOTHES), anim: Math.random() * 10, flash: 0, spitCd: 1500 + Math.random() * 1500,
@@ -489,7 +487,7 @@ function spawnBoss(x, y, zone, forceId, encounter = null) {
   const maxHp = id === "santa_natal" ? natalBossHp(zone) : regionalBossHp(id, regionOf(zone));
   const z = makeZombie(x, y, "brute", zone);
   const saved = encounter && cell.bossEncounter === encounter && cell.bossHp > 0 ? Math.min(maxHp, cell.bossHp) : maxHp;
-  Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter, bossName: B.name, hp: saved, maxHp,
+  Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter, bossName: B.name, pveArmor: enemyArmorForZone(zone, true), hp: saved, maxHp,
     dmg: id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900, speed: (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED, skin: B.skin, cloth: B.cloth,
     abil: 2500 + Math.random() * 1500, abilT: 0, phase: 0, minions: 0, announced: false });
   zombies.push(z);

@@ -216,6 +216,7 @@ const fmWorld = (() => {
       const sameSwing = z.swingId && z.swingId === d.swingId;
       const previousTimer = z.abilT;
       Object.assign(z, d);
+      if (typeof enemyArmorForZone === "function") z.pveArmor = enemyArmorForZone(world.cell.zone, z.boss);
       if (z.bossId === "ceifador" && z.swingId) {
         const previous = sameSwing ? previousTimer : REAPER_SWING_MS;
         z.abilT = Math.min(previous, Math.max(0, Number(z.abilT) || 0));

@@ -105,6 +105,11 @@ const REGIONS = [
 const REGION_ROWS = 3;                       // cada faixa de cor tem 3 níveis de zona
 const MAX_ZONE = REGIONS.length * REGION_ROWS - 1;
 function regionOf(zone) { return Math.max(0, Math.min(REGIONS.length - 1, Math.floor(zone / REGION_ROWS))); }
+const BOSS_ARMOR_BY_REGION = [5, 8, 12, 16, 20, 24, 28, 32, 36];
+const ZOMBIE_ARMOR_BY_REGION = [2.2, 4.4, 6.6, 8.8, 11, 13.2, 15.4, 17.6, 19.8];
+function enemyArmorForZone(zone, boss) {
+  return (boss ? BOSS_ARMOR_BY_REGION : ZOMBIE_ARMOR_BY_REGION)[regionOf(zone)] ?? 0;
+}
 // "peso" da dificuldade na escala antiga de 0 a ~4,4 (usado em fórmulas de dano e saque)
 function diffOf(zone) { return regionOf(zone) * 0.55; }
 // a zona (nível de perigo) de qualquer ponto é a da área atual

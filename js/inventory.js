@@ -45,13 +45,14 @@ function weaponInfoRows(d, inst) {
       ["Carregador", format(d.mag)], ["Recarga base", `${format(d.reload / 1000)} s`], ["Ferro-Velho", "Venda indisponível"]];
   }
   const attacks = 1000 / st.delay, projectiles = d.pellets || 1;
+  const damage = d.alwaysCrit ? st.dmg * criticalDamageMultiplier(d) : st.dmg;
   const reload = inst && (d.thunder || d.vindicator) ? thunderReloadTime(st) : st.reload;
   const unavailable = d.fists || item.tokenBound || item.validadeDias;
   return [
     ["Munição", weaponAmmoName(d)],
-    ["Dano", `${format(st.dmg)}${projectiles > 1 ? ` × ${projectiles}` : ""}`],
+    ["Dano", `${format(damage)}${projectiles > 1 ? ` × ${projectiles}` : ""}`],
     ["Ataques/s", format(attacks)],
-    ["DPS teórico", format(st.dmg * projectiles * attacks)],
+    ["DPS teórico", format(damage * projectiles * attacks)],
     ["Carregador", d.melee ? "—" : format(d.mag)],
     ["Recarga", d.melee ? "—" : `${format(reload / (d.id === "caca" ? d.mag : 1) / 1000)} s${d.id === "caca" ? " por munição" : ""}`],
     ["Ferro-Velho", unavailable ? "Venda indisponível" : `$${format(weaponSellPrice(item))}`],
@@ -80,7 +81,7 @@ function weaponDetail(d, inst, x, y, w) {
   }
   else if (d.vindicator) {
     rows.push(["Cone de mira", `${(thunderSpread(st) * 360 / Math.PI).toFixed(2)}°`]);
-    rows.push(["Crítico", `${Math.round(vindicatorCritChance())}% · 2×`]);
+    rows.push(["Crítico", `${Math.round(vindicatorCritChance())}% · ${criticalDamageMultiplier(d).toLocaleString("pt-BR")}×`]);
     rows.push(["Alvos por tiro", "1"]);
     rows.push(["Ignora armadura PvE", "100%"]);
   }
