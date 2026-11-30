@@ -879,7 +879,7 @@ function fmScrapLine(kind, obj, area) {
   if (obj.validadeDias || (kind === "vest" && !storedVest && save.giftVests[obj.i] && !isPassVest(save.giftVests[obj.i]))) return "Vinculado · venda bloqueada";
   const $ = (v) => "$" + Math.max(0, Math.round(v)).toLocaleString("pt-BR");
   const each = (unit, n) => n > 1 ? `Ferro Velho: ${$(unit)} cada · ${$(unit * n)} tudo` : `Ferro Velho: ${$(unit)}`;
-  if (kind === "weapon") return obj.tokenBound ? "Ferro Velho: não vende" : "Ferro Velho: " + $(weaponSellPrice(obj));
+  if (kind === "weapon") return weaponSellable(obj) ? "Ferro Velho: " + $(weaponSellPrice(obj)) : "Ferro Velho: não vende";
   if (kind === "implant") { const v = obj.tokenBound ? 0 : implantSellPrice(obj); return v ? "Ferro Velho: " + $(v) : "Ferro Velho: não vende"; }
   if (kind === "vest") {
     const price = storedVest ? vestSellPrice(obj.i, obj.dur, obj.upgrades && cleanVestUpgrade(obj.upgrades)) : vestSellPrice(obj.i);
@@ -943,6 +943,8 @@ function fmBalãoDetalhes(it) {
         add(`Proteção: -${vest.armor}% dano recebido`, "#8bed92");
         add(`Velocidade: +${vest.speed}%`, "#8bed92");
         add(`Dano de ácido/veneno: -${vest.acid}%`, "#8bed92");
+        add(`Melhoria de velocidade de movimento: +${vest.passUpgrades.speed}`, "#8bed92");
+        add(`Melhoria de armadura: +${vest.passUpgrades.armor}`, "#8bed92");
         add("Mercado Negro: não transferível nem comercializável", "#ff9a7a");
       } else {
         if (obj.semTroca || gift?.transferivel === false || (save.vestSemTroca || []).includes(obj.i)) add("(Não transferível)", "#ff9a7a");

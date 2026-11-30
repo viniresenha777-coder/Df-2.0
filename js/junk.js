@@ -43,23 +43,42 @@ function showJunkCodeInput(pending, x, y, w, h) {
 // Regra geral do Ferro Velho: devolve 30% do que o item custa na loja (pagou $50 → recebe $15).
 // Assim comprar e revender sempre dá prejuízo e 70% do dinheiro sai da economia.
 const SCRAP_RATE = 0.3;
+function weaponSellable(inst) {
+  const d = WDEF[inst?.id];
+  return !!d && !d.fists && !d.passOnly && !inst.tokenBound && !inst.validadeDias;
+}
+function weaponBaseSellPrice(d) {
+  return d.scrap || (d.shop ? Math.round(d.shop * SCRAP_RATE)
+    : Math.round(Math.max(JUNK_RAR[d.rar] || 1000, (d.price || 0) * 3)));
+}
 function weaponSellPrice(inst) {
-  const d = WDEF[inst.id];
-  if (d.scrap) return inst.gc ? d.scrapMC || d.scrap : d.scrap;   // valor fixo de sucata (MC = craft perfeito)
-  if (d.shop) return Math.round(d.shop * SCRAP_RATE * (1 + upSum(inst) * 0.12));   // armas da Loja: 30% do preço
-  return Math.round(Math.max(JUNK_RAR[d.rar] || 1000, (d.price || 0) * 3) * (1 + upSum(inst) * 0.12));
+  if (!weaponSellable(inst)) return 0;
+  const base = weaponBaseSellPrice(WDEF[inst.id]);
+  const sum = UP_STATS.reduce((points, stat) => points + clamp(Math.floor(inst.up?.[stat.id] || 0), 0, UP_MAX), 0);
+  return Math.floor(base * (960 + 37 * sum) / 960);
 }
 function weaponParts(inst) {
-  const d = WDEF[inst.id], r = d.rar, up = upSum(inst);
-  const out = { sucata: 1 + r + (d.cat === "machinegun" || d.cat === "shotguns" ? 1 : 0), pecas: 1 + r * 2 + Math.floor(up / 2) };
-  if (r >= 3) out.eletronicos = r - 2;
-  if (r >= 3 || d.legendary) out.nucleo = 1;
-  if (d.melee) { out.pecas = Math.max(1, out.pecas - 1); }
+  if (!weaponSellable(inst)) return {};
+  const d = WDEF[inst.id], r = d.rar;
+  const original = { nucleo: r >= 3 || d.legendary ? 1 : 0, eletronicos: Math.max(0, r - 2),
+    pecas: Math.max(1, 1 + r * 2 - Number(!!d.melee)), sucata: 1 + r + Number(d.cat === "machinegun" || d.cat === "shotguns") };
+  let budget = weaponBaseSellPrice(d);
+  const out = {};
+  for (const [id, limit] of Object.entries(original)) {
+    const price = matSellPrice(id);
+    const count = Math.min(limit, Math.floor(budget / price));
+    if (count) { out[id] = count; budget -= count * price; }
+  }
   return out;
+}
+function dismantleBonus(e, parts) {
+  const value = Object.entries(parts).reduce((sum, [id, count]) => sum + matSellPrice(id) * count, 0);
+  return !!parts.nucleo && junkLegendary(e) && value + matSellPrice("nucleo") <= weaponBaseSellPrice(WDEF[e.it.id]);
 }
 function partsText(p) { return Object.keys(p).map((k) => `${p[k]}x ${MATS[k].name}`).join(" + "); }
 function dismantlePreview(e) {
-  return partsText(weaponParts(e.it)) + (junkLegendary(e) ? " · 20% de chance de +1 Núcleo raro" : "");
+  const parts = weaponParts(e.it);
+  return partsText(parts) + (dismantleBonus(e, parts) ? " · 20% de chance de +1 Núcleo raro" : "");
 }
 // implante vendido: scrap do implante = 30% do valor dele (créditos × $CREDIT_PRICE); Mimic (scrap 0) não vende
 function implantSellPrice(im) { return IMP[im.id].scrap || 0; }
@@ -77,7 +96,7 @@ function vestSellPrice(i, dur, upgrades) {
 function ammoSellPrice(t) { return Math.max(0.5, ammoPackPrice(t) / AMMO_PACK_SIZE * SCRAP_RATE); }
 
 function junkEquipmentAvailable(e) {
-  if (e.kind === "weapon") return !WDEF[e.it.id]?.passOnly && player.pack.includes(e.it) && !fmStashItemEquipped({ type: "weapon", item: e.it });
+  if (e.kind === "weapon") return weaponSellable(e.it) && player.pack.includes(e.it) && !fmStashItemEquipped({ type: "weapon", item: e.it });
   if (e.kind === "implant") return player.bag.includes(e.im) && !fmStashItemEquipped({ type: "implant", item: e.im });
   if (e.kind === "vest") return (e.gift ? save.giftVests[e.idx] === e.gift && isPassVest(e.gift) && vestDur(e.idx) > 0
     : !!save.vestsOwned[e.idx]) && !fmStashItemEquipped({ type: "vest", item: { i: e.idx } });
@@ -98,7 +117,7 @@ function junkItems() {
   player.pack.forEach((it) => {
     if (it.kind === "mat" && it.id === "reset_stats") return; // cartão consumível não é revendido
     if (it.kind === "weapon") {
-      if (!WDEF[it.id].passOnly) L.push({ kind: "weapon", it, where: "pack", name: instName(it), unit: weaponSellPrice(it), qty: 1, rare: WDEF[it.id].rar >= 2, sub: "mochila" });
+      if (weaponSellable(it)) L.push({ kind: "weapon", it, where: "pack", name: instName(it), unit: weaponSellPrice(it), qty: 1, rare: WDEF[it.id].rar >= 2, sub: "mochila" });
     }
     else if (it.kind === "mat") L.push({ kind: "mat", it, name: MATS[it.id].name, unit: matSellPrice(it.id), qty: it.qty, rare: it.id === "nucleo" || it.id === "placa", sub: "material" });
   });
@@ -134,7 +153,7 @@ function sellEntry(e, n, confirmation) {
   n = Math.max(1, Math.min(n, e.qty));
   if (e.kind === "mat" && e.it.qty < n) { toast("A quantidade mudou. Confira o item e tente novamente."); return; }
   if (confirmation) game.jconfirm = null;
-  const total = Math.max(1, Math.round(e.unit * n));
+  const total = e.kind === "weapon" ? weaponSellPrice(e.it) : Math.max(1, Math.round(e.unit * n));
   switch (e.kind) {
     case "weapon": player.pack.splice(player.pack.indexOf(e.it), 1); break;
     case "mat": e.it.qty -= n; if (e.it.qty <= 0) player.pack.splice(player.pack.indexOf(e.it), 1); break;
@@ -157,7 +176,8 @@ function sellEntry(e, n, confirmation) {
 function dismantle(e) {
   if (!atBase() || e?.kind !== "weapon" || !junkEntryAvailable(e)) return;
   const p = weaponParts(e.it);
-  if (junkLegendary(e) && Math.random() < 0.20) p.nucleo = 2;
+  if (!Object.keys(p).length) { toast("Esta arma não rende materiais na desmontagem."); return; }
+  if (dismantleBonus(e, p) && Math.random() < 0.20) p.nucleo++;
   const pack = player.pack, vault = save.vault;
   const copyMaterials = list => list.map(it => it?.kind === "mat" ? { ...it } : it);
   player.pack = copyMaterials(pack);
@@ -199,6 +219,7 @@ function confirmJunkAction() {
 }
 function askDismantle(e) {
   if (!e || e.kind !== "weapon" || !junkEntryAvailable(e)) return;
+  if (!Object.keys(weaponParts(e.it)).length) { toast("Esta arma não rende materiais na desmontagem."); return; }
   const fn = () => dismantle(e);
   if (e.rare) game.jconfirm = { text: `Desmontar ${e.name}?`, sub: `Você recebe ${dismantlePreview(e)}. A arma some.`, fn };
   else fn();
@@ -302,9 +323,14 @@ function drawJunk() {
     if (e.qty > 1) btn(px + 196, by, 180, 36, `Vender tudo (T)`, () => askSell(e, e.qty));
     if (e.kind === "weapon") {
       by += 50;
-      btn(px, by, 376, 36, "Desmontar (D)", () => askDismantle(e));
-      txt(`Rende: ${dismantlePreview(e)}`, px, by + 56, 12, "#c9c4ad", "left", false, pw);
-      txt("As peças vão para a mochila (ou para o baú, se não couber).", px, by + 74, 11, "#a9a58f", "left", false, pw);
+      const preview = dismantlePreview(e);
+      if (preview) {
+        btn(px, by, 376, 36, "Desmontar (D)", () => askDismantle(e));
+        txt(`Rende: ${preview}`, px, by + 56, 12, "#c9c4ad", "left", false, pw);
+        txt("As peças vão para a mochila (ou para o baú, se não couber).", px, by + 74, 11, "#a9a58f", "left", false, pw);
+      } else {
+        txt("Esta arma não rende materiais na desmontagem.", px, by + 22, 12, "#a9a58f", "left", false, pw);
+      }
     }
   } else txt("Nada selecionado", px + pw / 2, 280, 14, "#6d6a58", "center");
 

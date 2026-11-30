@@ -241,6 +241,7 @@ function rollUpgrades(stats, max, random = Math.random) {
 }
 function upgradeCost(inst) {
   const d = WDEF[inst.id];
+  if (weaponSellable(inst)) return { money: weaponBaseSellPrice(d), mats: { sucata: 2 }, fixed: true };
   if (d.upCost) return { money: d.upCost, mats: { sucata: 2 } };
   return { money: Math.round(2400 + (d.special || d.legendary ? 3000 : d.price) * 2.4), mats: { sucata: 2 } };
 }
@@ -255,6 +256,8 @@ function cleanVestUpgrade(up) {
   return out;
 }
 function vestUpgrade(i = save.vest) {
+  const gift = save.giftVests[i];
+  if (isPassVest(gift)) return cleanVestUpgrade(VESTS[gift.id].passUpgrades);
   return cleanVestUpgrade(i >= 0 && save.vestUpgrades ? save.vestUpgrades[i] : null);
 }
 function vestUpgradeCost(i) {

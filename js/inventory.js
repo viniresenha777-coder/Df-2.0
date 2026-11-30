@@ -47,7 +47,7 @@ function weaponInfoRows(d, inst) {
   const attacks = 1000 / st.delay, projectiles = d.pellets || 1;
   const damage = d.alwaysCrit ? st.dmg * criticalDamageMultiplier(d) : st.dmg;
   const reload = inst && (d.thunder || d.vindicator) ? thunderReloadTime(st) : st.reload;
-  const unavailable = d.fists || item.tokenBound || item.validadeDias;
+  const unavailable = !weaponSellable(item);
   return [
     ["Munição", weaponAmmoName(d)],
     ["Dano", `${format(damage)}${projectiles > 1 ? ` × ${projectiles}` : ""}`],
@@ -1522,7 +1522,7 @@ function craftKey(k) {
   if (k === "w" || k === "arrowup") game.ccur = Math.max(0, game.ccur - 1);
   else if (k === "s" || k === "arrowdown") game.ccur = Math.max(0, Math.min(len - 1, game.ccur + 1));
   else if (k === "enter") { if (game.ctab === 0) craftRecipe(); else if (game.ctab === 1) upgradeWeapon(); else upgradeVest(); }
-  else if (k === "g" && game.ctab === 1) craftPerfect();
+  else if (k === "g" && (game.ctab === 1 || game.ctab === 2)) craftPerfect();
   else if (k === "v") repairVest();
 }
 // o implante Artesão dá desconto no dinheiro da oficina
@@ -1569,8 +1569,9 @@ function craftRecipe(currency = "money") {
   sfx.level();
   game.banner = { text: `${recipeName(r)} criado!`, sub: r.vest != null ? "Colete equipado" : r.implant ? "Instale na Clínica ou na mochila (B)" : "Abra a mochila (B) para equipar", t: 2600, gold: true };
 }
+function upgradePrice(c) { return c.fixed ? c.money : craftMoney(c.money); }
 function payUpgrade(c) {
-  const cost = craftMoney(c.money);
+  const cost = upgradePrice(c);
   if (game.money < cost) { toast(`Precisa de $${cost} na mochila`); return false; }
   if (!hasMats(c.mats)) { toast("Faltam materiais"); return false; }
   for (const m in c.mats) takeMat(m, c.mats[m]);
@@ -1583,22 +1584,33 @@ function finishUpgrade(message) {
   save.run = runSnapshot();
   persist(); sfx.buy(); toast(message);
 }
-const CRAFT_PERFEITO_PRECO = 100000;
+const CRAFT_PERFEITO_PRECO = 2000000;
 function craftPerfect() {
-  if (game.ctab !== 1) return;
-  const it = craftWeapons()[game.ccur];
-  if (!it) return;
-  if (it.gc && it.up.acc === 8 && it.up.dmg === 8 && it.up.rel === 8) {
-    toast("Esta arma já tem Craft Perfeito (GC)."); return;
+  const isVest = game.ctab === 2;
+  if (!isVest && game.ctab !== 1) return;
+  const it = (isVest ? craftVests() : craftWeapons())[game.ccur];
+  if (it == null) return;
+  if (isVest ? isPerfectVest(it) : it.gc && UP_STATS.every(stat => it.up[stat.id] === UP_MAX)) {
+    toast("Este equipamento já tem Craft Perfeito."); return;
   }
   if (game.money < CRAFT_PERFEITO_PRECO) {
-    toast("Craft Perfeito exige $100.000."); return;
+    toast(`Craft Perfeito exige ${bankMoney(CRAFT_PERFEITO_PRECO)}.`); return;
   }
   game.money -= CRAFT_PERFEITO_PRECO; logMoney("Oficina", "craft perfeito", -CRAFT_PERFEITO_PRECO);
-  it.up = { acc: 8, dmg: 8, rel: 8 };
+  if (isVest) {
+    save.vestUpgrades[it] = { armor: VEST_UP_MAX, speed: VEST_UP_MAX };
+    recalcImplants();
+    finishUpgrade(`${vestDefinition(it).name} · Craft Perfeito 24/24!`);
+    return;
+  }
+  it.up = { acc: UP_MAX, dmg: UP_MAX, rel: UP_MAX };
   it.gc = true;
   finishUpgrade(instName(it) + " · Craft Perfeito 8/8/8!");
   game.banner = { text: instName(it), sub: "CRAFT PERFEITO · Precisão 8 · Dano 8 · Recarga 8", t: 3300, gold: true };
+}
+function isPerfectVest(i) {
+  const up = vestUpgrade(i);
+  return up.armor === VEST_UP_MAX && up.speed === VEST_UP_MAX;
 }
 function upgradeWeapon() {
   const it = craftWeapons()[game.ccur];
@@ -1735,18 +1747,16 @@ function drawCraft() {
       });
       txt(`Sorteia todos: 1 a ${isVest ? VEST_UP_MAX : UP_MAX} por atributo.`, px, 422, 11, "#ffd96a", "left", false, pw);
       txt("Substitui os valores atuais; pode diminuir.", px, 438, 11, "#a9a58f", "left", false, pw);
-      const c = isVest ? vestUpgradeCost(it) : upgradeCost(it), cost = craftMoney(c.money);
+      const c = isVest ? vestUpgradeCost(it) : upgradeCost(it), cost = upgradePrice(c);
       txt(`Sorteio: $${cost}`, px, 459, 13, game.money >= cost ? "#6fae4f" : "#e05a4a", "left", true);
       materialTooltip = matsLine(c.mats, px + 180, 459);
       btn(px + 70, 474, 180, 36, "Melhorar (Enter)", isVest ? upgradeVest : upgradeWeapon, true, !isVest && !!it.gc);
-      if (!isVest) {
-        const isGC = !!it.gc && it.up.acc === 8 && it.up.dmg === 8 && it.up.rel === 8;
-        btn(px + 28, 515, 264, 35,
-          isGC ? "CRAFT PERFEITO (GC)" : "Craft Perfeito 8/8/8 · $100.000",
-          craftPerfect, true, isGC || game.money < CRAFT_PERFEITO_PRECO);
-      }
+      const perfect = isVest ? isPerfectVest(it) : !!it.gc && UP_STATS.every(stat => it.up[stat.id] === UP_MAX);
+      btn(px + 28, 515, 264, 35,
+        perfect ? "CRAFT PERFEITO CONCLUÍDO" : `Craft Perfeito ${isVest ? "24/24" : "8/8/8"} · ${bankMoney(CRAFT_PERFEITO_PRECO)}`,
+        craftPerfect, true, perfect || game.money < CRAFT_PERFEITO_PRECO);
     }
-    hint(game.ctab === 1 ? "W/S escolhe · Enter melhora · G: Craft Perfeito 8/8/8 ($100.000) · Esc fecha" : "W/S escolhe · Enter melhora · Tab troca de aba · E ou Esc fecha");
+    hint("W/S escolhe · Enter melhora · G: Craft Perfeito · Tab troca de aba · Esc fecha");
   }
   menuToast();
   drawItemTooltip(materialTooltip);

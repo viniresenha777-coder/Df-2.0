@@ -140,6 +140,7 @@ const VESTS = [
     dur: 350, scrap: 128250, scrapMC: 256500, upCost: 67000,
     wear: "cl_colete_natal" },
   { name: "Colete Corrupted", armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
+    passUpgrades: { armor: 24, speed: 24 },
     color: "#322324", rar: 4, rarity: { name: "Mítica", color: "#fa60dd" },
     passOnly: true, hiddenWear: true, armorCap: 0.95, acidOnHit: true, art: "vest-corrupted.png" }
 ];

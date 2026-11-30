@@ -10,7 +10,7 @@ const weapons = {
   dominadora_x10: {cat:'Escopeta',prof:'Shotguns',ammo:'Calibre 10 (10 Gauge)',dmg:20,pellets:15,delay:1000/4.5877,theoreticalRate:5.2,mag:24,reload:2250,reloadMin:270,req:[50,120],level:50,mythic:true,penetration:90,noCrit:true,stun:15,exclusive:true}
 };
 const vests = {'5':{armor:22,price:240000,acid:40,rar:2},'6':{armor:22,price:320000,stealth:20,rar:2},
-  '11':{armor:90,speed:5,acid:50,scrap:250000,mythic:true,noTrade:true}};
+  '11':{armor:90,speed:5,acid:50,scrap:250000,mythic:true,noTrade:true,upgrades:{speed:24,armor:24}}};
 const packs = {fm_pack_basica:{slots:4,speedPenalty:3,level:25},fm_pack_expedicao:{slots:8,speedPenalty:7,level:120},mochila_black_card:{slots:10,speedPenalty:-8,level:1}};
 const implants = {
   x_violence:{tier:3,scrap:30000,fx:{firepower:5}},
@@ -50,7 +50,8 @@ export function detalhesItem(reward) {
     if(d.stun) add('Atordoamento',d.stun+'%');
     if(d.slow) add('Velocidade','-'+d.slow+'%');
     if(acc+dmg+rel) add('Melhorias',acc+'.'+dmg+'.'+rel,'gold');
-    add('Ferro-Velho',d.exclusive?'Venda indisponível':money(Math.round((d.shop?d.shop*.3:Math.max([1000,3000,8000,20000,50000][d.rar],(d.price||0)*3))*(1+(acc+dmg+rel)*.12))),'gold');
+    const resale = Math.round(d.shop ? d.shop * .3 : Math.max([1000,3000,8000,20000,50000][d.rar] || 1000, (d.price || 0) * 3));
+    add('Ferro-Velho',d.exclusive?'Venda indisponível':money(Math.floor(resale * (960 + 37 * (acc+dmg+rel)) / 960)),'gold');
     add('Requisitos',[d.level?'Nível '+d.level+'+':null,d.req[0]!=null?'Força '+d.req[0]:null,d.prof+' '+d.req[1]].filter(Boolean).join(' · '),'green');
     if(reward.maestria) {
       add('Maestria',fmt(reward.maestria)+' abates com a arma','orange');
@@ -68,6 +69,10 @@ export function detalhesItem(reward) {
     add('Durabilidade inicial','100%');
     add('Ferro-Velho (100%)',money(v.scrap ?? v.price*.3),'gold');
     if(v.noTrade) add('Mercado Negro','Não transferível nem comercializável','orange');
+    if(v.upgrades) {
+      add('Melhoria de velocidade de movimento','+'+v.upgrades.speed,'green');
+      add('Melhoria de armadura','+'+v.upgrades.armor,'green');
+    }
   } else if(reward.tipo==='mochila' && packs[reward.id]) {
     const p=packs[reward.id];
     add('Tipo','Mochila','blue');add('Espaços','+'+p.slots,'green');add('Velocidade',signed(-p.speedPenalty)+'%',p.speedPenalty>0?'orange':'green');add('Nível mínimo',p.level,'green');add('Ferro-Velho','Não vende','gold');
