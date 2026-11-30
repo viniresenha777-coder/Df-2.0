@@ -321,6 +321,8 @@ const WEAPON_3D = {
   incendiaria: { m: "w_fm_incendiaria_hd", grip: 0.23, heldView: true },
   spas: { m: "w_spas" }, aa12: { m: "w_aa12" },
   caca: { m: "w_caca" }, sniper: { m: "w_sniper" }, vingador: { m: "w_fm_vingador", grip: 0.3, heldView: true, poseLayer: true }, barrett: { m: "w_barrett" },
+  empaladora_rr10: { m: "w_fm_empaladora_rr10", grip: .453, gripY: .531, muzzleX: .725, muzzleY: .357, heldView: true, heldVersion: "3q2", bodyMount: true },
+  dominadora_x10: { m: "w_fm_dominadora_x10", grip: .31, gripY: .63, muzzleX: .93, muzzleY: .26, reach: .47, mirrorLeft: true },
   pistola: { m: "w_fm_pistola", grip: 0.24, heldView: true, poseLayer: true }, glock: { m: "w_fm_glock", grip: 0.24, heldView: true },
   silenciada: { m: "w_fm_vp9", grip: 0.23, heldView: true }, colt: { m: "w_fm_colt", grip: 0.23, heldView: true, poseLayer: true }, deagle: { m: "w_deagle" },
   revolver: { m: "w_peacemaker" }, revolver_orn: { m: "w_peacemaker", f: "sepia(0.8) saturate(2.2) brightness(1.1)" },
@@ -337,9 +339,15 @@ const WEAPON_ICON = {};
 function weaponIcon(d, heldView = false) {
   const w = WEAPON_3D[d.id];
   if (!w) return null;
-  const key = w.m + (heldView && w.heldView ? "_held" : "");
+  const equipped = heldView && w.heldView;
+  const key = w.m + (equipped ? "_held" : "");
   let im = WEAPON_ICON[key];
-  if (!im) { im = WEAPON_ICON[key] = new Image(); im.onerror = () => { im.bad = true; }; im.src = `img/weapons/${key}.png`; }
+  if (!im) {
+    im = WEAPON_ICON[key] = new Image();
+    im.onerror = () => { im.bad = true; };
+    const version = equipped && w.heldVersion ? `?v=${w.heldVersion}` : "";
+    im.src = `img/weapons/${key}.png${version}`;
+  }
   return im.bad || !im.complete || !im.naturalWidth ? null : im;
 }
 function weapon3dImg(w, pose) { const d = w && WEAPON_3D[w.id]; return d && !w.vindicator && (d.poseLayer || d.grip == null) ? gearImg(d.m, pose) : null; }
@@ -575,6 +583,8 @@ function drawHeldGlow(d, pose, col, row, cell, x, y, size, flash) {
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   if (!useSpriteChar()) return null;
   const w = curW(); if (w.melee || w.fists) return null;
+  const passFit = passWeaponFit(w, weaponSpritePose(w), recoil);
+  if (passFit) return { x: passFit.mx, y: passFit.my };
   if (w.thunder || w.vindicator) {
     const pose = weaponSpritePose(w);
     const muzzle = THUNDER_MUZZLES[pose]?.[player.sRow | 0]?.[spriteFrame()];
@@ -610,7 +620,148 @@ function drawVindicatorGrip(w, A, M) {
   ctx.drawImage(im, -width * 0.3, -width * 0.25, width, width * 0.5);
   ctx.restore(); return true;
 }
+const CROSSBOW_MOUNTS = new Map();
+// Roger-Empaladora.blend: cotovelo e punho esquerdos relativos ao punho direito,
+// em metros, nos eixos frente, direita e altura do personagem.
+const CROSSBOW_RIG = {
+  elbow: [.01733, -.13076, -.10407],
+  wrist: [.13558, -.02166, -.05681],
+  gripToTip: .3094
+};
+function crossbowMount(art, pose, row) {
+  const key = pose + ":" + row;
+  if (CROSSBOW_MOUNTS.has(key)) return CROSSBOW_MOUNTS.get(key);
+  // Cadastra uma orientação por pose do tronco. A caminhada só desloca a mão.
+  const { a, b } = SPRITE_POSES[pose][row][1];
+  const width = PSHEET.size * .52, height = width;
+  const dx = (art.muzzleX - art.grip) * width, dy = (art.muzzleY - art.gripY) * height;
+  const heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  const angle = heading - Math.atan2(dy, dx);
+  const cos = Math.cos(angle), sin = Math.sin(angle);
+  const matrix = [cos, sin, -sin, cos];
+  const tilt = 49 * Math.PI / 180;
+  const groundY = Math.sin(tilt), heightY = Math.cos(tilt);
+  const yaw = Math.atan2(Math.sin(heading) / groundY, Math.cos(heading));
+  const forwardX = Math.cos(yaw), forwardY = Math.sin(yaw);
+  const unit = Math.hypot(dx, dy) / (CROSSBOW_RIG.gripToTip * Math.hypot(forwardX, forwardY * groundY));
+  const project = ([f, r, z]) => [
+    (f * forwardX - r * forwardY) * unit,
+    ((f * forwardY + r * forwardX) * groundY - z * heightY) * unit
+  ];
+  const mount = { width, height, matrix, muzzleX: matrix[0] * dx + matrix[2] * dy, muzzleY: matrix[1] * dx + matrix[3] * dy,
+    elbow: project(CROSSBOW_RIG.elbow), wrist: project(CROSSBOW_RIG.wrist) };
+  CROSSBOW_MOUNTS.set(key, mount);
+  return mount;
+}
+function passWeaponFit(w, pose, recoil) {
+  const art = WEAPON_3D[w.id];
+  if (!art || !(art.reach || art.bodyMount)) return null;
+  const hand = posePt("hr", pose);
+  const x = hand.x - Math.cos(player.angle) * recoil, y = hand.y - Math.sin(player.angle) * recoil;
+  if (art.bodyMount) {
+    const { width, height, matrix, muzzleX, muzzleY, elbow, wrist } = crossbowMount(art, pose, player.sRow | 0);
+    return { x, y, width, height, matrix, elbow, wrist, left: -art.grip * width, top: -art.gripY * height, mx: x + muzzleX, my: y + muzzleY };
+  }
+  const A = posePt("a", pose), B = posePt("b", pose);
+  const axisX = B.x - A.x, axisY = B.y - A.y;
+  const direction = Math.atan2(axisY, axisX);
+  const span = Math.hypot(axisX, axisY);
+  // Espelha a vista lateral sem mudar o encaixe da empunhadura ou do cano.
+  const side = art.mirrorLeft && axisX < -span * .15 ? -1 : 1;
+  const dx = art.muzzleX - art.grip, dy = (art.muzzleY - art.gripY) / 2;
+  const reach = span * art.reach;
+  const width = reach / Math.hypot(dx, dy), height = width / 2;
+  return { x, y, width, height, left: -art.grip * width, top: -art.gripY * height,
+    angle: direction - Math.atan2(side * dy, dx), side, mx: x + Math.cos(direction) * reach, my: y + Math.sin(direction) * reach };
+}
+function drawPassWeapon(w, pose) {
+  const fit = passWeaponFit(w, pose, player.flashT > 0 ? 2 : 0);
+  if (!fit) return false;
+  const icon = weaponIcon(w, true);
+  if (!icon) return false;
+  ctx.save(); ctx.translate(fit.x, fit.y);
+  if (fit.matrix) ctx.transform(...fit.matrix, 0, 0);
+  else { ctx.rotate(fit.angle); ctx.scale(1, fit.side); }
+  ctx.drawImage(icon, fit.left, fit.top, fit.width, fit.height);
+  ctx.globalAlpha *= .55;
+  if (fit.matrix) {
+    drawWeaponEnergy(ctx, w.id, -fit.width * .15, -fit.height * .22, fit.width * .45, true);
+  } else {
+    drawWeaponEnergy(ctx, w.id, fit.left, fit.top, fit.width, true, player.flashT);
+  }
+  ctx.restore();
+  return true;
+}
+function drawCrossbowSupport(w, pose, info, sheet, col, row, cell, x, y, size, recoil) {
+  if (!WEAPON_3D[w.id]?.bodyMount || !weaponIcon(w, true)) return false;
+  const fit = passWeaponFit(w, pose, recoil);
+  const tx = fit.x + fit.wrist[0], ty = fit.y + fit.wrist[1];
+  const scale = size / cell;
+  const hx = x + info.hl[0] * scale, hy = y + info.hl[1] * scale;
+  const handGap = Math.hypot(info.hl[0] - info.hr[0], info.hl[1] - info.hr[1]);
+  if (handGap < 4 || Math.hypot(tx - hx, ty - hy) < scale * 2) return false;
+
+  // Deforma a manga da roupa equipada pelos pontos do rig, mantendo a costura no braço.
+  const wx = (info.hl[0] - info.c[0]) * scale, wy = (info.hl[1] - info.c[1]) * scale;
+  const length = Math.hypot(wx, wy);
+  if (length < scale * 5) return false;
+  const segment = Math.min(scale * 8, length * .65);
+  const ux = wx / length, uy = wy / length;
+  const px = hx - ux * segment, py = hy - uy * segment;
+  const radius = scale * Math.min(3.1, handGap * .45);
+  const wrist = new Path2D();
+  wrist.moveTo(px - uy * radius, py + ux * radius);
+  wrist.lineTo(hx - uy * radius, hy + ux * radius);
+  const angle = Math.atan2(uy, ux);
+  wrist.arc(hx, hy, radius, angle + Math.PI / 2, angle - Math.PI / 2, true);
+  wrist.lineTo(px + uy * radius, py - ux * radius);
+  wrist.closePath();
+
+  const body = new Path2D();
+  body.rect(x, y, size, size);
+  body.addPath(wrist);
+  ctx.save();
+  ctx.clip(body, "evenodd");
+  ctx.drawImage(sheet, col * cell, row * cell, cell, cell, x, y, size, size);
+  ctx.restore();
+
+  const elbowX = fit.x + fit.elbow[0], elbowY = fit.y + fit.elbow[1];
+  const shiftX = clamp((elbowX - px) * .3, -scale * 1.5, scale * 1.5);
+  const shiftY = clamp((elbowY - py) * .3, -scale * 1.5, scale * 1.5);
+  const dx = tx - px - shiftX, dy = ty - py - shiftY;
+  ctx.save();
+  ctx.translate(px + shiftX, py + shiftY);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.scale(Math.hypot(dx, dy) / segment, 1);
+  ctx.rotate(-angle);
+  ctx.translate(-px, -py);
+  ctx.clip(wrist);
+  ctx.drawImage(sheet, col * cell, row * cell, cell, cell, x, y, size, size);
+  ctx.restore();
+  return true;
+}
+function drawPassForeground(info, sheet, col, row, cell, x, y, size, supportMoved) {
+  // Repõe as mãos e o trecho visível da manga usando os pixels da própria pose.
+  const scale = size / cell;
+  ctx.save();
+  ctx.beginPath();
+  for (const point of supportMoved ? [info.hr] : [info.hr, info.hl]) {
+    const px = x + point[0] * scale, py = y + point[1] * scale;
+    ctx.moveTo(px + 4 * scale, py);
+    ctx.arc(px, py, 4 * scale, 0, Math.PI * 2);
+  }
+  const [hx, hy] = info.hr, [cx, cy] = info.c;
+  ctx.moveTo(x + (hx - 3) * scale, y + (hy + 1) * scale);
+  ctx.lineTo(x + (hx + 2) * scale, y + (hy + 2.5) * scale);
+  ctx.lineTo(x + ((hx + cx) / 2 + 2) * scale, y + ((hy + cy) / 2 + 3) * scale);
+  ctx.lineTo(x + ((hx + cx) / 2 - 3) * scale, y + ((hy + cy) / 2 + 1) * scale);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(sheet, col * cell, row * cell, cell, cell, x, y, size, size);
+  ctx.restore();
+}
 function drawHeldWeapon(w, pose) {
+  if (drawPassWeapon(w, pose)) return true;
   if (w.vindicator) {
     const pt = THUNDER_MUZZLES[pose]?.[player.sRow | 0]?.[spriteFrame()];
     if (pt) { const o = spriteOrigin(), k = PSHEET.size / PSHEET.cell;
@@ -720,7 +871,9 @@ function drawPlayerSprite() {
   if (info.bh && !w3) drawHeldWeapon(w, pose);       // arma atrás do corpo (de costas)
   drawEyeTrails();                                    // rastro dos olhos fica atrás do corpo
   const ox = o.x - Math.cos(p.angle) * kick, oy = o.y - Math.sin(p.angle) * kick;
-  ctx.drawImage(tintedSheet(pose), col * c, row * c, c, c, ox, oy, S, S);
+  const bodySheet = tintedSheet(pose);
+  const supportMoved = drawCrossbowSupport(w, pose, info, bodySheet, col, row, c, ox, oy, S, kick);
+  if (!supportMoved) ctx.drawImage(bodySheet, col * c, row * c, c, c, ox, oy, S, S);
   // arma 3D: a camada já vem recortada pelo corpo; atrás do corpo vai antes do colete/mochila
   const drawW3 = () => {
     const d = WEAPON_3D[w.id];
@@ -757,7 +910,9 @@ function drawPlayerSprite() {
     if (g) ctx.drawImage(g, col * c, row * c, c, c, ox, oy, S, S);
   }
   if (w3 && !info.bh) drawW3();
-  else if (!w3 && !info.bh) drawHeldWeapon(w, pose);      // arma na frente do corpo
+  else if (!w3 && !info.bh && drawHeldWeapon(w, pose)) {
+    drawPassForeground(info, bodySheet, col, row, c, ox, oy, S, supportMoved);
+  }
   // A lanterna no colete fica fisicamente apagada sob o sol.
   if (info.cb == null ? row >= 1 && row <= 7 : !info.cb) {
     const L = chestPoint();
@@ -773,7 +928,7 @@ function drawPlayerSprite() {
     ctx.fillStyle = flashlightActive() ? "#fff4cf" : "#595850"; circle(L.x, L.y, 1.6);
   }
   // clarão do tiro na ponta do cano
-  if (p.flashT > 0 && !p.thunderFlash && !w.melee) {
+  if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
     const m = muzzlePoint(), ang = p.shotAng != null ? p.shotAng : (p.gunAngle != null ? p.gunAngle : p.angle);
     if (m) {
       ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(m.x, m.y); ctx.rotate(ang);

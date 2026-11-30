@@ -133,7 +133,7 @@ function losClear(x0, y0, x1, y1) {
 // ---------- Armas ----------
 function selectWeapon(i) {
   if (player.cur === i) return;
-  player.cur = i; player.reloading = 0; player.glockBurstLeft = 0;
+  player.cur = i; player.reloading = 0; player.glockBurstLeft = 0; player.passBurst = null;
   const it = player.slots[i];
   if (!it) toast(`Slot ${i + 1} vazio · abra a mochila (B) para equipar`);
   else if (!canUse(WDEF[it.id])) toast(`Requisitos: ${reqText(WDEF[it.id])}`);
@@ -141,7 +141,7 @@ function selectWeapon(i) {
 function cycleWeapon(dir) {
   for (let s = 1; s <= SLOT_N; s++) {
     const i = (player.cur + dir * s + SLOT_N * 2) % SLOT_N;
-    if (player.slots[i]) { player.cur = i; player.reloading = 0; player.glockBurstLeft = 0; return; }
+    if (player.slots[i]) { player.cur = i; player.reloading = 0; player.glockBurstLeft = 0; player.passBurst = null; return; }
   }
 }
 // Rifles recebem +15% no wStat(). Rifle de Caça usa o tempo total
@@ -150,8 +150,9 @@ function startReload() {
   const w = curW(), it = curInst();
   if (game.over || w.melee || !it || player.reloading > 0 || it.ammo >= w.mag) return;
   if (w.id === "glock") player.glockBurstLeft = 0;
-  if (!w.infinite && player.reserve[w.ammo] <= 0) { toast("Sem munição de reserva"); sfx.empty(); return; }
-  const reloadTime = (w.thunder || w.vindicator) ? thunderReloadTime(wStat(it)) : wStat(it).reload *
+  player.passBurst = null;
+  if (!infiniteReserve(w, it) && !(player.reserve[w.ammo] > 0)) { toast("Sem munição de reserva"); sfx.empty(); return; }
+  const reloadTime = w.passOnly ? passWeaponReload(w, wStat(it)) : (w.thunder || w.vindicator) ? thunderReloadTime(wStat(it)) : wStat(it).reload *
     (1 - Math.max(-0.5, Math.min(0.6, player.fx.reload / 100))) /
     (1 + (A("reload") - 10) * 0.012);
   player.reloadRound = w.id === "caca";
@@ -186,7 +187,7 @@ function finishReload() {
   }
   player.reloading = 0;
   player.reloadWeapon = null;
-  if (w.infinite) { it.ammo = w.mag; return; }
+  if (infiniteReserve(w, it)) { it.ammo = w.mag; return; }
   const take = Math.min(w.mag - it.ammo, player.reserve[w.ammo]);
   it.ammo += take; spendAmmo(w.ammo, take);
 }
@@ -215,8 +216,8 @@ function hurt(z, dmg, ang, quiet, fx) {
   }
   // o Capataz bloqueia de frente: atire pelas costas ou pelos lados
   if (!fx?.pveArmorPierce && z.bossId === "capataz" && ang != null && Math.cos(angDiff(z.angle, ang + Math.PI)) > 0.35) {
-    d *= 0.25;
-    if (!quiet && Math.random() < 0.3) game.floats.push({ x: z.x, y: z.y - z.r - 10, text: "BLOQUEADO", t: 600 });
+    d *= 1 - 0.75 * (1 - (fx?.armorPenetration || 0));
+    if (!quiet && !fx?.armorPenetration && Math.random() < 0.3) game.floats.push({ x: z.x, y: z.y - z.r - 10, text: "BLOQUEADO", t: 600 });
   }
   // Em um setor compartilhado, só o líder altera a vida dos zumbis.
   // Os tiros de outros jogadores são encaminhados ao líder via Broadcast.
@@ -245,7 +246,7 @@ function hurt(z, dmg, ang, quiet, fx) {
     game.floats.push({ x: z.x + rand(-6, 6), y: z.y - z.r, text: crit ? `${Math.round(d)}!` : `${Math.round(d)}`, t: 700, crit });
     sfx.hit();
   }
-  if (z.hp <= 0) { if (!z.dead) killZombie(z); } else alertZombie(z);
+  if (z.hp <= 0) { if (!z.dead) killZombie(z, fx?.passWeapon); } else alertZombie(z);
   return d;
 }
 // só arma de cartucho com ferrolho/slide ejeta cápsula: besta (virote) e revólver (cápsulas ficam no tambor) não
@@ -289,6 +290,7 @@ function fireThunder(x, y, angle, damage, weapon) {
 }
 function attack() {
   const w = curW(), it = curInst(), st = wStat(it);
+  if (w.passOnly) return firePassWeapon(w, it, st, player.passBurst?.single && !!w.burst);
   player.cooldown = st.delay * ((w.infinite || w.spinup) ? 1 + 2 * (1 - player.spin) : 1) / Math.max(0.3, 1 + player.fx.atkSpeed / 100);
   if (w.melee) {
     game.slash = player.angle; game.slashT = 200; game.slashR = st.range; game.slashA = w.arc;
@@ -348,6 +350,31 @@ function attack() {
   if (w.infinite) { if (!adm.infAmmo) it.ammo--; }
   else if (!adm.infAmmo && Math.random() * 100 >= player.fx.saver) it.ammo--;
   if (it.ammo <= 0) { it.ammo = 0; startReload(); }
+}
+
+function firePassWeapon(w, it, st, single) {
+  const aim = player.angle, n = w.pellets || 1, shotTargets = new Set();
+  const muzzle = muzzlePoint(0) || { x: player.x + Math.cos(aim) * (w.len + 12), y: player.y + Math.sin(aim) * (w.len + 12) };
+  const halfCone = passWeaponSpread(st);
+  const center = aim + (Math.random() * 2 - 1) * halfCone;
+  const range = w.effectiveMeters ? w.effectiveMeters * MODEL_K : null;
+  const fx = { ...w, shotCrit: !w.noCrit && Math.random() * 100 < passWeaponCrit(w), passWeapon: it };
+  for (let i = 0; i < n; i++) {
+    const angle = pelletFanAngle(center, w.pelletSpread || 0, i, n);
+    const life = range ? 1500 : w.life;
+    bullets.push({ x:muzzle.x, y:muzzle.y, px:muzzle.x, py:muzzle.y, vx:Math.cos(angle)*w.speed, vy:Math.sin(angle)*w.speed,
+      life, max:life, dmg:st.dmg * dmgMult(w) * (single ? w.burst : 1), hit:[], fx, range, travel:0, shotTargets,
+      bolt:!!w.burst, infernal:true, big:true, color:w.color });
+  }
+  player.cooldown = st.delay * (single ? w.burst : 1) / Math.max(.3, 1 + (player.fx.atkSpeed || 0) / 100);
+  player.shotAng = center;
+  player.flashT = 60;
+  player.thunderFlash = false;
+  sfx.shot(w);
+  weaponNoise(w, player.x, player.y, player.fx.silence);
+  if (typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(muzzle.x, muzzle.y, center, w.id, n, player.fx.silence);
+  if (!adm.infAmmo) it.ammo = Math.max(0, it.ammo - 1);
+  if (!it.ammo) startReload();
 }
 
 // ---------- Som, audição e comportamento dos zumbis ----------
@@ -507,8 +534,19 @@ function xpForDamage(z, d) {
   const eff = Math.min(d, z.hp);
   gainXp(zombieXpTotal(z) * eff / z.maxHp);
 }
-function killZombie(z) {
+function killZombie(z, passWeapon) {
+  if (z.dead) return;
   z.dead = true; z.hp = Math.min(z.hp, 0);
+  if (passWeapon?.passInstance && WDEF[passWeapon.id]?.passOnly) {
+    const definition = WDEF[passWeapon.id];
+    const previous = passWeapon.passKills || 0;
+    passWeapon.passKills = Math.min(definition.mastery, previous + 1);
+    if (previous < definition.mastery && passWeapon.passKills === definition.mastery) {
+      passWeapon.up = passWeaponUp(definition, passWeapon.passKills);
+      game.banner = { text: "Maestria concluída", sub: instName(passWeapon), t: 3600, gold: true };
+      checkpoint("maestria de arma concluída");
+    }
+  }
   game.kills++;
   killBounty(z); // dinheiro por abate, conforme a região
   const kw = curW();
@@ -602,11 +640,12 @@ function damagePlayer(dmg) {
 // ---------- Atualização: balas, cuspe e zumbis ----------
 function updateBullets(dt, k) {
   const list = Zs();
+  const knockbacks = [];
   for (const b of bullets) {
     b.px = b.x; b.py = b.y;
     if (b.ghost) { ghostBullet(b, list, dt, k); continue; }     // tiro de outro jogador: só o visual
     for (let s = 0; s < 2 && b.life > 0; s++) {
-      b.x += (b.vx * k) / 2; b.y += (b.vy * k) / 2;
+      advanceBullet(b, k);
       const ob = hitObstacle(b.x, b.y);
       if (ob) {
         b.life = 0;
@@ -618,27 +657,36 @@ function updateBullets(dt, k) {
         break;
       }
       for (const z of list) {
-        if (z.hp <= 0 || b.hit.includes(z) || zDist(z, b.x, b.y) >= z.r + (b.fire ? 8 : 3)) continue; // corpo inteiro, não só os pés
+        if (!bulletTouchesZombie(b, z, zDist)) continue;
         if (b.grenade) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg); break; }
-        if (!z.boss && !b.fire) { const kb = b.knock ? 1.2 : 0.3; z.x += b.vx * kb; z.y += b.vy * kb; }
+        const enhanced = b.fx?.enhancedKnockback;
+        const first = !enhanced || !b.shotTargets.has(z);
+        if (enhanced && first) {
+          b.shotTargets.add(z);
+          if (!z.boss) knockbacks.push({ z, vx: b.vx * .6, vy: b.vy * .6 });
+        }
+        if (!z.boss && !b.fire && !enhanced) { const kb = b.knock ? 1.2 : 0.3; z.x += b.vx * kb; z.y += b.vy * kb; }
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
-        hurt(z, b.dmg, Math.atan2(b.vy, b.vx), false, b.fx);
+        const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
+        hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 });
         if (b.explode) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg * 0.5); break; }
         if (b.pierce) { b.hit.push(z); b.dmg *= 0.8; } else { b.life = 0; break; }
       }
+      if (b.range && b.travel >= b.range - 1e-6) b.life = 0;
     }
     b.life -= dt;
   }
+  for (const { z, vx, vy } of knockbacks) if (z.hp > 0) { z.x += vx; z.y += vy; }
   bullets = bullets.filter((b) => b.life > 0);
 }
 // Bala de outro jogador (multiplayer): mesmo desenho e efeitos das suas, mas sem dano e sem empurrar nada
 // (o dano nos zumbis já chega pelo canal dos zumbis).
 function ghostBullet(b, list, dt, k) {
   for (let s = 0; s < 2 && b.life > 0; s++) {
-    b.x += (b.vx * k) / 2; b.y += (b.vy * k) / 2;
+    advanceBullet(b, k);
     let stop = !!hitObstacle(b.x, b.y);
     if (!stop && !b.fire && !b.pierce) stop = list.some(z => z.hp > 0 && zDist(z, b.x, b.y) < z.r + 3);
-    if (stop) {
+    if (stop || (b.range && b.travel >= b.range - 1e-6)) {
       b.life = 0;
       if (b.explode) {
         for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283, sp = rand(1, 6); game.parts.push({ x: b.x, y: b.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rand(250, 550), max: 550, color: pick(["#ffd96a", "#ff8a3a", "#e05a2a"]), size: rand(2, 4.5), fr: 0.85 }); }

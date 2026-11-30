@@ -76,7 +76,7 @@ function vestSellPrice(i, dur, upgrades) {
 function ammoSellPrice(t) { return Math.max(0.5, ammoPackPrice(t) / AMMO_PACK_SIZE * SCRAP_RATE); }
 
 function junkEquipmentAvailable(e) {
-  if (e.kind === "weapon") return player.pack.includes(e.it) && !fmStashItemEquipped({ type: "weapon", item: e.it });
+  if (e.kind === "weapon") return !WDEF[e.it.id]?.passOnly && player.pack.includes(e.it) && !fmStashItemEquipped({ type: "weapon", item: e.it });
   if (e.kind === "implant") return player.bag.includes(e.im) && !fmStashItemEquipped({ type: "implant", item: e.im });
   if (e.kind === "vest") return !!save.vestsOwned[e.idx] && !fmStashItemEquipped({ type: "vest", item: { i: e.idx } });
   return true;
@@ -95,7 +95,9 @@ function junkItems() {
   const L = [];
   player.pack.forEach((it) => {
     if (it.kind === "mat" && it.id === "reset_stats") return; // cartão consumível não é revendido
-    if (it.kind === "weapon") L.push({ kind: "weapon", it, where: "pack", name: instName(it), unit: weaponSellPrice(it), qty: 1, rare: WDEF[it.id].rar >= 2, sub: "mochila" });
+    if (it.kind === "weapon") {
+      if (!WDEF[it.id].passOnly) L.push({ kind: "weapon", it, where: "pack", name: instName(it), unit: weaponSellPrice(it), qty: 1, rare: WDEF[it.id].rar >= 2, sub: "mochila" });
+    }
     else if (it.kind === "mat") L.push({ kind: "mat", it, name: MATS[it.id].name, unit: matSellPrice(it.id), qty: it.qty, rare: it.id === "nucleo" || it.id === "placa", sub: "material" });
   });
   for (const t of Object.keys(AMMO)) if (sellableAmmo(t) > 0) L.push({ kind: "ammo", t, name: `Munição ${t}`, unit: ammoSellPrice(t), qty: sellableAmmo(t), rare: false, sub: "balas" });

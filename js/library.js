@@ -23,6 +23,7 @@ function libWeapons(i) {
 function openLibrary() { game.menu = "library"; LIB.cat = -1; LIB.sel = 0; LIB.scroll = 0; }
 // onde se consegue a arma
 function libSource(d) {
+  if (d.passOnly) return `Passe de Sobrevivência · ${d.passOnly === "black" ? "Black Card" : "Emergente"}`;
   if (RECIPES.some((r) => r.id === d.id)) return "Criada na oficina";
   if (d.credits) return `Loja de Créditos · ${d.credits.toLocaleString("pt-BR")} créditos (evento de Natal)`;
   if (d.eventOnly) return "Caixas de Natal (1%) · evento de Natal";
@@ -36,7 +37,8 @@ function libEffects(d) {
   if (d.pierce) e.push("atravessa zumbis");
   if (d.cryo) e.push(`❄ Cryo: deixa o zumbi ${Math.round(d.cryo * 100)}% mais lento por ${(d.cryoMs || 1000) / 1000}s`);
   if (d.noCrit) e.push("nunca dá crítico");
-  if (d.noTrade) e.push("intransferível");
+  if (d.passOnly) e.push("melhorias manuais bloqueadas", d.burst ? "4 flechas · Q alterna para tiro único · silenciosa" : `empurrão dobrado · alcance de ${d.effectiveMeters.toLocaleString("pt-BR",{maximumFractionDigits:2})} m`);
+  else if (d.noTrade) e.push("intransferível");
   if (d.explode) e.push("ataque explosivo");
   if (d.burn) e.push(`fogo ${d.burn}/s`);
   if (d.fire) e.push("lança fogo");
@@ -103,7 +105,7 @@ function drawLibraryList() {
     drawWeaponSide(d, 90, y + (RH - 4) / 2, 0.55);
     ctx.restore();
     txt(d.short || d.name, 144, y + 18, 14, rarColor(d), "left", true, 190);
-    txt(RARITY[d.rar].name + (WEAPON_3D[d.id] ? " · 3D" : ""), 144, y + 33, 11, "#a9a58f");
+    txt(weaponRarity(d).name + (WEAPON_3D[d.id] ? " · 3D" : ""), 144, y + 33, 11, "#a9a58f");
     regClick(40, y, 300, RH - 4, () => { LIB.sel = i; });
   }
   if (LIB.scroll > 0) txt("▲", 190, top - 4, 12, "#ffd96a", "center");
@@ -116,7 +118,7 @@ function drawLibraryList() {
   ctx.strokeStyle = "rgba(192,57,43,0.45)"; ctx.lineWidth = 1.5; ctx.stroke();
   drawWeaponSide(d, px + pw / 2, 176, 2.3);
   txt(d.name, px + 20, 278, 22, rarColor(d), "left", true, pw - 40);
-  txt(`${RARITY[d.rar].name} · ${CAT_LABEL[d.cat]}${WEAPON_3D[d.id] ? " · modelo 3D" : ""}`, px + 20, 300, 13, "#ffd96a");
+  txt(`${weaponRarity(d).name} · ${CAT_LABEL[d.cat]}${WEAPON_3D[d.id] ? " · modelo 3D" : ""}`, px + 20, 300, 13, "#ffd96a");
   // tabela de atributos em duas colunas
   const rows = weaponInfoRows(d);
   if (d.melee) rows.push(["Alcance", `${d.range}`]);

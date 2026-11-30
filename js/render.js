@@ -1505,7 +1505,7 @@ function drawPlayer() {
   }
   ctx.fillStyle = "rgba(255,255,255,0.1)"; circle(3, -3, 3);
   ctx.restore();
-  if (p.flashT > 0 && !p.thunderFlash && !w.melee) {
+  if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
     const tx = p.x + Math.cos(p.angle) * (w.len + 14), ty = p.y + Math.sin(p.angle) * (w.len + 14);
     ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(tx, ty); ctx.rotate(p.angle);
     ctx.fillStyle = "rgba(255,220,120,0.9)"; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(16, 0); ctx.lineTo(0, 6); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
@@ -1723,6 +1723,30 @@ function drawThunderShots(ground) {
 function drawProjectiles() {
   drawThunderShots(false);
   for (const b of bullets) {
+    if (b.infernal && !b.bolt) {
+      const dx = b.x - b.px, dy = b.y - b.py;
+      const tail = Math.min(1, 6 / (Math.hypot(dx, dy) || 1));
+      ctx.save();
+      ctx.strokeStyle = "#fb7fc9d9";
+      ctx.lineWidth = 1.05;
+      ctx.beginPath(); ctx.moveTo(b.x - dx * tail, b.y - dy * tail); ctx.lineTo(b.x, b.y); ctx.stroke();
+      ctx.restore();
+      continue;
+    }
+    if (b.infernal) {
+      const a = Math.atan2(b.vy,b.vx), tail = 11;
+      ctx.save(); ctx.translate(b.x,b.y); ctx.rotate(a);
+      ctx.globalCompositeOperation = "lighter"; ctx.lineCap = "round";
+      ctx.strokeStyle = "#d5442655";
+      ctx.lineWidth = 2.1;
+      ctx.beginPath(); ctx.moveTo(-tail,0); ctx.lineTo(2,0); ctx.stroke();
+      ctx.strokeStyle = "#efa15d"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(-tail * .66,0); ctx.lineTo(3,0); ctx.stroke();
+      poly([[0,-1.3],[3,0],[0,1.3]], "#ffe5b4");
+      ctx.fillStyle = "#ff7d3e"; circle(-tail + 2, Math.sin(b.x * .27) * 1.3, .65);
+      ctx.restore();
+      continue;
+    }
     if (b.fire) {
       const age = 1 - b.life / b.max, r = 5 + age * 16;
       ctx.globalCompositeOperation = "lighter";
@@ -1828,7 +1852,7 @@ function drawLightingDark() {
     beam.globalCompositeOperation = "source-over";
     lctx.globalCompositeOperation = "destination-out";
     lctx.drawImage(FLASH_BLOCK.cut, 0, 0);
-    if (player.flashT > 0 && !player.thunderFlash) hole(px + Math.cos(player.angle) * 40, py + Math.sin(player.angle) * 40, 230, 0.85);
+    if (player.flashT > 0 && !player.thunderFlash && curW().muzzleFlash !== false) hole(px + Math.cos(player.angle) * 40, py + Math.sin(player.angle) * 40, 230, 0.85);
   }
   const lamps = game.inside ? [] : world.lamps.filter((l) => inView(l.x - 220, l.y - 220, 440, 440));
   for (const l of lamps) hole(l.x - cam.x, l.y - (l.big ? 53 : 40) - cam.y, l.big ? 230 : 145, 0.9);
@@ -2004,6 +2028,35 @@ function hudStat(i, kind, label, v, max, col) {
   hudT(`${Math.ceil(v)} / ${max} (${pct}%)`, x + 32, y + 31, 10, "#c9c4ad", "left");
 }
 function hudLevel(p, lo, mid, words) { return p > mid ? [words[0], "#6fd06a"] : p > lo ? [words[1], "#e0c341"] : [words[2], "#e05a4a"]; }
+const HUD_WEAPON_ART = {
+  empaladora_rr10: "empaladora-rr10-hud.png",
+  dominadora_x10: "dominadora-x10-hud.png"
+};
+const HUD_WEAPON_IMAGES = new Map();
+
+function drawHudWeapon(w, x, y) {
+  const filename = HUD_WEAPON_ART[w.id];
+  if (filename) {
+    let image = HUD_WEAPON_IMAGES.get(w.id);
+    if (!image) {
+      image = new Image();
+      image.src = `img/weapons/${filename}`;
+      HUD_WEAPON_IMAGES.set(w.id, image);
+    }
+    if (image.complete && image.naturalWidth) {
+      const scale = Math.min(98 / image.naturalWidth, 34 / image.naturalHeight);
+      const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(-1, 1);
+      ctx.drawImage(image, -width / 2, -height / 2, width, height);
+      ctx.restore();
+      return;
+    }
+  }
+  drawWeaponSide(w, x, y, 0.5);
+}
+
 function drawHUD() {
   const compact = save.hud === 1;
   ctx.globalAlpha = 1;
@@ -2084,17 +2137,18 @@ function drawHUD() {
   }
   if (inst) {
     ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.9)"; ctx.shadowBlur = 4;
-    drawWeaponSide(w, 62, H - 26, 0.5);
+    drawHudWeapon(w, 62, H - 26);
     ctx.restore();
   }
   let ammoTxt, ammoCol = "#e5e0c8";
   if (w.melee) ammoTxt = "∞";
-  else if (w.infinite) ammoTxt = `${inst.ammo} / ∞`;
+  else if (infiniteReserve(w, inst)) ammoTxt = `${inst.ammo} / ∞`;
   else { ammoTxt = `${inst.ammo} / ${player.reserve[w.ammo]}`; if (inst.ammo === 0) ammoCol = "#e05a4a"; }
   hudT(ammoTxt, 122, H - 20, 18, ammoCol, "left", true);
   if (w.id === "glock") {
     hudT(`Q: ${player.glockMode === "burst" ? "RAJADA 3" : "TIRO ÚNICO"}`, 240, H - 20, 12, "#a9e5ac", "left", true);
   }
+  if (w.passOnly && w.burst) hudT(`Q: ${player.passSingle ? "TIRO ÚNICO" : "RAJADA 4"}`, 240, H - 20, 12, "#ffb47c", "left", true);
   if (player.reloading > 0) {
     const oneByOne = w.id === "caca" && player.reloadRound;
     hudT(oneByOne ? `RECARREGANDO ${inst.ammo}/${w.mag}` : "RECARREGANDO",

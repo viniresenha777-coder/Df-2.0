@@ -13,6 +13,7 @@ const AMMO = {
   "5.56":        { box: 30, price: 40 },
   "7.62":        { box: 20, price: 40 },
   "cartucho":    { box: 8,  price: 26 },
+  "10 Gauge":    { box: 24, price: 0, name: "Calibre 10 (10 Gauge)", giftOnly: true },
   "combustível": { box: 60, price: 45 },
   "virote":      { box: 6,  price: 30 },
   "granada":     { box: 4,  price: 120, name: "Explosivo Granada" },
@@ -116,6 +117,8 @@ const WLIST = [
   // só na Loja de Créditos (300 créditos). Modelo: "Candy Shotgun" por Yogensia (sketchfab.com/yogensia), CC-BY-NC-SA-4.0
   { id: "dose", name: "Shotgun Sweet", short: "Sweet", cat: "shotguns", look: "shotgun", dmg: 12, pellets: 20, delay: 500, mag: 35, reload: 3250, ammo: "cartucho", price: 0, req: [50, 0], minLevel: 25, len: 27, color: "#c8323c", spread: 0.33, life: 380, noCrit: true, cryo: 0.2, cryoMs: 1000, scrap: 57650, scrapMC: 115300, upCost: 126830, credits: 750, eventOnly: true, dual: true },
   // sem arma na mão
+  { id: "empaladora_rr10", name: "Empaladora RR-10", short: "Empaladora", cat: "rifles", look: "crossbow", dmg: 175, delay: 1000 / 7.5, mag: 16, reload: 4250, reloadMin: 290, req: [null, 120], minLevel: 25, ammo: "virote", len: 30, speed: 15, life: 1300, color: "#ff6533", sound: [0, 0], spread: 39.6 * Math.PI / 360, armorPenetration: .5, passOnly: "emergente", infernal: true, muzzleFlash: false, burst: 4, mastery: 5000, fixedUp: [9, 8, 9], noTrade: true },
+  { id: "dominadora_x10", name: "Dominadora X-10", short: "Dominadora", cat: "machinegun", look: "ar", dmg: 20, pellets: 15, delay: 1000 / 4.5877, theoreticalRate: 5.2, mag: 24, reload: 2250, reloadMin: 270, req: [50, 120], minLevel: 50, ammo: "10 Gauge", len: 29, speed: 22, life: 350, color: "#fa60dd", rarity: { name: "Mítica", color: "#fa60dd" }, spread: 39.6 * Math.PI / 360, pelletSpread: 12 * Math.PI / 360, effectiveMeters: 8.20125, falloff: .3, armorPenetration: .9, enhancedKnockback: true, noCrit: true, stun: .15, stunMs: 1000, passOnly: "black", infernal: true, mastery: 10000, fixedUp: [12, 12, 12], noTrade: true },
   { id: "punhos",   name: "Punhos",        cat: "melee", look: "fists",   dmg: 8,   delay: 400,  range: 34, arc: 0.7,  price: 0,    req: [0, 0],   len: 8,  color: "#d2b48c", fists: true }
 ];
 // raridade de cada arma: 0 comum · 1 incomum · 2 rara · 3 épica · 4 lendária
@@ -125,7 +128,7 @@ const W_RAR = {
   deagle: 2, p90: 2, ak47: 2, m4: 2, fal: 2, spas: 2, sniper: 2, marreta: 2, serra: 2,
   vector: 3, scar: 3, m249: 3, aa12: 3, barrett: 3, espada: 3, minigun: 3, lancachamas: 3, lamina: 3,
   revolver_orn: 3, incendiaria: 3, choque: 3, baioneta: 3, lancador: 3,
-  ak_ouro: 4, katana_dragao: 4, trovao: 4, vingador: 4, besta: 4, pistolalamina: 4, espadaserra: 4, espadafogo: 4, minigun_inf: 4, minigun_inf_oficina: 4, pistola_natal: 4, dose: 3, punhos: 0
+  ak_ouro: 4, katana_dragao: 4, trovao: 4, vingador: 4, besta: 4, pistolalamina: 4, espadaserra: 4, espadafogo: 4, minigun_inf: 4, minigun_inf_oficina: 4, pistola_natal: 4, dose: 3, empaladora_rr10: 4, dominadora_x10: 4, punhos: 0
 };
 // arte das folhas em img/ usada por cada arma (tint = filtro de cor)
 const W_SPR = {
@@ -159,7 +162,8 @@ WLIST.forEach((d) => {
 });
 // armas retiradas: saves antigos com esses ids continuam funcionando (viram Revólver e M4)
 Object.defineProperties(WDEF, { revolver_orn: { value: WDEF.revolver }, baioneta: { value: WDEF.m4 } });
-function rarColor(d) { return RARITY[d.rar].color; }
+function weaponRarity(d) { return d.rarity || RARITY[d.rar]; }
+function rarColor(d) { return weaponRarity(d).color; }
 // IDs do jogo antigo (armas por número) para migrar saves
 const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "sniper", "machado", "ak_ouro", "katana_dragao"];
 
@@ -269,8 +273,18 @@ function packSlotUnlockLevel(index) {
   return index < 14 ? 1 : 5 * (Math.floor((index - 14) / 2) + 1);
 }
 function newInst(id, up) { return { kind: "weapon", id, up: Object.assign({ acc: 0, dmg: 0, rel: 0 }, up || {}), ammo: WDEF[id].mag || 0 }; }
+function passWeaponUp(d, kills) {
+  const [acc, dmg, rel] = d.id === "dominadora_x10" && kills >= d.mastery ? [20,20,20] : d.fixedUp;
+  return { acc, dmg, rel };
+}
+function infiniteReserve(d, inst) { return d.infinite || (d.id === "empaladora_rr10" && inst?.passKills >= d.mastery); }
 function wStat(inst) {
   const d = WDEF[inst ? inst.id : "punhos"], u = inst ? inst.up : { acc: 0, dmg: 0, rel: 0 };
+  if (d.passOnly) {
+    const up = passWeaponUp(d, inst?.passKills);
+    return { dmg: d.dmg * (1 + .06 * up.dmg), spread: d.spread * Math.max(0, 1 - .045 * up.acc),
+      reload: Math.max(d.reloadMin, d.reload * (1 - .035 * up.rel)), delay: d.delay, range: 0 };
+  }
   return {
     dmg: d.dmg * (1 + 0.06 * u.dmg),
     spread: (d.spread || 0.03) * (1 - 0.09 * u.acc),
@@ -291,12 +305,26 @@ function thunderSpread(st) {
   return st.spread * (1 - progress) * (1 - Math.max(0, Math.min(0.6, player.fx.accImp / 100)));
 }
 function vindicatorCritChance() { return Math.min(80, Math.max(15, 15 + 65 * Math.max(0, Math.min(1, A("crit") / 79)) + (player.fx.crit || 0))); }
+function passWeaponReload(d, st) {
+  const progress = Math.max(0, Math.min(1, A("reload") / 100));
+  const implant = Math.max(-.5, Math.min(.6, (player.fx.reload || 0) / 100));
+  return Math.max(d.reloadMin, (d.reloadMin + (st.reload - d.reloadMin) * (1 - progress)) * (1 - implant));
+}
+function passWeaponSpread(st) {
+  return st.spread * (1 - Math.max(0, Math.min(1, A("acc") / 100))) * (1 - Math.max(0, Math.min(.6, (player.fx.accImp || 0) / 100)));
+}
+function passWeaponCrit(d) { return d.noCrit ? 0 : vindicatorCritChance(); }
 function curInst() { return player.slots[player.cur]; }
 function curW() { const i = curInst(); return WDEF[i ? i.id : "punhos"]; }
 function upSum(inst) { return inst.up.acc + inst.up.dmg + inst.up.rel; }
-function instName(inst) { const s = upSum(inst); return WDEF[inst.id].name + (inst.gc && inst.up.acc === 8 && inst.up.dmg === 8 && inst.up.rel === 8 ? " (GC)" : (s ? ` +${s}` : "")); }
+function instName(inst) {
+  const d = WDEF[inst.id];
+  if (d.passOnly) return d.name + (d.burst ? (infiniteReserve(d, inst) ? " Unlimited (NGC)" : " (NGC)") : " (HGC)");
+  const s = upSum(inst);
+  return d.name + (inst.gc && inst.up.acc === 8 && inst.up.dmg === 8 && inst.up.rel === 8 ? " (GC)" : (s ? ` +${s}` : ""));
+}
 function canUse(d) { if (adm.noReq || d.fists) return true; return A("str") >= d.req[0] && A(d.cat) >= d.req[1] && (!d.minLevel || player.level >= d.minLevel); }
-function reqText(d) { return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
+function reqText(d) { return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
 function dmgMult(d) {
   const m = 1 + (A(d.cat) - 10) * 0.005;
   return m * (d.melee ? 1 + (A("str") - 10) * 0.01 : 1 + (A("acc") - 10) * 0.003);
@@ -380,7 +408,7 @@ function rollRarity(zone, boost, minLegendaryRegion = null) {
 function randomWeaponDrop(zone, boost, minLegendaryRegion = REGULAR_LEGENDARY_REGION) {
   let rar = rollRarity(zone, boost || 0, minLegendaryRegion);
   for (; rar >= 0; rar--) {
-    const list = WLIST.filter((d) => d.rar === rar && !d.craftOnly && !d.eventOnly && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
+    const list = WLIST.filter((d) => d.rar === rar && !d.passOnly && !d.craftOnly && !d.eventOnly && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
     if (list.length) return pick(list).id;
   }
   return "colt";
@@ -467,6 +495,23 @@ function drawSweetLights(g, x, y, width, flash) {
   }
 }
 function drawWeaponEnergy(g, id, x, y, width, equipped, flash = 0) {
+  if (WDEF[id]?.infernal) {
+    const t = performance.now() / 900, pulse = .56 + .24 * Math.sin(t * 3) + .2 * Math.min(1, flash / 60);
+    const rgb = id === "dominadora_x10" ? "244,63,164" : "255,76,25";
+    g.save(); g.translate(x, y); g.scale(width / 128, width / 128); g.globalCompositeOperation = "lighter";
+    for (const [px, py, radius] of [[43,33,13],[78,30,16],[106,28,8]]) {
+      const glow = g.createRadialGradient(px,py,0,px,py,radius);
+      glow.addColorStop(0, `rgba(${rgb},${pulse * .26})`); glow.addColorStop(1, `rgba(${rgb},0)`);
+      g.fillStyle = glow; g.fillRect(px-radius,py-radius,radius*2,radius*2);
+    }
+    for (let i=0;i<5;i++) {
+      const phase = (t * (.65 + i * .025) + i * .24) % 1;
+      g.fillStyle = `rgba(255,150,58,${Math.sin(Math.PI * phase) * pulse})`;
+      g.fillRect(31 + i * 18 + Math.sin(t+i) * 2, 38 - 22 * phase, 1.25, 1.25);
+    }
+    g.restore();
+    return;
+  }
   if (id === "minigun_inf_oficina") id = "minigun_inf";
   if (id === "dose") { drawSweetLights(g, x, y, width, flash); return; }
   if (id !== "trovao" && id !== "minigun_inf" && id !== "incendiaria") return;

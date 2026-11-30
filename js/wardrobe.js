@@ -214,6 +214,11 @@ const fmBackpacks = [
     atlasIndex: 8,
   },
 ];
+fmBackpacks.push({
+  id: "mochila_black_card", name: "Mochila Black Card", slots: 10, speedPenalty: -8,
+  level: 1, color: "#281b1d", accent: "#e86250", kind: "pack", set: "mochilas",
+  setName: "Mochilas", texture: "canvas", atlasIndex: 9,
+});
 for (const bag of fmBackpacks) {
   CLOTHING_ITEMS.push(bag);
   CLOTHING_BY_ID[bag.id] = bag;

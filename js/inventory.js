@@ -36,6 +36,14 @@ function weaponAmmoName(d) {
 function weaponInfoRows(d, inst) {
   const item = inst || newInst(d.id), st = wStat(item);
   const format = value => value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  if (d.passOnly) {
+    const count = d.pellets || 1, cadence = 1000 / d.delay;
+    return [["Munição", infiniteReserve(d, inst) ? "Flechas infinitas · recarga normal" : weaponAmmoName(d)],
+      ["Dano base", d.burst ? `${d.dmg} × ${d.burst} = ${d.dmg * d.burst}` : `${d.dmg} × ${count} = ${d.dmg * count}`],
+      [d.burst ? "Flechas/s" : "Disparos/s", cadence.toLocaleString("pt-BR", {maximumFractionDigits:3})],
+      ["DPS teórico", format(d.dmg * count * (d.theoreticalRate || cadence))],
+      ["Carregador", format(d.mag)], ["Recarga base", `${format(d.reload / 1000)} s`], ["Ferro-Velho", "Venda indisponível"]];
+  }
   const attacks = 1000 / st.delay, projectiles = d.pellets || 1;
   const reload = inst && (d.thunder || d.vindicator) ? thunderReloadTime(st) : st.reload;
   const unavailable = d.fists || item.tokenBound || item.validadeDias;
@@ -60,9 +68,16 @@ function weaponDetail(d, inst, x, y, w) {
   itemSpot(x + w / 2, y + 48, w * 0.55, 58);
   drawWeaponSide(d, x + w / 2, y + 48, Math.min(1.6, (w - 30) / 125));
   txt(inst ? instName(inst) : d.name, x, y + 122, 18, rarColor(d), "left", true, w);
-  txt(`${RARITY[d.rar].name} · ${CAT_LABEL[d.cat]}${d.craftOnly ? " · feita na oficina" : ""}`, x, y + 141, 12, rarColor(d), "left", false, w);
+  txt(`${weaponRarity(d).name} · ${CAT_LABEL[d.cat]}${d.craftOnly ? " · feita na oficina" : ""}`, x, y + 141, 12, rarColor(d), "left", false, w);
   const st = wStat(inst || newInst(d.id)), rows = weaponInfoRows(d, inst);
   if (d.melee) rows.push(["Alcance", `${Math.round(st.range)}`]);
+  else if (d.passOnly) {
+    rows.push(["Recarga mínima", `${(d.reloadMin/1000).toLocaleString("pt-BR")} s`]);
+    rows.push(["Crítico", d.noCrit ? "0%" : "15% a 80%"]);
+    rows.push(["Ignora armadura PvE", `${d.armorPenetration * 100}%`]);
+    if (d.burst) rows.push(["Q", "Tiro único 4× · silenciosa"]);
+    else rows.push(["DPS base real", (d.dmg * d.pellets * 1000 / d.delay).toLocaleString("pt-BR",{maximumFractionDigits:1})]);
+  }
   else if (d.vindicator) {
     rows.push(["Cone de mira", `${(thunderSpread(st) * 360 / Math.PI).toFixed(2)}°`]);
     rows.push(["Crítico", `${Math.round(vindicatorCritChance())}% · 2×`]);
@@ -1426,7 +1441,7 @@ function drawSkins() {
 // =====================================================================
 //  Oficina: criar armas especiais e melhorar armas (até 8)
 // =====================================================================
-function craftWeapons() { return allMyWeapons().filter((it) => !WDEF[it.id].fists); }
+function craftWeapons() { return allMyWeapons().filter((it) => !WDEF[it.id].fists && !WDEF[it.id].passOnly); }
 function craftVests() { return VESTS.map((v, i) => i).filter(i => save.vestsOwned[i]); }
 function craftKey(k) {
   if (k === "tab") { game.ctab = ((game.ctab || 0) + 1) % 3; game.ccur = 0; game.cstat = 0; return; }

@@ -1,6 +1,16 @@
 "use strict";
 // Correio administrativo: o Supabase autoriza as ofertas; somente contas
 // registradas em fm_administradores podem criar presentes (RLS no servidor).
+function newAdminWeapon(id, giftId) {
+  const definition = WDEF[id];
+  const inst = newInst(id, definition.passOnly ? passWeaponUp(definition, 0) : undefined);
+  if (definition.passOnly) {
+    inst.passInstance = giftId || crypto.randomUUID();
+    inst.passKills = 0;
+    inst.semTroca = true;
+  }
+  return inst;
+}
 const fmGifts = (() => {
   let timer = null, busy = false;
   const db = () => fmCloud.socialClient();
@@ -12,6 +22,7 @@ const fmGifts = (() => {
   const unico = new Set(["arma", "implante", "colete", "roupa"]);     // quantidade sempre 1
   const comTroca = new Set(["arma", "implante", "colete"]);           // aceitam "não transferível"
   function permitePrazo(type, id) {
+    if (type === "arma" && WDEF[id]?.passOnly) return false;
     return comTroca.has(type) || (type === "material" && ["trindade_eterna", "token_loja"].includes(id));
   }
   function itemValido(type, id) {
@@ -67,7 +78,7 @@ const fmGifts = (() => {
     const payload = {
       remetente: uid(), destinatario: target.jogador, tipo: type,
       quantidade: n, item_id: comItem.has(type) ? String(itemId) : null,
-      validade_dias: dias, transferivel: dias ? false : comTroca.has(type) ? !!transferivel : true
+      validade_dias: dias, transferivel: dias || (type === "arma" && WDEF[itemId]?.passOnly) ? false : comTroca.has(type) ? !!transferivel : true
     };
     const { error } = await db().from("fm_presentes").insert(payload);
     if (error) throw new Error("Envio recusado pelo servidor: " + error.message);
@@ -156,7 +167,7 @@ const fmGifts = (() => {
   function apply(g) {
     if (g.validade_dias) {
       const marca = { presente: g.id, validadeDias: g.validade_dias, semTroca: true };
-      if (g.tipo === "arma") player.pack.push(Object.assign(newInst(g.item_id), marca));
+      if (g.tipo === "arma") player.pack.push(Object.assign(newAdminWeapon(g.item_id, g.id), marca));
       else if (g.tipo === "implante") player.bag.push(Object.assign(newImplant(g.item_id), marca));
       else if (g.tipo === "material") player.pack.push({ ...marca, kind: "mat", id: g.item_id, qty: 1 });
       else if (g.tipo === "colete") {
@@ -170,7 +181,7 @@ const fmGifts = (() => {
     else if (g.tipo === "dinheiro") { game.money += g.quantidade; logMoney("Presente ADM", "", g.quantidade); }
     else if (g.tipo === "vip") addVipMonths(g.quantidade);
     else if (g.tipo === "creditos") save.credits = (save.credits || 0) + g.quantidade;
-    else if (g.tipo === "arma") { const inst = newInst(g.item_id); inst.presente = g.id; if (semTroca) inst.semTroca = true;
+    else if (g.tipo === "arma") { const inst = newAdminWeapon(g.item_id, g.id); inst.presente = g.id; if (semTroca) inst.semTroca = true;
       if (window.fmBetaAccess?.weapon_gift_ids?.includes(g.id)) {
         if (packUsed() >= packCapacity()) return false;
         player.pack.push(inst); return true;

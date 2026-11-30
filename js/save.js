@@ -45,8 +45,15 @@ function validItem(it) {
     if (it.id === "revolver_orn") it.id = "revolver";
     if (it.id === "baioneta") it.id = "m4";
     if (!WDEF[it.id] || WDEF[it.id].fists) return false;
-    it.up = it.up || {};
-    for (const s of UP_STATS) it.up[s.id] = clamp(Math.floor(it.up[s.id] || 0), 0, UP_MAX);
+    const weapon = WDEF[it.id];
+    if (weapon.passOnly) {
+      if (typeof it.passInstance !== "string" || !/^[a-f0-9-]{36}$/i.test(it.passInstance)) return false;
+      it.passKills = clamp(Math.floor(Number(it.passKills) || 0), 0, weapon.mastery);
+      it.up = passWeaponUp(weapon, it.passKills);
+    } else {
+      it.up = it.up || {};
+      for (const s of UP_STATS) it.up[s.id] = clamp(Math.floor(it.up[s.id] || 0), 0, UP_MAX);
+    }
     it.ammo = clamp(it.ammo || 0, 0, WDEF[it.id].mag || 0);
     return true;
   }

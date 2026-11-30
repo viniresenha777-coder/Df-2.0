@@ -57,7 +57,7 @@ function resetGame() {
     tokenAmmo: {},
     reserve: Object.fromEntries(Object.keys(AMMO).map((t) => [t, t === "9mm" ? 30 : 0])),
     cur: 0, reloading: 0, cooldown: 0, heat: 0, spin: 0, overheat: 0,
-    glockMode: "single", glockBurstLeft: 0, glockBurstInst: null
+    glockMode: "single", glockBurstLeft: 0, glockBurstInst: null, passSingle: false, passBurst: null
   };
   recalcImplants(); player.hp = player.maxHp;
   bullets = []; zombies = [];
@@ -216,6 +216,13 @@ window.addEventListener("keydown", (e) => {
     toast(`Glock 18 · ${player.glockMode === "burst" ? "RAJADA DE 3 TIROS" : "TIRO ÚNICO"} (Q para alternar)`);
     return;
   }
+  if (k === "q" && !game.hub && curW().passOnly && curW().burst) {
+    if (e.repeat) return;
+    player.passSingle = !player.passSingle;
+    player.passBurst = null;
+    toast(`Empaladora RR-10 · ${player.passSingle ? "Tiro único" : "Rajada de 4 flechas"} · Q para alternar`);
+    return;
+  }
   if (k === "n") { game.menu = "map"; game.mapAsk = null; game.mapSel = { cx: world.cell.cx, cy: world.cell.cy }; return; }
   const n = k === "0" ? 10 : parseInt(k, 10);
   if (k === "r") startReload();
@@ -260,6 +267,11 @@ canvas.addEventListener("mousedown", (e) => {
   if (curW().id === "glock" && player.glockBurstLeft <= 0) {
     player.glockBurstLeft = player.glockMode === "burst" ? 3 : 1;
     player.glockBurstInst = curInst();
+  }
+  const passGun = curW();
+  if (passGun.passOnly && passGun.burst && !player.passBurst && player.reloading <= 0) {
+    const count = player.passSingle ? 1 : passGun.burst;
+    player.passBurst = { inst: curInst(), left: count, count, single: player.passSingle };
   }
 });
 window.addEventListener("mouseup", (e) => {
@@ -318,7 +330,7 @@ function update(dt) {
   }
   if (game.over || game.trans || game.hub) game.openWait = null;
   if (game.quitting) return;
-  if (game.over || game.shop || game.menu || game.found || game.paused || game.trans || game.hub) player.glockBurstLeft = 0;
+  if (game.over || game.shop || game.menu || game.found || game.paused || game.trans || game.hub) { player.glockBurstLeft = 0; player.passBurst = null; }
   if (game.updateSaving) return;
   if (game.trans) return;
   if (game.over || game.shop || game.menu || game.found) return;
@@ -445,16 +457,23 @@ function update(dt) {
   player.spin = firingInf ? Math.min(1, player.spin + sec * 1.3) : Math.max(0, player.spin - sec * 2);
   // Armas comuns permanecem automáticas. Na Glock, só dispara se há tiros pendentes do clique.
   if (w.id !== "glock") player.glockBurstLeft = 0;
-  const trigger = w.id === "glock"
+  if (player.passBurst?.inst !== inst) player.passBurst = null;
+  const burst = w.passOnly && w.burst ? player.passBurst : null;
+  const trigger = w.passOnly && w.burst ? !!burst : w.id === "glock"
     ? player.glockBurstLeft > 0 && player.glockBurstInst === inst
     : mouse.down;
   if (trigger && player.cooldown <= 0 && player.reloading === 0) {
-    if (!canUse(w)) { toast(`Requisitos: ${reqText(w)}`); player.cooldown = 600; player.glockBurstLeft = 0; }
+    if (!canUse(w)) { toast(`Requisitos: ${reqText(w)}`); player.cooldown = 600; player.glockBurstLeft = 0; player.passBurst = null; }
+    else if (burst?.count === burst?.left && burst && inst.ammo < burst.count && !adm.infAmmo) {
+      player.passBurst = null;
+      startReload();
+    }
     else if (w.melee || inst.ammo > 0) {
       attack();
       if (w.id === "glock") player.glockBurstLeft = Math.max(0, player.glockBurstLeft - 1);
+      if (player.passBurst && --player.passBurst.left <= 0) player.passBurst = null;
     }
-    else if (w.infinite) startReload();
+    else if (infiniteReserve(w, inst)) startReload();
     else if (player.reserve[w.ammo] > 0) { player.glockBurstLeft = 0; startReload(); }
     else { toast("Sem munição"); sfx.empty(); player.cooldown = 500; player.glockBurstLeft = 0; }
   }

@@ -635,7 +635,7 @@ function creditShopRows(section) {
     return price > 0 ? [{ kind: "weapon", item, title: item.name, price, currency }] : [];
   });
   if (!game.shop || section !== "ammo") return weapons;
-  return Object.keys(AMMO).map(id => ({
+  return Object.keys(AMMO).filter(id => !AMMO[id].giftOnly).map(id => ({
     kind: "ammo", id, title: id === "virote" ? "Flechas" : (AMMO[id].name || id),
     price: shopFree() ? 0 : ammoPackPrice(id), currency,
   }));
@@ -1100,7 +1100,7 @@ function travelKey(k) {
 
 // ---------- Painel de administrador (F2) ----------
 const adm = { god: false, infAmmo: false, noReq: false, infStamina: false, freeze: false, dmg: 1, direct: false, shopAnywhere: false };
-const ADM_TABS = ["Geral", "Personagem", "Dinheiro e itens", "Presentes", "Implantes", "Armas", "Banidos", "Bugs", "Dinheiro retido", "Recargas"];
+const ADM_TABS = ["Geral", "Personagem", "Dinheiro e itens", "Presentes", "Implantes", "Armas e mochilas", "Banidos", "Bugs", "Dinheiro retido", "Recargas"];
 function canUseAdmin() {
   return typeof fmCloud !== "undefined" && fmCloud.isActive() && fmCloud.isAdmin();
 }
@@ -1118,16 +1118,17 @@ function toggleAdmin() {
 }
 function admAsk(label, fn) { if (!canUseAdmin()) return; game.input = { mode: "adm", text: "", label, fn }; }
 function admAskText(label, fn) { if (!canUseAdmin()) return; game.input = { mode: "admText", text: "", label, fn }; }
-const ADM_GIFT_TYPES = ["dinheiro", "vip", "creditos", "arma", "implante", "colete", "roupa", "material", "municao", "suprimento"];
+const ADM_GIFT_TYPES = ["dinheiro", "vip", "creditos", "arma", "implante", "colete", "roupa", "mochila", "material", "municao", "suprimento"];
 const ADM_GIFT_LABEL = { dinheiro: "Dinheiro", vip: "VIP temporário", creditos: "Créditos", arma: "Arma", implante: "Implante",
-  colete: "Colete", roupa: "Roupa / mochila", material: "Material", municao: "Munição", suprimento: "Suprimento (comida, água, remédio)" };
+  colete: "Colete", roupa: "Roupa", mochila: "Mochila", material: "Material", municao: "Munição", suprimento: "Suprimento (comida, água, remédio)" };
 const ADM_GIFT_QTY = { dinheiro: 1000, vip: 1, creditos: 100, material: 10, municao: 500, suprimento: 5 };
 function admGiftOptions(g) {
   switch (g.type) {
     case "arma": return WLIST.filter(w => !w.fists).map(w => w.id);
     case "implante": return IMP_IDS.slice();
     case "colete": return VESTS.map((_, i) => String(i));
-    case "roupa": return CLOTHING_ITEMS.map(c => c.id);
+    case "roupa": return CLOTHING_ITEMS.filter(c => c.kind !== "pack").map(c => c.id);
+    case "mochila": return fmBackpacks.map(c => c.id);
     case "material": return Object.keys(MATS);
     case "municao": return Object.keys(AMMO);
     case "suprimento": return Object.keys(fmGifts.SUPRIMENTOS);
@@ -1135,6 +1136,7 @@ function admGiftOptions(g) {
   }
 }
 function admGiftItem(g) { const o = admGiftOptions(g); return o.length ? o[((g.itemIndex || 0) % o.length + o.length) % o.length] : null; }
+function admGiftType(g) { return g.type === "mochila" ? "roupa" : g.type; }
 async function admSendGift() {
   if (!canUseAdmin()) return;
   const g = game.admGift;
@@ -1142,7 +1144,8 @@ async function admSendGift() {
   if (!g.name || g.name.trim().length < 3) { toast("Informe o nome do destinatário."); return; }
   g.busy = true;
   try {
-    toast(await fmGifts.send(g.name, g.type, g.qty, admGiftItem(g), g.transferivel !== false, fmGifts.permitePrazo(g.type, admGiftItem(g)) ? g.dias || 0 : 0));
+    const type = admGiftType(g), item = admGiftItem(g);
+    toast(await fmGifts.send(g.name, type, g.qty, item, g.transferivel !== false, fmGifts.permitePrazo(type, item) ? g.dias || 0 : 0));
     admLoadGiftHistory();
   } catch (err) {
     toast(err.message || "Não foi possível enviar.");
@@ -1207,8 +1210,17 @@ function admSetLevel(n) {
   player.level = n; player.xp = 0; recalcImplants(); syncChar();
 }
 function admGiveWeapon(id) {
-  const r = addWeapon(newInst(id));
+  if (!canUseAdmin()) return;
+  const r = addWeapon(newAdminWeapon(id));
+  if (r) checkpoint("arma adicionada pelo ADM");
   toast(r ? `${WDEF[id].name} ${r === "slot" ? "equipada" : "na mochila"}` : "Mochila cheia");
+}
+function admGiveBackpack(id) {
+  if (!canUseAdmin()) return;
+  if (clothingOwned(id)) { toast(`Você já possui ${CLOTHING_BY_ID[id].name}.`); return; }
+  save.clothesOwned[id] = true;
+  checkpoint("mochila adicionada pelo ADM");
+  toast(`Na mochila: ${CLOTHING_BY_ID[id].name}`);
 }
 function admGiveImplant(id) {
   const im = newImplant(id);
@@ -1286,12 +1298,14 @@ function admRows() {
     B("Novas missões no quadro", () => { game.board = makeOffers(); toast("Quadro renovado"); });
   } else if (tab === 5) {
     B("Materiais +10 de cada (na mochila)", () => { for (const m in MATS) addMat(m, 10); toast("Materiais adicionados"); });
-    B("Arma na mão: todas as melhorias no máximo", () => { const it = curInst(); if (!it) { toast("Sem arma na mão"); return; } UP_STATS.forEach((s) => { it.up[s.id] = UP_MAX; }); toast("Arma no máximo"); });
+    B("Arma na mão: todas as melhorias no máximo", () => { const it = curInst(); if (!it) { toast("Sem arma na mão"); return; } if (WDEF[it.id]?.passOnly) { toast("Esta arma tem melhorias fixas e evolui por maestria."); return; } UP_STATS.forEach((s) => { it.up[s.id] = UP_MAX; }); toast("Arma no máximo"); });
     B("Esvaziar a mochila", () => { player.pack.length = 0; toast("Mochila vazia"); });
-    WLIST.forEach((d) => {
-      if (d.fists) return;
+    const weaponRow = (d) => {
       rows.push({ label: `${d.name} · ${CAT_LABEL[d.cat]}${d.legendary ? " (lendária)" : d.special ? " (especial)" : ""}`, val: () => "dar", act: (x, how) => { if (how === "enter") admGiveWeapon(d.id); } });
-    });
+    };
+    WLIST.filter(d => d.passOnly).forEach(weaponRow);
+    fmBackpacks.forEach(bag => B(`${bag.name} · Mochila`, () => admGiveBackpack(bag.id)));
+    WLIST.filter(d => !d.fists && !d.passOnly).forEach(weaponRow);
   } else if (tab === 4) {
     T("Instalar direto (sem passar pela clínica)", () => adm.direct, (v) => { adm.direct = v; });
     IMP_IDS.forEach((id) => rows.push({ label: `${IMP[id].name} · ${IMP[id].price} créditos`, val: () => "dar", act: (d, how) => { if (how === "enter") admGiveImplant(id); } }));
@@ -1325,9 +1339,10 @@ function admRows() {
       const max = { dinheiro: 10000000, creditos: 100000, municao: 100000 }[g.type] || 1000;
       N("Quantidade", () => g.qty, n => { g.qty = n; }, g.type === "dinheiro" ? 1000 : g.type === "municao" ? 100 : 10, 1, max);
     }
-    const aceitaPrazo = fmGifts.permitePrazo(g.type, admGiftItem(g));
+    const aceitaPrazo = fmGifts.permitePrazo(admGiftType(g), admGiftItem(g));
     if (aceitaPrazo) N("Validade em dias (0 = duração normal)", () => g.dias || 0, n => { g.dias = Math.floor(n); }, 1, 0, 36500);
     if (aceitaPrazo && g.dias) B("1 unidade vinculada ao destinatário", () => {});
+    else if (g.type === "arma" && WDEF[admGiftItem(g)]?.passOnly) B("Arma do Passe · Não transferível", () => {});
     else if (["arma", "implante", "colete"].includes(g.type)) {
       rows.push({ label: "Pode vender no Mercado Negro? (A/D ou Enter)", val: () => g.transferivel !== false ? "Transferível" : "Não transferível",
         on: () => g.transferivel !== false, act: () => { g.transferivel = g.transferivel === false; } });

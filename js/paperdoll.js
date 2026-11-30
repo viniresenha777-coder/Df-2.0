@@ -875,6 +875,7 @@ function fmBalãoDetalhes(it) {
     rows = [];
   const add = (v, color = "#e4dfd1") => rows.push([String(v), color]);
   let title = "Item";
+  let mastery = null;
   try {
     const storedVest = kind === "vest" && it.area === "vault";
     const gift = kind === "vest" && !storedVest ? save.giftVests[obj.i] : obj;
@@ -894,7 +895,14 @@ function fmBalãoDetalhes(it) {
       }
       if (obj.gc) add("Craft perfeito", "#c6a4ff");
       add("Requisitos: " + reqText(base), canUse(base) ? "#88d997" : "#ff8383");
-      if (base.noTrade || obj.semTroca) add("(Não transferível)", "#ff9a7a");
+      if (base.passOnly) {
+        const count = Math.min(base.mastery, obj.passKills || 0);
+        mastery = count / base.mastery;
+        add(`Maestria: ${count.toLocaleString("pt-BR")} / ${base.mastery.toLocaleString("pt-BR")}`, "#ffb070");
+        add("Oficina: melhorias manuais bloqueadas", "#ff9a7a");
+        const days = Math.ceil((Number(obj.passRelease || 0) - Date.now()) / 86400000);
+        if (days > 0) add(`Mercado Negro: bloqueada por ${days} d`, "#ff9a7a");
+      } else if (base.noTrade || obj.semTroca) add("(Não transferível)", "#ff9a7a");
     } else if (kind === "ammo") {
       add("Calibre: " + obj.t, "#8bc9f5");
       add("Quantidade: " + obj.n, "#f4c44d");
