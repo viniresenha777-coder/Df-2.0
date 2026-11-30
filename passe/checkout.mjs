@@ -95,7 +95,7 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
       const { data: { session } } = await client.auth.getSession();
       const origem = session ? client : sessaoJogo() ? progressoJogo : null;
       if (!origem) return null;
-      const { data, error } = await origem.rpc('fm_passe_ranking');
+      const { data, error } = await origem.rpc('fm_passe_ranking_detalhes');
       if (error) throw error;
       return data;
     },
