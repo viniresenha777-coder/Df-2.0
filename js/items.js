@@ -246,16 +246,20 @@ function upgradeCost(inst) {
 }
 const VEST_UP_MAX = 24;
 const VEST_UP_STATS = [{ id: "armor", name: "Armadura" }, { id: "speed", name: "Velocidade" }];
-function cleanVestUpgrade(up) {
+// Exceção administrativa exclusiva desta instância do Corrupted; não altera o limite da oficina.
+function vestInstanceUpgradeMax(item) {
+  return item?.id === 11 && item.passInstance === "ac9f01bf-9dd8-4af4-b738-e6c0c011242d" ? 25 : VEST_UP_MAX;
+}
+function cleanVestUpgrade(up, item = null) {
   const out = {};
   for (const s of VEST_UP_STATS) {
     const n = Number(up && up[s.id]);
-    out[s.id] = Number.isFinite(n) ? clamp(Math.floor(n), 0, VEST_UP_MAX) : 0;
+    out[s.id] = Number.isFinite(n) ? clamp(Math.floor(n), 0, vestInstanceUpgradeMax(item)) : 0;
   }
   return out;
 }
 function vestUpgrade(i = save.vest) {
-  return cleanVestUpgrade(i >= 0 && save.vestUpgrades ? save.vestUpgrades[i] : null);
+  return cleanVestUpgrade(i >= 0 && save.vestUpgrades ? save.vestUpgrades[i] : null, save.giftVests?.[i]);
 }
 function vestUpgradeCost(i) {
   i = save.giftVests[i]?.id ?? i;
