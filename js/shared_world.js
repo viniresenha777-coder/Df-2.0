@@ -159,7 +159,7 @@ const fmWorld = (() => {
       y: Math.round(z.y * 10) / 10, hp: Math.round(z.hp), maxHp: z.maxHp,
       r: z.r, angle: z.angle, state: z.state, anim: z.anim,
       noiseX: z.noiseX, noiseY: z.noiseY, noiseRemaining: Math.max(0, (z.noiseUntil || 0) - performance.now()),
-      boss: !!z.boss, bossId: z.bossId || null, bossName: z.bossName || null,
+      boss: !!z.boss, bossId: z.bossId || null, bossName: z.bossName || null, bossEncounter: z.bossEncounter || null,
       speed: z.speed, dmg: z.dmg, hitDelay: z.hitDelay,
       skin: z.skin, cloth: z.cloth, stains: z.stains, flash: z.flash,
       burn: z.burn, burnDps: z.burnDps, bleed: z.bleed, bleedDps: z.bleedDps,
@@ -180,10 +180,11 @@ const fmWorld = (() => {
     const data = {
       cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), host: id(), stream, seq: ++seq,
       ts: Date.now(), zombies: Zs().filter(z => z.hp > 0).slice(0, 100).map(packedZombie),
-      reaperCorpses: curCorpses().filter(c => c.bossId === "ceifador" && c.netId).map(c => ({
-        id: c.netId, x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime)
+      bossCorpses: curCorpses().filter(c => c.table === "boss" && c.netId).slice(-8).map(c => ({
+        id: c.netId, bossId: c.bossId, encounter: c.bossEncounter || null,
+        x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime)
       })),
-      boss: world.cell.boss || null, bossHp: world.cell.bossHp || null
+      bossEncounter: world.cell.bossEncounter, bossRespawnAt: world.cell.bossRespawnAt
     };
     snapshotBusy = true;
     Promise.resolve(channel.send({ type: "broadcast", event: "zombies", payload: data }))
@@ -230,21 +231,27 @@ const fmWorld = (() => {
       z.netAt = now;
       next.push(z);
     }
-    if (!game.inside && Array.isArray(data.reaperCorpses)) {
-      for (const c of data.reaperCorpses) {
-        if (!c || typeof c.id !== "string" || !Number.isFinite(c.x) || !Number.isFinite(c.y) ||
+    if (!game.inside && Array.isArray(data.bossCorpses)) {
+      for (const c of data.bossCorpses.slice(-8)) {
+        const boss = c && Object.hasOwn(BOSSES, c.bossId) && BOSSES[c.bossId];
+        if (!boss || typeof c.id !== "string" || !Number.isFinite(c.x) || !Number.isFinite(c.y) ||
             !Number.isFinite(c.angle) || !Number.isFinite(c.age) || curCorpses().some(o => o.netId === c.id)) continue;
+        if (c.encounter != null && (typeof c.encounter !== "string" ||
+            !c.encounter.endsWith(`:${world.cell.code}:${c.bossId}`) || !bossLootEncounterValid(c.encounter))) continue;
         curCorpses().push({ netId: c.id, x: c.x, y: c.y, ang: c.angle, w: 44, h: 44, kind: "corpse",
-          table: "boss", bossId: "ceifador", name: BOSSES.ceifador.name, zone: world.cell.zone,
-          radius: BOSSES.ceifador.r, deathTime: game.time - Math.max(0, c.age), opened: false, life: Infinity });
+          table: "boss", bossId: c.bossId, bossEncounter: c.encounter, name: boss.name, zone: world.cell.zone,
+          radius: boss.r, deathTime: game.time - Math.max(0, c.age), opened: false, life: Infinity });
       }
     }
     if (game.inside) game.inside.zombies = next;
     else zombies = next;
     if (!game.inside) world.pop = true; // evita recriar zumbis locais diferentes após entrar na área
-    if (!game.inside && (typeof data.boss === "string" || data.boss === null)) {
-      world.cell.boss = data.boss;
-      world.cell.bossHp = Number.isFinite(data.bossHp) ? data.bossHp : null;
+    if (!game.inside && world.cell.bossEncounter && data.bossEncounter === world.cell.bossEncounter &&
+        Number.isFinite(data.bossRespawnAt) && data.bossRespawnAt <= nowMs() + BOSS_RESPAWN_MS + 5000) {
+      const cell = world.cell;
+      const live = next.find(z => z.bossEncounter === cell.bossEncounter);
+      cell.bossRespawnAt = Math.max(cell.bossRespawnAt, data.bossRespawnAt);
+      cell.bossHp = live?.hp || null;
     }
   }
   // A interpolação é apenas visual. Nunca simula IA separadamente em seguidores.

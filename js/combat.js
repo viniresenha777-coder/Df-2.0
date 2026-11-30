@@ -456,17 +456,17 @@ function spawnGroup(x, y, type, zone, list) {
   const t = ZTYPES[type], n = t.pack ? t.pack[0] + Math.floor(Math.random() * (t.pack[1] - t.pack[0] + 1)) : 1;
   for (let i = 0; i < n; i++) spawnZombie(x + (i ? rand(-30, 30) : 0), y + (i ? rand(-30, 30) : 0), type, zone, list);
 }
-function spawnBoss(x, y, zone, forceId) {
+function spawnBoss(x, y, zone, forceId, encounter = null) {
   const R = REGIONS[regionOf(zone)], reg = diffOf(zone), cell = world.cell;
   const id = forceId || cell.boss || pick(bossesOfRegion(regionOf(zone))), B = BOSSES[id];
   const maxHp = id === "santa_natal" ? natalBossHp(zone) : regionalBossHp(id, regionOf(zone));
   const z = makeZombie(x, y, "brute", zone);
-  const saved = cell.boss === id && cell.bossHp != null ? Math.min(maxHp, cell.bossHp) : maxHp;
-  Object.assign(z, { r: B.r, boss: true, bossId: id, bossName: B.name, hp: saved, maxHp,
+  const saved = encounter && cell.bossEncounter === encounter && cell.bossHp > 0 ? Math.min(maxHp, cell.bossHp) : maxHp;
+  Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter, bossName: B.name, hp: saved, maxHp,
     dmg: id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900, speed: (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED, skin: B.skin, cloth: B.cloth,
     abil: 2500 + Math.random() * 1500, abilT: 0, phase: 0, minions: 0, announced: false });
   zombies.push(z);
-  if (id === "santa_natal") {
+  if (id === "santa_natal" && (!encounter || !cell.bossRespawnAt)) {
     // Um Papai Noel e quatro alces, cada um com própria vida e cabeçada.
     // Coloca as renas ao redor do boss (sem nascerem uma dentro da outra).
     const positions = [];
@@ -534,9 +534,12 @@ function killZombie(z) {
   const corpses = curCorpses(), zx = ZTYPES[z.type].xp;
   if (z.boss) {
     missionProgress("boss", 1);
-    if (!game.inside && world.cell.boss === z.bossId) { world.cell.boss = null; world.cell.bossHp = null; }
+    if (!game.inside && z.bossEncounter && world.cell.bossEncounter === z.bossEncounter) {
+      world.cell.bossHp = null;
+      world.cell.bossRespawnAt = bossNow() + BOSS_RESPAWN_MS;
+    }
     game.score += 150;   // XP do chefe já veio pelo dano (xpForDamage)
-    corpses.push({ x: z.x - 22, y: z.y - 22, w: 44, h: 44, kind: "corpse", table: "boss", bossId: z.bossId, name: z.bossName || "Chefe", opened: false, life: Infinity,
+    corpses.push({ x: z.x - 22, y: z.y - 22, w: 44, h: 44, kind: "corpse", table: "boss", bossId: z.bossId, bossEncounter: z.bossEncounter, name: z.bossName || "Chefe", opened: false, life: Infinity,
       netId: z.netId, ang: z.angle, deathTime: game.time, radius: z.r, zone: z.zone, skin: z.skin, cloth: z.cloth });
     game.banner = { text: `${z.bossName || "Chefe"} derrotado!`, sub: "Vasculhe o corpo (E): arma ou colete", t: 3000, gold: true };
     return;

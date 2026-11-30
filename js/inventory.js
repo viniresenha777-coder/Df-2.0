@@ -166,6 +166,8 @@ function acceptFound() {
   sfx.pickup();
   stat("itemsTaken");
   if (e.type === "weapon") { registerWeapon(e.inst.id); if (WDEF[e.inst.id].rar >= 4) stat("legendaries"); }
+  const encounter = game.foundSpot?.bossEncounter;
+  if (encounter) save.bossLootClaims[encounter]?.shift();
   game.found.shift();
   if (!game.found.length) finishFound();
   checkpoint("saque coletado");
@@ -241,6 +243,11 @@ function drawGroundDrops() {
 function declineFound() {
   if (!game.found || !game.found.length) return;
   const e = game.found.shift();
+  const encounter = game.foundSpot?.bossEncounter;
+  if (encounter) {
+    save.bossLootClaims[encounter]?.shift();
+    checkpoint("saque de chefe recusado");
+  }
   // Se o jogador abriu o item recusado do chão, ele conserva o prazo original.
   if (!game.foundDrop) {
     const spot = game.foundSpot;

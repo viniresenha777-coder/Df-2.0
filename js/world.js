@@ -10,6 +10,7 @@ let world = null;   // área atual
 let MAP = null;     // grade com todas as áreas
 const MS = 0.1;     // escala do minimapa
 const BOSS_MAX = 60;   // grade 30 x 30: mais áreas, mais chefes espalhados
+const BOSS_CYCLE_MS = 20 * 60_000, BOSS_RESPAWN_MS = 5 * 60_000;
 const CAR_COLORS = ["#a33b32", "#3d5f8a", "#c9c3b0", "#5b6b4a", "#7a5a2e", "#2f2f33", "#8a8f96", "#6a2f4a"];
 
 // ---------- Grade de áreas ----------
@@ -24,7 +25,7 @@ function makeMap(seed) {
       cells[cy].push({
         cx, cy, tier, zone: tier * REGION_ROWS + ((cx * 2 + cy) % REGION_ROWS), code: cellCode(cx, cy),
         name: HOODS[(cx * 7 + cy * 11) % HOODS.length], op: op ? op.id : null, seed: Math.floor(R() * 1e9),
-        w: null, boss: null, bossHp: null, cleared: false, leftAt: -1e9, visited: false
+        w: null, boss: null, bossEncounter: null, bossHp: null, bossRespawnAt: 0, cleared: false, leftAt: -1e9, visited: false
       });
     }
   }
@@ -35,56 +36,53 @@ function makeMap(seed) {
     for (let i = opts.length - 1; i > 0; i--) { const j = Math.floor(LR() * (i + 1)); [opts[i], opts[j]] = [opts[j], opts[i]]; }
     LANDMARKS[tier].forEach((t, i) => { if (opts[i]) opts[i].landmark = t; });
   }
-  MAP = { cells, bossT: 240000, bossRandom: mulberry(seed + 1234507), natalDay: null };
-  for (let i = 0; i < BOSS_MAX; i++) placeBoss();
-  updateChristmasBosses(christmasDay(), true);
+  MAP = { cells, seed, bossCycle: null };
+  syncBossSchedule();
 }
-// Datas e posições devem usar a mesma regra em todos os clientes.
-function christmasDay() { return Math.floor(Date.now() / 86400000); }
-// Só reposiciona encontros natalinos: chefes comuns, itens e progresso não mudam.
-// Chamado na criação do mapa, na migração de checkpoints antigos e na mudança do dia.
-function updateChristmasBosses(day, force) {
-  if (!MAP || !EVENTO_NATAL.ativo || (!force && MAP.natalDay === day)) return;
-  const cells = MAP.cells.flat().filter(Boolean);
-  for (const c of cells) if (c.boss === "santa_natal") {
-    c.boss = null; c.bossHp = null; c.cleared = false;
-  }
-  const today = mulberry(20261113 + 20261225 + day * 4093);
-  const yesterday = mulberry(20261113 + 20261225 + (day - 1) * 4093);
-  for (let tier = 0; tier < REGIONS.length; tier++) {
-    const free = cells.filter(c => c.tier === tier && c.op == null && !c.boss);
+function bossNow() { return typeof fmWorld !== "undefined" && fmWorld.nowMs ? fmWorld.nowMs() : Date.now(); }
+function syncBossSchedule(now = bossNow()) {
+  if (!MAP) return;
+  const cycle = Math.floor(now / BOSS_CYCLE_MS);
+  if (MAP.bossCycle === cycle) return;
+  const cells = allCells(), assigned = new Map(), home = OUTPOSTS[0];
+  const freeByTier = REGIONS.map((_, tier) => cells.filter(c => c.tier === tier && c.op == null));
+  const natal = mulberry(MAP.seed + 20261225 + cycle * 4093);
+  if (EVENTO_NATAL.ativo) for (const free of freeByTier) {
     if (!free.length) continue;
-    // Posições distintas, sem substituir boss normal, base ou setor já ocupado.
-    const previous = free[Math.floor(yesterday() * free.length)];
-    const choices = free.length > 1 ? free.filter(c => c !== previous) : free;
-    const chosen = choices[Math.floor(today() * choices.length)];
-    chosen.boss = "santa_natal";
-    chosen.bossHp = null;
-    chosen.cleared = false;
+    // Faixas alternadas evitam que o Papai Noel repita a área no ciclo seguinte.
+    const choices = free.length > 1 ? free.filter((_, i) => i % 2 === cycle % 2) : free;
+    assigned.set(choices[Math.floor(natal() * choices.length)], "santa_natal");
   }
-  MAP.natalDay = day;
+  const random = mulberry(MAP.seed + 1234507 + cycle * 4093);
+  const free = freeByTier.flat().filter(c => !(Math.abs(c.cx - home.cx) <= 1 && Math.abs(c.cy - home.cy) <= 1));
+  const counts = {};
+  const ids = Object.keys(BOSSES).filter(id => id !== "santa_natal")
+    .sort();
+  for (let i = 0; i < BOSS_MAX; i++) {
+    const least = ids.slice().sort((a, b) => (counts[a] || 0) - (counts[b] || 0));
+    const id = least.find(id => free.some(c => !assigned.has(c) && BOSSES[id].tiers.includes(c.tier)));
+    if (!id) break;
+    const choices = free.filter(c => !assigned.has(c) && BOSSES[id].tiers.includes(c.tier));
+    assigned.set(choices[Math.floor(random() * choices.length)], id);
+    counts[id] = (counts[id] || 0) + 1;
+  }
+  for (const cell of cells) {
+    if (cell.w) cell.w.corpses = cell.w.corpses.filter(c => !c.bossEncounter || bossLootEncounterValid(c.bossEncounter, now));
+    const id = assigned.get(cell) || null;
+    const encounter = id && `b${cycle}:${cell.code}:${id}`;
+    if (cell.bossEncounter === encounter) continue;
+    cell.boss = id; cell.bossEncounter = encounter; cell.bossHp = null; cell.bossRespawnAt = 0; cell.cleared = false;
+  }
+  MAP.bossCycle = cycle;
 }
 function cellAt(cx, cy) { return (MAP.cells[cy] && MAP.cells[cy][cx]) || null; }
 function allCells() { return MAP.cells.flat().filter(Boolean); }
 function bossCells() { return allCells().filter((c) => c.boss); }
-// sorteia uma área sem chefe (nunca a base, nem a área onde você está) e coloca um chefe lá
-function placeBoss() {
-  const cur = world && world.cell;
-  const home = OUTPOSTS[0];
-  const free = allCells().filter((c) => !c.boss && c.op == null && c !== cur && !(Math.abs(c.cx - home.cx) <= 1 && Math.abs(c.cy - home.cy) <= 1));
-  if (!free.length) return null;
-  // escolhe primeiro o chefe que está aparecendo menos, depois uma área da cor certa para ele
-  const count = (id) => bossCells().filter((c) => c.boss === id).length;
-  const ids = Object.keys(BOSSES).filter(id => id !== "santa_natal")
-    .sort((a, b) => count(a) - count(b) || a.localeCompare(b));
-  for (const id of ids) {
-    const opts = free.filter((c) => BOSSES[id].tiers.includes(c.tier));
-    if (!opts.length) continue;
-    const c = opts[Math.floor(MAP.bossRandom() * opts.length)];
-    c.boss = id; c.bossHp = null; c.cleared = false;
-    return c;
-  }
-  return null;
+function bossLootEncounterValid(key, now = bossNow()) {
+  const match = /^b(\d+):[A-Z]+\d+:[a-z_]+$/.exec(key || "");
+  if (!match) return false;
+  const cycle = Math.floor(now / BOSS_CYCLE_MS);
+  return Number(match[1]) >= cycle - 1 && Number(match[1]) <= cycle;
 }
 function makeWorld(seed) {
   makeMap(seed);
@@ -574,33 +572,22 @@ function activateArea() {
   if (boss) {
     for (const m of zombies.slice(before)) { m.wave1 = !cell.cleared; alertZombie(m); }
     world.wave1N = cell.cleared ? 0 : zombies.length - before;
-    const p = randomInArea(520) || { x: MID_X, y: MID_Y };
-    const b = spawnBoss(p.x, p.y, z, cell.boss);
-    alertZombie(b);
-    game.banner = { text: `☠ ${BOSSES[cell.boss].name}`, sub: cell.cleared ? "O chefe ainda está aqui · menos zumbis nesta área" : "O chefe sentiu sua presença: todos os zumbis da área vêm atrás de você!", t: 4200, color: "#e04a4a" };
-    game.shake = 6; sfx.groan(1);
+    spawnScheduledBoss();
   }
 }
+function spawnScheduledBoss(now = bossNow()) {
+  const cell = world.cell;
+  if (!cell.bossEncounter || cell.bossRespawnAt > now || zombies.some(z => z.bossEncounter && z.hp > 0)) return;
+  const p = randomInArea(520) || { x: MID_X, y: MID_Y };
+  const boss = spawnBoss(p.x, p.y, cell.zone, cell.boss, cell.bossEncounter);
+  alertZombie(boss);
+  game.banner = { text: `☠ ${BOSSES[cell.boss].name}`, sub: cell.cleared ? "O chefe está aqui · menos zumbis nesta área" : "O chefe sentiu sua presença: todos os zumbis da área vêm atrás de você!", t: 4200, color: "#e04a4a" };
+  game.shake = 6; sfx.groan(1);
+}
 // ao matar a primeira leva da área do chefe, o surgimento de zumbis cai 30%
-function mapTick(dt) {
-  // Gira as áreas natalinas à meia-noite UTC. Não interrompe um boss
-  // que esteja sendo enfrentado no momento: a rotação ocorre depois.
-  if (MAP && EVENTO_NATAL.ativo && MAP.natalDay !== christmasDay() &&
-      !(world && world.cell && world.cell.boss === "santa_natal" &&
-        zombies.some(z => z.bossId === "santa_natal" && z.hp > 0))) {
-    updateChristmasBosses(christmasDay(), true);
-  }
-  // Chefes iniciais seguem uma semente comum. Não se criam novos chefes
-  // aleatórios por navegador durante o multiplayer.
-  if (typeof fmWorld === "undefined") MAP.bossT -= dt;
-  if (typeof fmWorld === "undefined" && MAP.bossT <= 0) {
-    MAP.bossT = 240000;
-    if (bossCells().filter(c => c.boss !== "santa_natal").length < BOSS_MAX) {
-      const c = placeBoss();
-      if (c) toast(`☠ ${BOSSES[c.boss].name} apareceu na área ${c.code} (${REGIONS[c.tier].name}) · veja no mapa (N)`);
-    }
-  }
+function mapTick() {
   if (game.inside || !world.pop) return;
+  spawnScheduledBoss();
   const cell = world.cell;
   if (cell.boss && !cell.cleared && world.wave1N > 0 && !zombies.some((z) => z.wave1 && z.hp > 0)) {
     cell.cleared = true;
@@ -629,7 +616,7 @@ function bossHalf(z) {
 function manageRows() { if (!game.inside && !world.pop) activateArea(); }
 // sai da área: guarda a vida do chefe e tira os zumbis
 function resetRows() {
-  for (const z of zombies) if (z.boss && z.hp > 0) world.cell.bossHp = z.hp;
+  for (const z of zombies) if (z.bossEncounter && z.bossEncounter === world.cell.bossEncounter && z.hp > 0) world.cell.bossHp = z.hp;
   zombies = [];
   if (world.pop) { world.pop = false; world.cell.leftAt = game.time; }
 }

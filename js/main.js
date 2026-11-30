@@ -468,7 +468,7 @@ function update(dt) {
   updateFuses(dt);
   updateParts(dt, k);
 
-  if (!fmWorld.isFollower()) mapTick(dt);
+  if (!fmWorld.isFollower()) mapTick();
   if (game.trans) return;
   if (!game.inside) {
     manageRows();
@@ -624,6 +624,7 @@ function loop(now) {
   game.pings = game.pings.filter((p) => (p.t -= dt) > 0);
   game.flashes = game.flashes.filter((f) => (f.t -= dt) > 0);
   game.floats = game.floats.filter((f) => (f.t -= dt) > 0);
+  syncBossSchedule();
   fmWorld.tick(); // relógio global e snapshots dos zumbis, inclusive durante pausas
   floorPursuitTick(now); // perseguidores atravessam a escada após 2 segundos
   groundDropsTick(now); // o prazo dos itens continua correndo mesmo com menus abertos

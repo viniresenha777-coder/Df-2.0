@@ -1905,7 +1905,7 @@ function tierTextColor(t) { return REGIONS[t].color === "#2a2a2e" ? "#9a9aa0" : 
 function drawMap() {
   const here = world.cell;
   if (!game.mapSel) game.mapSel = { cx: here.cx, cy: here.cy };
-  menuFrame("Mapa da cidade", `${allCells().length} áreas · ${fmSocial.online().length + 1} jogador(es) online · ☠ = chefe vivo (${bossCells().length})`);
+  menuFrame("Mapa da cidade", `${allCells().length} áreas · ${fmSocial.online().length + 1} jogador(es) online · ☠ = área de chefe (${bossCells().length})`);
   const cs = Math.floor(Math.min(490 / MAP_W, 360 / MAP_H)), gx = 34, gy = 96, now = performance.now(), fs = cs / 34;
   for (let cy = 0; cy < MAP_H; cy++) for (let cx = 0; cx < MAP_W; cx++) {
     const c = cellAt(cx, cy), x = gx + cx * cs, y = gy + cy * cs;

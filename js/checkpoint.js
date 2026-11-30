@@ -39,13 +39,12 @@ function runSnapshot() {
          anti: p.anti, infect: p.infect || 0, slots: p.slots, pack: p.pack, reserve: p.reserve, tokenAmmo: p.tokenAmmo, bag: p.bag, cur: p.cur },
     g: { money: game.money, clock: game.clock, kills: game.kills, best: game.best, time: game.time },
     map: typeof MAP !== "undefined" && MAP ? {
-      bossT: MAP.bossT,
-      // A data do evento impede que checkpoints antigos ocultem os novos bosses
-      // e evita ressuscitar um chefe natalino derrotado no mesmo dia.
-      natalDay: MAP.natalDay,
       cells: allCells().map((cell) => ({
-        cx: cell.cx, cy: cell.cy, boss: cell.boss, bossHp: cell.bossHp,
-        cleared: !!cell.cleared, leftAt: cell.leftAt, visited: !!cell.visited,
+        cx: cell.cx, cy: cell.cy,
+        ...(cell.bossEncounter && (cell.bossHp || cell.bossRespawnAt || cell.cleared) ? {
+          bossEncounter: cell.bossEncounter, bossHp: cell.bossHp, bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
+        } : {}),
+        leftAt: cell.leftAt, visited: !!cell.visited,
         loot: cell.w ? cell.w.lootList.map((it) => it.opened ? Math.max(1, Math.round(it.openedAt || 0)) : null) : cell._savedLoot || null,
         ins: cell.w ? insideLootState(cell.w) : cell._savedIn || null
       }))
@@ -145,27 +144,20 @@ function restoreRun() {
     // grade nova (mapa maior): o que foi salvo na grade antiga não vale mais; você volta ao Refúgio
     const sameMap = r.mv === MAP_VERSION;
     if (sameMap && r.map && Array.isArray(r.map.cells) && MAP) {
-      if (Number.isFinite(r.map.bossT)) MAP.bossT = Math.max(0, r.map.bossT);
       for (const previous of r.map.cells) {
         if (!previous || !Number.isInteger(previous.cx) || !Number.isInteger(previous.cy)) continue;
         const cell = cellAt(previous.cx, previous.cy);
         if (!cell) continue;
-        cell.boss = previous.boss && Object.prototype.hasOwnProperty.call(BOSSES, previous.boss) ? previous.boss : null;
-        cell.bossHp = Number.isFinite(previous.bossHp) ? Math.max(0, previous.bossHp) : null;
-        cell.cleared = !!previous.cleared;
+        if (cell.bossEncounter && previous.bossEncounter === cell.bossEncounter) {
+          cell.bossHp = Number.isFinite(previous.bossHp) && previous.bossHp > 0 ? previous.bossHp : null;
+          cell.bossRespawnAt = Number.isFinite(previous.bossRespawnAt) ? Math.max(0, previous.bossRespawnAt) : 0;
+          cell.cleared = !!previous.cleared;
+        }
         cell.leftAt = Number.isFinite(previous.leftAt) ? previous.leftAt : -1e9;
         cell.visited = !!previous.visited;
         cell._savedLoot = Array.isArray(previous.loot) ? previous.loot.slice() : null;
         cell._savedIn = previous.ins && typeof previous.ins === "object" ? previous.ins : null;
       }
-      // O checkpoint antigo sobrescrevia toda a grade após makeMap(),
-      // apagando os bosses natalinos antes de exibir o mapa.
-      // Migração: atualizar APENAS o evento quando o save é anterior à
-      // inclusão do Natal ou a data mudou. Preservar bosses mortos hoje.
-      const lastNatalDay = Number.isInteger(r.map.natalDay) ? r.map.natalDay : null;
-      if (EVENTO_NATAL.ativo && lastNatalDay !== christmasDay())
-        updateChristmasBosses(christmasDay(), true);
-      else MAP.natalDay = lastNatalDay;
     }
     const p = r.p;
     for (const k of ["hunger", "thirst", "stamina", "food", "water", "med", "anti", "infect", "cur"]) if (typeof p[k] === "number") player[k] = p[k];

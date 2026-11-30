@@ -311,6 +311,11 @@ function spotLootPrepared(spot) {
   if (!spot || spot.opened || spot.searchable === false || !spot.table ||
       SAFE_KINDS.includes(spot.kind) ||
       spot.kind === "door" || spot.kind === "decor" || spot.kind === "exit") return [];
+  if (spot.bossEncounter) {
+    if (!bossLootEncounterValid(spot.bossEncounter)) return [];
+    const remaining = save.bossLootClaims[spot.bossEncounter];
+    if (remaining) return remaining;
+  }
   const now = game.time || 0;
   const bossDrop = spot.table === "boss" || spot.table === "alce_natal";
   const heartBoss = spot.table === "boss" && !!BOSSES[spot.bossId]?.demonHeartChance;
@@ -320,7 +325,7 @@ function spotLootPrepared(spot) {
     !(item.type === "mat" && ((heartBoss && item.id === "coracao_demonio") || (santaBoss && item.id === "gorro_natal")))
   );
   // Coração e gorro são sorteados uma vez por corpo, inclusive quando não saem.
-  const expired = !heartBoss && !santaBoss && spot.table !== "alce_natal" && spot.preparedAt != null && now - spot.preparedAt >= 300000;
+  const expired = !bossDrop && spot.preparedAt != null && now - spot.preparedAt >= 300000;
   if (obsoleteDrop || !spot.preparedLoot || expired) {
     // Bosses e alces usam a região exata do encontro, não a rua em que o
     // corpo caiu. Isso mantém as raridades proporcionais à cor do mapa.
@@ -348,6 +353,16 @@ function openSpot(s) {
   if (s.opened || game.found) return;
   const found = spotLootPrepared(s).slice();
   s.opened = true; s.openedAt = game.time;
+  if (s.bossEncounter) {
+    if (!bossLootEncounterValid(s.bossEncounter)) { toast("Encontro encerrado."); return; }
+    const remaining = save.bossLootClaims[s.bossEncounter];
+    if (remaining && !remaining.length) { toast("Você já saqueou este chefe neste ciclo."); return; }
+    if (!remaining) {
+      for (const key of Object.keys(save.bossLootClaims)) if (!bossLootEncounterValid(key)) delete save.bossLootClaims[key];
+      save.bossLootClaims[s.bossEncounter] = found.slice();
+      if (found.length) checkpoint("saque de chefe reservado");
+    }
+  }
   missionProgress("search", 1); stat("searches");
   if (s.kind === "airdrop") stat("airdrops");
 
