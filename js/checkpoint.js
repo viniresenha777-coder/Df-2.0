@@ -41,8 +41,8 @@ function runSnapshot() {
     map: typeof MAP !== "undefined" && MAP ? {
       cells: allCells().map((cell) => ({
         cx: cell.cx, cy: cell.cy, layout: cell.layout,
-        ...(cell.bossEncounter && (cell.bossHp || cell.bossRespawnAt || cell.cleared) ? {
-          bossEncounter: cell.bossEncounter, bossHp: cell.bossHp, bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
+        ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.bossRespawnAt || cell.cleared) ? {
+          bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
         } : {}),
         leftAt: cell.leftAt, visited: !!cell.visited,
         loot: cell.w ? cell.w.lootList.map((it) => it.opened ? Math.max(1, Math.round(it.openedAt || 0)) : null) : cell._savedLoot || null,
@@ -149,6 +149,7 @@ function restoreRun() {
         const cell = cellAt(previous.cx, previous.cy);
         if (!cell) continue;
         if (cell.bossEncounter && previous.bossEncounter === cell.bossEncounter) {
+          cell.bossXp = previous.bossXp ? cleanBossXp(previous.bossXp) : null;
           cell.bossHp = Number.isFinite(previous.bossHp) && previous.bossHp > 0 ? previous.bossHp : null;
           cell.bossRespawnAt = Number.isFinite(previous.bossRespawnAt) ? Math.max(0, previous.bossRespawnAt) : 0;
           cell.cleared = !!previous.cleared;
@@ -242,7 +243,8 @@ if (typeof BroadcastChannel === "function") {
           ? { p_passe: passe, p_preco: preco, p_moeda: moeda }
           : tipo === "giro" ? { p_temporada: temporada, p_operacao: operacao }
           : { p_temporada: temporada, p_passe: passe, p_etapa: etapa,
-              p_calibre: etapa === 8 ? "mochila_por_exemplar" : calibre }),
+              p_calibre: etapa === 8 ? "mochila_por_exemplar"
+                : temporada === 1 && passe === "black" && etapa === 5 ? "colete_corrupted" : calibre }),
       }, (progresso, compra) => {
         save.credits = progresso.credits;
         if (compra) {

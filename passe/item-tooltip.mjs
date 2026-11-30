@@ -9,7 +9,8 @@ const weapons = {
   empaladora_rr10: {cat:'Rifle',prof:'Rifles',ammo:'Flechas',dmg:175,delay:1000/7.5,mag:16,reload:4250,reloadMin:290,req:[null,120],level:25,rar:4,burst:4,penetration:50,exclusive:true},
   dominadora_x10: {cat:'Escopeta',prof:'Shotguns',ammo:'Calibre 10 (10 Gauge)',dmg:20,pellets:15,delay:1000/4.5877,theoreticalRate:5.2,mag:24,reload:2250,reloadMin:270,req:[50,120],level:50,mythic:true,penetration:90,noCrit:true,stun:15,exclusive:true}
 };
-const vests = {'5':{armor:22,price:240000,acid:40,rar:2},'6':{armor:22,price:320000,stealth:20,rar:2}};
+const vests = {'5':{armor:22,price:240000,acid:40,rar:2},'6':{armor:22,price:320000,stealth:20,rar:2},
+  '11':{armor:90,speed:5,acid:50,scrap:250000,mythic:true,noTrade:true}};
 const packs = {fm_pack_basica:{slots:4,speedPenalty:3,level:25},fm_pack_expedicao:{slots:8,speedPenalty:7,level:120},mochila_black_card:{slots:10,speedPenalty:-8,level:1}};
 const implants = {
   x_violence:{tier:3,scrap:30000,fx:{firepower:5}},
@@ -58,13 +59,15 @@ export function detalhesItem(reward) {
       add('Mercado Negro','Não transferível inicialmente','orange');
     }
   } else if(reward.tipo==='colete' && vests[reward.id]) {
-    const v=vests[reward.id];color=colors[v.rar];
-    add('Tipo','Colete','blue');add('Raridade',rarity[v.rar]);
+    const v=vests[reward.id];color=v.mythic?'#fa60dd':colors[v.rar];
+    add('Tipo','Colete','blue');add('Raridade',v.mythic?'Mítica':rarity[v.rar]);
     add('Proteção','-'+v.armor+'% dano recebido','green');
+    if(v.speed) add('Velocidade','+'+v.speed+'%','green');
     if(v.acid) add('Dano de ácido/veneno','-'+v.acid+'%','green');
     if(v.stealth) add('Furtividade','+'+v.stealth+'%','green');
     add('Durabilidade inicial','100%');
-    add('Ferro-Velho (100%)',money(v.price*.3),'gold');
+    add('Ferro-Velho (100%)',money(v.scrap ?? v.price*.3),'gold');
+    if(v.noTrade) add('Mercado Negro','Não transferível nem comercializável','orange');
   } else if(reward.tipo==='mochila' && packs[reward.id]) {
     const p=packs[reward.id];
     add('Tipo','Mochila','blue');add('Espaços','+'+p.slots,'green');add('Velocidade',signed(-p.speedPenalty)+'%',p.speedPenalty>0?'orange':'green');add('Nível mínimo',p.level,'green');add('Ferro-Velho','Não vende','gold');

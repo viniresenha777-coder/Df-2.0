@@ -125,6 +125,7 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
 .opcoes-roleta { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
 .opcoes-roleta > span { display:flex; flex-direction:column; align-items:center; padding:8px 2px; border:1px solid #70532f; border-radius:4px; }
 .opcoes-roleta .sorteado { border-color:#ffd269; background:#704317; }
+.reward[data-mythic="true"] .short { color:#fa60dd; }
 @media (prefers-reduced-motion:no-preference) {
   .opcoes-roleta .sorteado { animation:revelar-blueprint .4s ease-out; }
   @keyframes revelar-blueprint { from { transform:scale(.92); opacity:.5; } }

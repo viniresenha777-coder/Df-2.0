@@ -138,11 +138,25 @@ const VESTS = [
   // scrap/scrapMC = valor fixo no Ferro Velho (MC = melhorias no máximo) · upCost = preço de cada melhoria
   { name: "Colete Tático Natalino",         armor: 75, credits: 3500, color: "#8a1f1f", rar: 4,
     dur: 350, scrap: 128250, scrapMC: 256500, upCost: 67000,
-    wear: "cl_colete_natal" }   // wear = camada 3D vestida no personagem (img/gear/<wear>_<pose>.png e img/portrait_<wear>.png)
+    wear: "cl_colete_natal" },
+  { name: "Colete Corrupted", armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
+    color: "#322324", rar: 4, rarity: { name: "Mítica", color: "#fa60dd" },
+    passOnly: true, hiddenWear: true, armorCap: 0.95, acidOnHit: true, art: "vest-corrupted.png" }
 ];
 // camada 3D do colete equipado, se ele tiver uma e o jogador quiser mostrar vestido (só o Natalino tem)
 function vestDefinition(i) {
   return VESTS[i] || VESTS[save.giftVests[i]?.id];
+}
+function isPassVest(item) {
+  return VESTS[item?.id]?.passOnly === true && typeof item.passInstance === "string" &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item.passInstance);
+}
+function vestVisible() {
+  return save.vest >= 0 && !vestDefinition(save.vest)?.hiddenWear;
+}
+function vestAcidImpactFactor() {
+  const vest = vestDefinition(save.vest);
+  return vest?.acidOnHit ? 1 - vest.acid / 100 : 1;
 }
 function vestWearLayer() {
   const v = save.vest >= 0 ? vestDefinition(save.vest) : null;

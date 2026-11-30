@@ -100,8 +100,8 @@ function loadSave() {
     save.vest = typeof s.vest === "number" ? s.vest : -1;
     if (s.vestVer !== 2 && save.vest >= 0) save.vest = [0, 2, 4][save.vest] != null ? [0, 2, 4][save.vest] : 0; // coletes do save antigo
     save.giftVests = Object.fromEntries(Object.entries(s.giftVests || {}).filter(([key, v]) =>
-      v && v.i === Number(key) && v.i > 10000 && v.validadeDias > 0 && VESTS[v.id]));
-    if (!save.giftVests[save.vest]) save.vest = clamp(save.vest, -1, VESTS.length - 1);
+      v && v.i === Number(key) && v.i > 10000 && VESTS[v.id] && (v.validadeDias > 0 || isPassVest(v))));
+    if (!save.giftVests[save.vest] && !VESTS[save.vest]) save.vest = -1;
     save.vestsOwned = VESTS.map((v, i) => !!(s.vestsOwned && s.vestsOwned[i]) || i === save.vest);
     save.vestUpgrades = {};
     for (let i = 0; i < VESTS.length; i++) if (save.vestsOwned[i])

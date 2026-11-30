@@ -25,7 +25,7 @@ function makeMap(seed) {
       cells[cy].push({
         cx, cy, tier, zone: tier * REGION_ROWS + ((cx * 2 + cy) % REGION_ROWS), code: cellCode(cx, cy),
         name: HOODS[(cx * 7 + cy * 11) % HOODS.length], op: op?.id ?? null, layout: op?.layout, seed: Math.floor(R() * 1e9),
-        w: null, boss: null, bossEncounter: null, bossHp: null, bossRespawnAt: 0, cleared: false, leftAt: -1e9, visited: false
+        w: null, boss: null, bossEncounter: null, bossXp: null, bossHp: null, bossRespawnAt: 0, cleared: false, leftAt: -1e9, visited: false
       });
     }
   }
@@ -76,7 +76,7 @@ function syncBossSchedule(now = bossNow()) {
     const id = assigned.get(cell) || null;
     const encounter = id && `b${cycle}:${cell.code}:${id}`;
     if (cell.bossEncounter === encounter) continue;
-    cell.boss = id; cell.bossEncounter = encounter; cell.bossHp = null; cell.bossRespawnAt = 0; cell.cleared = false;
+    cell.boss = id; cell.bossEncounter = encounter; cell.bossXp = null; cell.bossHp = null; cell.bossRespawnAt = 0; cell.cleared = false;
   }
   MAP.bossCycle = cycle;
 }

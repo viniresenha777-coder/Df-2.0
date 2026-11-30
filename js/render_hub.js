@@ -62,7 +62,7 @@ function drawHero(cx, cy, s) {
   ctx.fillStyle = pal.jacket; rr(-24, -42, 48, 66, 10); ctx.fill();
   ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.fillRect(-1, -40, 2, 62);
   if (pal.accent) { ctx.strokeStyle = pal.accent; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(-20, -36); ctx.lineTo(20, 18); ctx.stroke(); }
-  if (save.vest >= 0) {
+  if (vestVisible()) {
     ctx.fillStyle = vestDefinition(save.vest).color; rr(-20, -36, 40, 50, 7); ctx.fill();
     ctx.fillStyle = "rgba(0,0,0,0.25)"; for (let i = 0; i < 3; i++) ctx.fillRect(-14 + i * 10, -6, 8, 12);
   }

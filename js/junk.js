@@ -68,7 +68,8 @@ function matSellPrice(id) { return { sucata: 300, pecas: 700, eletronicos: 1100,
 // colete: 30% do preço (créditos contam a $CREDIT_PRICE cada), proporcional à durabilidade;
 // coletes com valor fixo (Natalino) pagam o valor cheio; MC = melhorias de Armadura e Velocidade no máximo
 function vestSellPrice(i, dur, upgrades) {
-  const v = VESTS[i];
+  const v = vestDefinition(i);
+  if (v.scrapByCondition) return Math.round(v.scrap * (dur ?? vestDur(i)) / 100);
   if (v.scrap) { const u = upgrades ?? vestUpgrade(i); return u.armor >= VEST_UP_MAX && u.speed >= VEST_UP_MAX ? v.scrapMC || v.scrap : v.scrap; }
   const base = v.price || (v.credits || 0) * 500;   // valor de referência: $500 por crédito
   return Math.round(base * SCRAP_RATE * ((dur ?? vestDur(i)) / 100)) || 20;
@@ -78,7 +79,8 @@ function ammoSellPrice(t) { return Math.max(0.5, ammoPackPrice(t) / AMMO_PACK_SI
 function junkEquipmentAvailable(e) {
   if (e.kind === "weapon") return !WDEF[e.it.id]?.passOnly && player.pack.includes(e.it) && !fmStashItemEquipped({ type: "weapon", item: e.it });
   if (e.kind === "implant") return player.bag.includes(e.im) && !fmStashItemEquipped({ type: "implant", item: e.im });
-  if (e.kind === "vest") return !!save.vestsOwned[e.idx] && !fmStashItemEquipped({ type: "vest", item: { i: e.idx } });
+  if (e.kind === "vest") return (e.gift ? save.giftVests[e.idx] === e.gift && isPassVest(e.gift) && vestDur(e.idx) > 0
+    : !!save.vestsOwned[e.idx]) && !fmStashItemEquipped({ type: "vest", item: { i: e.idx } });
   return true;
 }
 function junkEntryAvailable(e) {
@@ -86,7 +88,7 @@ function junkEntryAvailable(e) {
   return junkEquipmentAvailable(e) && (e.kind !== "mat" || player.pack.includes(e.it));
 }
 function junkLegendary(e) {
-  const definition = e.kind === "weapon" ? WDEF[e.it.id] : e.kind === "vest" ? VESTS[e.idx] :
+  const definition = e.kind === "weapon" ? WDEF[e.it.id] : e.kind === "vest" ? vestDefinition(e.idx) :
     e.kind === "mat" ? MATS[e.it.id] : e.kind === "implant" ? IMP[e.im.id] : null;
   return definition?.rar === 4 || definition?.legendary === true;
 }
@@ -111,6 +113,10 @@ function junkItems() {
   });
   const vestScrap = vestSellPrice;
   VESTS.forEach((v, i) => { if (save.vestsOwned[i] && i !== save.vest) L.push({ kind: "vest", idx: i, name: v.name, unit: vestScrap(i), qty: 1, rare: v.rar >= 2, sub: `colete guardado · ${Math.round(vestDur(i))}%` }); });
+  for (const gift of Object.values(save.giftVests)) {
+    if (isPassVest(gift)) L.push({ kind: "vest", idx: gift.i, gift, name: vestDefinition(gift.i).name,
+      unit: vestScrap(gift.i), qty: 1, rare: true, sub: `colete guardado · ${Math.round(vestDur(gift.i))}%` });
+  }
   return L.filter(junkEntryAvailable);
 }
 function sellableAmmo(t) { return Math.max(0, player.reserve[t] - (player.tokenAmmo[t] || 0)); }
@@ -138,7 +144,10 @@ function sellEntry(e, n, confirmation) {
     case "med": player.med -= n; break;
     case "anti": player.anti -= n; break;
     case "implant": player.bag.splice(player.bag.indexOf(e.im), 1); break;
-    case "vest": save.vestsOwned[e.idx] = false; if (save.vestDur) delete save.vestDur[e.idx];
+    case "vest":
+      if (e.gift) { delete save.giftVests[e.idx]; delete save.vestUpgrades[e.idx]; }
+      else save.vestsOwned[e.idx] = false;
+      if (save.vestDur) delete save.vestDur[e.idx];
       if (Array.isArray(save.vestSemTroca) && save.vestSemTroca.includes(e.idx)) save.vestSemTroca.splice(save.vestSemTroca.indexOf(e.idx), 1); break;
   }
   game.money += total; logMoney("Ferro Velho", (n > 1 ? n + "x " : "") + e.name, total); sfx.buy(); checkpoint("venda no Ferro Velho");
@@ -272,7 +281,7 @@ function drawJunk() {
   items.slice(top, top + vis).forEach((e, k) => {
     const i = top + k, y = ly + k * rh, sel = i === game.jcur;
     rowBox(lx, y, lw, rh - 4, sel, e.rare ? "#7a5a2a" : null);
-    const col = e.kind === "weapon" ? rarColor(WDEF[e.it.id]) : e.kind === "vest" ? RARITY[VESTS[e.idx].rar].color : e.rare ? "#ffd96a" : "#e5e0c8";
+    const col = e.kind === "weapon" ? rarColor(WDEF[e.it.id]) : e.kind === "vest" ? rarColor(vestDefinition(e.idx)) : e.rare ? "#ffd96a" : "#e5e0c8";
     txt(`${e.qty > 1 ? `${e.qty}x ` : ""}${e.name}`, lx + 10, y + 19, 13, col, "left", true, 260);
     txt(e.sub, lx + 280, y + 19, 10, "#a9a58f", "left", false, 100);
     txt(`$${e.qty > 1 ? `${Math.round(e.unit * 100) / 100} un.` : Math.round(e.unit)}`, lx + lw - 10, y + 19, 12, "#8fd08a", "right", true);

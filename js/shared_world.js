@@ -13,6 +13,7 @@ const fmWorld = (() => {
   let started = false, snapshotBusy = false;
   // coordenador mudo: se quem deveria mover os zumbis não manda nada por 4 s, é ignorado
   const heard = new Map(), waiting = new Map(), MUTE_MS = 4000;
+  const pendingBossHits = new Map();
   const id = () => typeof fmCloud !== "undefined" && fmCloud.userId ? fmCloud.userId() : null;
   const db = () => typeof fmCloud !== "undefined" && fmCloud.socialClient ? fmCloud.socialClient() : null;
   const nowMs = () => Date.now() + offsetMs;
@@ -116,6 +117,7 @@ const fmWorld = (() => {
     seq = 0;
     next.on("broadcast", { event: "zombies" }, event => { if (channel === next) receiveZombies(event); });
     next.on("broadcast", { event: "zombie-hit" }, event => { if (channel === next) receiveHit(event); });
+    next.on("broadcast", { event: "boss-hit-confirmed" }, event => { if (channel === next) confirmBossHit(event); });
     next.on("broadcast", { event: "zombie-sync" }, event => { if (channel === next) receiveRequest(event); });
     next.on("broadcast", { event: "rescue-horde" }, event => { if (channel === next) receiveRescueHorde(event); });
   }
@@ -160,6 +162,7 @@ const fmWorld = (() => {
       r: z.r, angle: z.angle, state: z.state, anim: z.anim,
       noiseX: z.noiseX, noiseY: z.noiseY, noiseRemaining: Math.max(0, (z.noiseUntil || 0) - performance.now()),
       boss: !!z.boss, bossId: z.bossId || null, bossName: z.bossName || null, bossEncounter: z.bossEncounter || null,
+      xpEncounter: z.xpEncounter || null, xpTarget: z.xpTarget || null,
       speed: z.speed, dmg: z.dmg, hitDelay: z.hitDelay,
       skin: z.skin, cloth: z.cloth, stains: z.stains, flash: z.flash,
       burn: z.burn, burnDps: z.burnDps, bleed: z.bleed, bleedDps: z.bleedDps,
@@ -277,6 +280,13 @@ const fmWorld = (() => {
       stunMs: Math.max(0, Math.min(1500, Number(stunMs) || 0)),
       at: Date.now()
     };
+    if (isBossXpTarget(zombie) && payload.damage > 0) {
+      payload.xpRequest = crypto.randomUUID();
+      if (pendingBossHits.size >= 256) pendingBossHits.delete(pendingBossHits.keys().next().value);
+      pendingBossHits.set(payload.xpRequest, {
+        zombie, damage: payload.damage, channel, leader: leader(), deadline: performance.now() + 4000,
+      });
+    }
     channel.send({ type: "broadcast", event: "zombie-hit", payload }).catch(() => {});
     zombie.flash = 120;
     return true;
@@ -290,12 +300,28 @@ const fmWorld = (() => {
     if (!shooter) return;
     const z = Zs().find(x => x.netId === p.netId && x.hp > 0);
     if (!z || Math.hypot(shooter.x - z.x, shooter.y - z.y) > 1000) return;
+    if (isBossXpTarget(z) && typeof p.xpRequest === "string" && p.xpRequest.length === 36) {
+      channel.send({ type: "broadcast", event: "boss-hit-confirmed", payload: {
+        request: p.xpRequest, uid: p.uid, leader: id(), netId: p.netId,
+        cx: p.cx, cy: p.cy, location: p.location, hp: z.hp, damage: Math.min(p.damage, z.hp),
+      } }).catch(() => {});
+    }
     z.hp -= p.damage;
     z.flash = 110;
     if (p.stunMs > 0) z.stun = Math.max(z.stun || 0, Math.min(z.boss ? 300 : 1500, Number(p.stunMs) || 0));
     if (z.hp <= 0 && !z.dead) killZombie(z);
     else alertZombie(z);
     sendSnapshot(true);
+  }
+  function confirmBossHit(event) {
+    const p = event?.payload;
+    if (!p || !world || p.uid !== id() || !fmSocial.sameLocation(p)) return;
+    const hit = pendingBossHits.get(p.request);
+    if (!hit || hit.channel !== channel || hit.leader !== p.leader || hit.zombie.netId !== p.netId ||
+        performance.now() > hit.deadline || !Number.isFinite(p.hp) || p.hp <= 0 || p.hp > hit.zombie.maxHp ||
+        !Number.isFinite(p.damage) || p.damage <= 0 || p.damage > Math.min(hit.damage, p.hp)) return;
+    pendingBossHits.delete(p.request);
+    bossDamageXp(hit.zombie, p.damage, p.hp);
   }
 
   // O jogador que não é líder ainda pode sofrer dano ao encostar nos

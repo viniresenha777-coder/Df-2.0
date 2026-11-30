@@ -891,7 +891,7 @@ function fmStashStore(at) {
     if (index < 0) return;
     player.bag.splice(index, 1);
   } else if (z.type === "vest") {
-    if (obj.validadeDias) {
+    if (obj.validadeDias || isPassVest(obj)) {
       obj.upgrades = vestUpgrade(obj.i);
       delete save.giftVests[obj.i];
       delete save.vestDur[obj.i];
@@ -942,7 +942,7 @@ function fmStashWithdraw(index) {
     addedSlots = Math.ceil((held + obj.qty) / AMMO_STACK) - Math.ceil(held / AMMO_STACK);
   } else if (
     materialStack ||
-    (obj.kind === "vest" && !obj.validadeDias && save.vestsOwned[obj.id]) ||
+    (obj.kind === "vest" && !obj.validadeDias && !isPassVest(obj) && save.vestsOwned[obj.id]) ||
     (obj.kind === "food" && player.foodQ[obj.id] > 0) ||
     (["water", "med", "anti"].includes(obj.kind) && player[obj.kind] > 0)
   ) {
@@ -980,7 +980,7 @@ function fmStashWithdraw(index) {
     player.bag.push(im);
   } else if (obj.kind === "vest") {
     if (!VESTS[obj.id]) return;
-    if (obj.validadeDias) {
+    if (obj.validadeDias || isPassVest(obj)) {
       const key = Math.max(10000, ...Object.keys(save.giftVests).map(Number)) + 1;
       save.giftVests[key] = { ...obj, i: key };
       save.vestDur[key] = obj.dur ?? 100;
@@ -1451,10 +1451,12 @@ function buyAmmoPack(type) {
   toast("Comprou 999 munições · " + (AMMO[type].name || type) + (free ? " de graça (Token da Loja)" : " por $" + cost.toLocaleString("pt-BR")));
 }
 function vestText(v, up = vestUpgrade(VESTS.indexOf(v))) {
-  return `-${Math.min(95, v.armor + up.armor)}% dano${up.speed ? ` · +${up.speed}% velocidade` : ""}${v.slow ? ` · -${v.slow}% velocidade` : ""}${v.hp ? ` · +${v.hp} vida` : ""}${v.acid ? ` · -${v.acid}% ácido` : ""}${v.stealth ? ` · +${v.stealth}% furtividade` : ""}${v.dur ? ` · ${v.dur} de durabilidade` : ""}${v.repairLevel ? ` · conserto: nível ${v.repairLevel}+` : ""}`;
+  const speed = (v.speed || 0) + up.speed;
+  return `-${Math.min(95, v.armor + up.armor)}% dano${speed ? ` · +${speed}% velocidade` : ""}${v.slow ? ` · -${v.slow}% velocidade` : ""}${v.hp ? ` · +${v.hp} vida` : ""}${v.acid ? ` · -${v.acid}% ácido` : ""}${v.stealth ? ` · +${v.stealth}% furtividade` : ""}${v.dur ? ` · ${v.dur} de durabilidade` : ""}${v.repairLevel ? ` · conserto: nível ${v.repairLevel}+` : ""}`;
 }
 function buyVest(i) {
   const v = VESTS[i];
+  if (v.passOnly) { toast("Este colete é uma recompensa do Passe."); return; }
   if (save.vestsOwned[i]) { save.vest = i; recalcImplants(); persist(); toast(`${v.name} equipado`); return; }
   if (v.craft) { toast("Esse colete só pode ser criado na oficina"); return; }
   if (v.credits) {

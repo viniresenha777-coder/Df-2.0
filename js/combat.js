@@ -220,7 +220,7 @@ function hurt(z, dmg, ang, quiet, fx) {
   // Em um setor compartilhado, só o líder altera a vida dos zumbis.
   // Os tiros de outros jogadores são encaminhados ao líder via Broadcast.
   if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) {
-    xpForDamage(z, d);   // no setor compartilhado cada jogador ganha XP pelo próprio dano
+    if (!isBossXpTarget(z)) xpForDamage(z, d);
     fmWorld.reportHit(z, d, ang, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0);
     z.flash = 90;
     if (!quiet) {
@@ -517,18 +517,45 @@ function spawnBoss(x, y, zone, forceId, encounter = null) {
       Object.assign(alce, { hp: hpAlce, maxHp: hpAlce,
         dmg: natalBossDamage(zone) * 0.45, speed: z.speed * 1.25,
         hitDelay: 1800, abil: 2000 + i * 200, abilT: 0,
-        mother: z, r: 24, christmasPack: true });
+        mother: z, r: 24, christmasPack: true, xpEncounter: encounter, xpTarget: "alce" + i });
       pushOut(alce, alce.r);
       zombies.push(alce); alertZombie(alce);
     }
   }
   return z;
 }
-// XP por dano: cada zumbi vale o mesmo XP de antes, dividido pela vida dele; cada ponto de dano
-// (até a vida que ainda resta) dá a parte correspondente. Quem ajuda a matar também ganha.
-function zombieXpTotal(z) { return z.boss ? 80 + 25 * z.zone : (8 + 1.5 * z.zone) * ((ZTYPES[z.type] && ZTYPES[z.type].xp) || 1); }
+const BOSS_XP_BY_REGION = [1000, 2500, 4000, 6000, 9000, 12000, 16000, 20000, 25000];
+function isBossXpTarget(z) { return z.boss || z.type === "alce_natal"; }
+function zombieXpTotal(z) {
+  if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] * (z.type === "alce_natal" ? 0.6 : 1);
+  return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1);
+}
+function cleanBossXp(progress) {
+  const clean = {};
+  for (const key of ["boss", "alce0", "alce1", "alce2", "alce3"]) {
+    const value = progress?.[key];
+    if (Number.isFinite(value) && value >= 0 && value <= 1) clean[key] = value;
+  }
+  return clean;
+}
+function bossDamageXp(z, damage, hpBefore = z.hp) {
+  const encounter = z.bossEncounter || z.xpEncounter;
+  const cell = world.cell;
+  if (encounter && cell.bossEncounter !== encounter) return;
+  const key = z.boss ? "boss" : z.xpTarget;
+  if (encounter && !["boss", "alce0", "alce1", "alce2", "alce3"].includes(key)) return;
+  const progress = encounter ? (cell.bossXp ??= {}) : (z.bossXp ??= {});
+  const before = Math.min(1, hpBefore / z.maxHp);
+  const after = Math.max(0, (hpBefore - damage) / z.maxHp);
+  // Dano só paga XP ao reduzir a vida abaixo do menor valor já alcançado neste encontro.
+  const eligible = Math.min(before, progress[key] ?? 1) - after;
+  if (eligible <= 0) return;
+  progress[key] = after;
+  gainXp(zombieXpTotal(z) * eligible);
+}
 function xpForDamage(z, d) {
   if (!z || z.dead || !(d > 0) || !(z.maxHp > 0) || !(z.hp > 0)) return;
+  if (isBossXpTarget(z)) { bossDamageXp(z, d); return; }
   const eff = Math.min(d, z.hp);
   gainXp(zombieXpTotal(z) * eff / z.maxHp);
 }
@@ -561,7 +588,7 @@ function killZombie(z, passWeapon) {
   if (player.fx.killHeal) player.hp = Math.min(player.maxHp, player.hp + player.fx.killHeal);
   const zt0 = ZTYPES[z.type];
   if (zt0.gas && !z.boss) { addHazard(z.x, z.y, 70, 4500, 6 + diffOf(z.zone) * 3, "gas"); }
-  if (zt0.acidDeath && !z.boss) { addHazard(z.x, z.y, 60, 5000, 8 + diffOf(z.zone) * 4, "acid"); acidSplash(z.x, z.y); if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8); }
+  if (zt0.acidDeath && !z.boss) { addHazard(z.x, z.y, 60, 5000, 8 + diffOf(z.zone) * 4, "acid"); acidSplash(z.x, z.y); if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * vestAcidImpactFactor()); }
   if (z.bossId === "matriarca" || z.bossId === "pestilento") addHazard(z.x, z.y, 120, 8000, 15 + diffOf(z.zone) * 5, "acid");
   missionProgress("kill", 1); missionProgress("killcat", 1, curW().cat); missionProgress("killtype", 1, z.type);
   sfx.kill(z); // morte com distância, panorâmica e abafamento
@@ -705,7 +732,7 @@ function updateSpits(dt, k) {
   for (const s of game.spits) {
     s.x += s.vx * k; s.y += s.vy * k; s.life -= dt;
     if (blocked(s.x, s.y)) { s.life = 0; acidSplash(s.x, s.y); continue; }
-    if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg); addInfection(null, 0.6); acidSplash(s.x, s.y); }
+    if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg * vestAcidImpactFactor()); addInfection(null, 0.6); acidSplash(s.x, s.y); }
   }
   game.spits = game.spits.filter((s) => s.life > 0);
 }

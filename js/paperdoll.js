@@ -562,7 +562,7 @@ function invIcon(z, x, y, w, h) {
   if (z.type === "vest") {
     const v = vestDefinition(z.item.i);
     drawVestIcon(z.item.i, x + w / 2, y + h / 2 - 2, Math.min(w, h) / 70);
-    if (v.rar) { ctx.strokeStyle = RARITY[v.rar].color; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; rr(x + 2, y + 2, w - 4, h - 4, 4); ctx.stroke(); ctx.globalAlpha = 1; }
+    if (v.rar) { ctx.strokeStyle = rarColor(v); ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; rr(x + 2, y + 2, w - 4, h - 4, 4); ctx.stroke(); ctx.globalAlpha = 1; }
     return;
   }
   if (z.type === "supply") {
@@ -876,7 +876,7 @@ function drawInventory() {
 // linha "Ferro Velho: $X" do balão de detalhes (o mesmo valor que o Ferro Velho paga)
 function fmScrapLine(kind, obj, area) {
   const storedVest = kind === "vest" && area === "vault";
-  if (obj.validadeDias || (kind === "vest" && !storedVest && save.giftVests[obj.i])) return "Vinculado · venda bloqueada";
+  if (obj.validadeDias || (kind === "vest" && !storedVest && save.giftVests[obj.i] && !isPassVest(save.giftVests[obj.i]))) return "Vinculado · venda bloqueada";
   const $ = (v) => "$" + Math.max(0, Math.round(v)).toLocaleString("pt-BR");
   const each = (unit, n) => n > 1 ? `Ferro Velho: ${$(unit)} cada · ${$(unit * n)} tudo` : `Ferro Velho: ${$(unit)}`;
   if (kind === "weapon") return obj.tokenBound ? "Ferro Velho: não vende" : "Ferro Velho: " + $(weaponSellPrice(obj));
@@ -938,8 +938,16 @@ function fmBalãoDetalhes(it) {
       const up = storedVest && obj.upgrades ? cleanVestUpgrade(obj.upgrades) : vestUpgrade(obj.i);
       const dur = storedVest ? obj.dur ?? vestDur(obj.i) : vestDur(obj.i);
       add("Tipo: colete", "#8bc9f5");
-      if (obj.semTroca || gift?.transferivel === false || (save.vestSemTroca || []).includes(obj.i)) add("(Não transferível)", "#ff9a7a");
-      add("Proteção: " + vestText(vest, up), "#8bed92");
+      if (vest.passOnly) {
+        add("Raridade: " + vest.rarity.name, vest.rarity.color);
+        add(`Proteção: -${vest.armor}% dano recebido`, "#8bed92");
+        add(`Velocidade: +${vest.speed}%`, "#8bed92");
+        add(`Dano de ácido/veneno: -${vest.acid}%`, "#8bed92");
+        add("Mercado Negro: não transferível nem comercializável", "#ff9a7a");
+      } else {
+        if (obj.semTroca || gift?.transferivel === false || (save.vestSemTroca || []).includes(obj.i)) add("(Não transferível)", "#ff9a7a");
+        add("Proteção: " + vestText(vest, up), "#8bed92");
+      }
       add(`Durabilidade atual: ${Math.round(dur)}%`, "#d6c58b");
     } else if (kind === "clothing") {
       add("Tipo: " + (obj.kind === "pack" ? "mochila" : "roupa"), "#8bc9f5");
@@ -1028,7 +1036,7 @@ function fmBalãoDetalhes(it) {
   ctx.lineWidth = 1.3;
   ctx.fillRect(x, y, w, h);
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  txt(title, x + 12, y + 22, 14, "#ffcf6d", "left", true, w - 24);
+  txt(title, x + 12, y + 22, 14, kind === "vest" ? vestDefinition(obj.i)?.rarity?.color || "#ffcf6d" : "#ffcf6d", "left", true, w - 24);
   lines.forEach((r, i) => txt(r[0], x + 12, y + 40 + i * 16, 11, r[1], "left", false, w - 24));
   ctx.restore();
 }

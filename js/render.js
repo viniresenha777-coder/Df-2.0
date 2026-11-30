@@ -1452,7 +1452,7 @@ function drawPlayer() {
   ctx.fillStyle = pal.jacket; ellipse(0.5, 0, 8, 13.2);
   ctx.fillStyle = "rgba(255,255,255,0.07)"; ellipse(2.5, -4, 4, 6);
   if (pal.accent) { ctx.strokeStyle = pal.accent; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(-5, -10); ctx.lineTo(5, 10); ctx.stroke(); }
-  if (save.vest >= 0) { ctx.fillStyle = vestDefinition(save.vest).color; ellipse(0.5, 0, 6.5, 10.5); ctx.fillStyle = "rgba(0,0,0,0.22)"; ctx.fillRect(-1, -8, 2, 16); ctx.fillStyle = "rgba(255,255,255,0.08)"; ctx.fillRect(2, -7, 3, 14); }
+  if (vestVisible()) { ctx.fillStyle = vestDefinition(save.vest).color; ellipse(0.5, 0, 6.5, 10.5); ctx.fillStyle = "rgba(0,0,0,0.22)"; ctx.fillRect(-1, -8, 2, 16); ctx.fillStyle = "rgba(255,255,255,0.08)"; ctx.fillRect(2, -7, 3, 14); }
   // onde ficam as mãos com cada tipo de arma
   const SL = { x: 1, y: -11 }, SR = { x: 1, y: 11 };
   let HL, HR, swing = 0;

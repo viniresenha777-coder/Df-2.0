@@ -262,7 +262,7 @@ function vestUpgradeCost(i) {
   if (VESTS[i].upCost) return { money: VESTS[i].upCost, mats: { sucata: 2 } };
   return { money: Math.round(240 + VESTS[i].price * 0.24), mats: { sucata: 2 } };
 }
-function vestSpeedBonus() { return vestUpgrade().speed; }
+function vestSpeedBonus() { return vestUpgrade().speed + (vestDefinition(save.vest)?.speed || 0); }
 
 // ---------- Instâncias de armas ----------
 // Inventário: 14 espaços iniciais, +2 a cada 5 níveis, máximo de 30 no nível 40.
@@ -868,7 +868,7 @@ function drawMatIcon(id, cx, cy, s) {
 const VEST_ART = [];
 function vestArt(i) {
   let im = VEST_ART[i];
-  if (!im) { im = VEST_ART[i] = new Image(); im.onerror = () => { im.bad = true; }; im.src = `img/vests/vest${i}.png`; }
+  if (!im) { im = VEST_ART[i] = new Image(); im.onerror = () => { im.bad = true; }; im.src = `img/vests/${VESTS[i]?.art || `vest${i}.png`}`; }
   return im.bad || !im.complete || !im.naturalWidth ? null : im;
 }
 function drawVestIcon(i, cx, cy, s) {

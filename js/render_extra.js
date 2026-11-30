@@ -414,9 +414,9 @@ function activeBonuses() {
   const source = (k, label) => (src[k] = src[k] || []).push(label);
   const profession = prof();
   if (profession && profession.fx) for (const k in profession.fx) source(k, `Profissão: ${profession.name}`);
-  if (vest) for (const [field, key] of [["armor", "thick"], ["hp", "vigor"], ["stealth", "stealthImp"], ["slow", "agility"]])
+  if (vest) for (const [field, key] of [["armor", "thick"], ["hp", "vigor"], ["stealth", "stealthImp"], ["slow", "agility"], ["speed", "agility"]])
     if (vest[field]) source(key, `Colete: ${vest.name}`);
-  if (vestSpeedBonus()) source("agility", `Melhoria: ${vest.name}`);
+  if (vestUpgrade().speed) source("agility", `Melhoria: ${vest.name}`);
   if (A("armor")) source("thick", `Armadura: ${A("armor")}`);
   if (w.crit) source("crit", `Arma: ${w.name}`);
   if (w.slow) source("agility", `Arma: ${w.name}`);

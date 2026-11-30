@@ -432,7 +432,7 @@ function render(catalog, recompensas) {
       <div class="track-name"><h2>${html(track.nome)}</h2><small data-preco-passe>${precoPasse(track.preco, track.moeda)}</small><button data-comprar="${html(track.id)}" disabled>Compra fechada</button></div>
       ${track.premios.map((reward, i) => {
         const name = `${reward.qtd ? `${br(reward.qtd)}× ` : ''}${reward.nome}`, up = reward.melhorias?.join('.');
-        return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}" data-status="bloqueado" title="${html(name)} · Ver detalhes">
+        return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}" data-mythic="${reward.raridade === 'mitica'}" data-status="bloqueado" title="${html(name)} · Ver detalhes">
           ${art(reward.arte)}<span class="short">${html(name)}</span><small>${up ? `<b>${up}</b> · ` : ''}<span data-reward-status>🔒</span></small></button>`;
       }).join('')}</section>`).join('');
   $('#destaques').innerHTML = `
