@@ -391,8 +391,24 @@ const fmCloud = (() => {
       if (!account || user?.id !== account || !revision) throw new Error("Salve a partida antes de resgatar.");
       const db = requireClient();
       const compra = tipo === "compra";
-      const rpcName = compra ? "fm_passe_comprar_oferta" : "fm_passe_resgatar";
-      const { data, error } = await db.rpc(rpcName, { ...args, p_revisao: revision });
+      let data, error;
+      if (tipo === "giro") {
+        const sorteio = await db.rpc("fm_passe_girar", {
+          p_temporada: args.p_temporada, p_operacao: args.p_operacao
+        });
+        if (sorteio.error || !sorteio.data)
+          throw new Error(sorteio.error?.message || "O sorteio não foi confirmado.");
+        if (sorteio.data.status === "entregue") return { ...sorteio.data, ja_entregue: true };
+        if (user?.id !== account) throw new Error("A conta mudou. Reabra o passe para receber o sorteio.");
+        const entrega = await db.rpc("fm_passe_receber_blueprint", {
+          p_operacao: args.p_operacao, p_revisao: revision
+        });
+        error = entrega.error;
+        data = entrega.data && { ...sorteio.data, ...entrega.data };
+      } else {
+        const rpcName = compra ? "fm_passe_comprar_oferta" : "fm_passe_resgatar";
+        ({ data, error } = await db.rpc(rpcName, { ...args, p_revisao: revision }));
+      }
       if (error || !data) throw new Error(error?.message || "A operação do passe não foi confirmada.");
       if (data.revisao) {
         const received = await db.from("fm_partidas").select("progresso,revisao")

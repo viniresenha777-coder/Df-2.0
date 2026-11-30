@@ -233,13 +233,34 @@ const calibresPasse = [
 function ligarRecompensas(catalog, checkout) {
   let progresso = null;
   const entregues = new Set();
+  const roleta = $('#roleta'), tudo = $('#resgatar-tudo');
+  let ocupado = false;
+  const mensagemPendente = resposta => ({
+    inventario_cheio: 'Mochila cheia.',
+    save_desatualizado: 'Salve a partida e tente novamente.',
+    inventario_indisponivel: 'Inventário indisponível.',
+    mochila_ja_possuida: 'Mochila já possuída.',
+  }[resposta.motivo] ?? 'Entrega pendente.');
+  function chave(dados, passe, index) {
+    return `${dados.sessaoPasse}:${dados.temporada}:${passe}:${index}`;
+  }
   function estado(id, index) {
     if (!progresso?.passes?.[id]?.adquirido || progresso.abates < catalog.metas[index]) return 'bloqueado';
-    return entregues.has(`${progresso.sessaoPasse}:${progresso.temporada}:${id}:${index}`) ? 'resgatado' : 'disponível';
+    return entregues.has(chave(progresso, id, index)) ? 'resgatado' : 'disponível';
   }
 
+  function pendentes() {
+    return catalog.passes.flatMap(track => track.premios
+      .map((reward, index) => ({ passe: track.id, index, reward }))
+      .filter(({ passe, index }) => estado(passe, index) === 'disponível'));
+  }
   function atualizar(dados) {
     progresso = dados;
+    const autenticado = !!(dados?.ativa && dados.sessaoPasse);
+    roleta.disabled = ocupado || !autenticado || !catalog.passes.some(p => dados?.passes?.[p.id]?.adquirido);
+    tudo.disabled = ocupado || !autenticado || !pendentes().length;
+    roleta.textContent = roleta.disabled ? 'Roleta indisponível' : 'Roleta de Blueprints';
+    tudo.textContent = tudo.disabled ? 'Resgates fechados' : 'Resgatar tudo';
     for (const button of document.querySelectorAll('.reward[data-reward]')) {
       const [passe, index] = button.dataset.reward.split(':');
       button.dataset.status = estado(passe, Number(index));
@@ -307,6 +328,66 @@ function ligarRecompensas(catalog, checkout) {
     });
   }
 
+  roleta.addEventListener('click', () => {
+    if (ocupado || !progresso?.sessaoPasse) return;
+    const antes = progresso;
+    show('Roleta de Blueprints', '<p>Cada novo sorteio consome um giro. Uma entrega pendente pode ser retomada sem consumir outro giro.</p><button id="girar-passe" type="button">Girar / receber pendente</button><p role="status"></p>');
+    const botao = $('#girar-passe'), status = content.querySelector('[role="status"]');
+    botao.addEventListener('click', async () => {
+      if (ocupado || progresso?.sessaoPasse !== antes.sessaoPasse || progresso?.temporada !== antes.temporada) return;
+      ocupado = true; botao.disabled = true; atualizar(progresso);
+      const key = 'fm-passe-giro:' + antes.sessaoPasse + ':' + antes.temporada;
+      try {
+        let operacao = localStorage.getItem(key);
+        if (!operacao) { operacao = crypto.randomUUID(); localStorage.setItem(key, operacao); }
+        const resposta = await checkout.girar({ conta: antes.sessaoPasse, temporada: antes.temporada, operacao });
+        if (resposta.status === 'entregue') {
+          localStorage.removeItem(key);
+          const premio = catalog.blueprints.find(b => b.id === resposta.blueprint);
+          status.textContent = 'Blueprint recebido: ' + (premio?.nome ?? resposta.blueprint);
+        } else {
+          status.textContent = mensagemPendente(resposta) + ' Tente novamente para receber o mesmo sorteio.';
+        }
+      } catch (erro) { status.textContent = erro.message; }
+      finally { ocupado = false; botao.disabled = false; atualizar(progresso); }
+    });
+  });
+  tudo.addEventListener('click', () => {
+    if (ocupado || !progresso?.sessaoPasse) return;
+    const antes = progresso, lista = pendentes();
+    if (!lista.length) return;
+    const temMunicao = lista.some(p => p.reward.arte === 'municao');
+    show('Resgatar tudo', `<form id="resgate-lote"><p>Serão consultadas as recompensas disponíveis, sem duplicar as já entregues.</p>
+      ${temMunicao ? `<label>Calibre para pacotes de munição <select name="calibre" required><option value="">Escolha um calibre</option>${calibresPasse.map(c => `<option value="${html(c)}">${html(c)}</option>`).join('')}</select></label>` : ''}
+      <p>Mantenha o jogo aberto. As entregas são realizadas uma por vez.</p><button type="submit">Confirmar resgates</button><p role="status"></p></form>`);
+    const form = $('#resgate-lote'), botao = form.querySelector('button'), status = form.querySelector('[role="status"]');
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (ocupado || progresso?.sessaoPasse !== antes.sessaoPasse || progresso?.temporada !== antes.temporada) return;
+      const calibre = new FormData(form).get('calibre');
+      ocupado = true; botao.disabled = true; atualizar(progresso);
+      let novas = 0, ja = 0, pendencia = 0, erroFinal = '';
+      try {
+        for (const [i, item] of lista.entries()) {
+          if (!dialog.open || !form.isConnected || progresso?.sessaoPasse !== antes.sessaoPasse || progresso?.temporada !== antes.temporada) break;
+          status.textContent = `Consultando ${i + 1} de ${lista.length}…`;
+          const resposta = await checkout.resgatar({ conta: antes.sessaoPasse, temporada: antes.temporada,
+            passe: item.passe, etapa: item.index + 1, calibre: item.reward.arte === 'municao' ? calibre : null });
+          if (resposta.status === 'entregue') {
+            entregues.add(chave(antes, item.passe, item.index));
+            resposta.ja_entregue ? ja++ : novas++;
+          } else {
+            pendencia++;
+          }
+          atualizar(progresso);
+        }
+      } catch (erro) { erroFinal = ' ' + erro.message; }
+      finally {
+        status.textContent = `Novas entregas: ${novas}; já recebidas: ${ja}; pendentes: ${pendencia}.${erroFinal}`;
+        ocupado = false; botao.disabled = false; atualizar(progresso);
+      }
+    });
+  });
   return { atualizar, controles, ligar };
 }
 

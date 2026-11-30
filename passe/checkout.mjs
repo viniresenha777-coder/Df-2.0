@@ -111,6 +111,12 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
       if (!session || session.user.id !== pedido.conta) throw new Error('Entre novamente na conta do passe.');
       return operarNaPartida('resgate', pedido);
     },
+    async girar(pedido) {
+      if (aba) return operarNaPartida('giro', { ...pedido, aba });
+      const { data: { session } } = await client.auth.getSession();
+      if (!session || session.user.id !== pedido.conta) throw new Error('Entre novamente na conta do passe.');
+      return operarNaPartida('giro', pedido);
+    },
     async comprar(passe, { preco, moeda }) {
       const conta = aba ? (await consultarPartida()).conta : (await client.auth.getSession()).data.session?.user.id;
       if (!conta) throw new Error('Entre novamente na conta do passe.');

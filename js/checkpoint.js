@@ -202,9 +202,9 @@ window.addEventListener("pagehide", () => checkpoint("saída da página"));
 if (typeof BroadcastChannel === "function") {
   const fmPassChannel = new BroadcastChannel("fm-passe-operacao");
   fmPassChannel.addEventListener("message", async ({ data }) => {
-    if (!["consulta", "compra", "resgate"].includes(data?.tipo) || typeof fmCloud === "undefined" ||
+    if (!["consulta", "compra", "resgate", "giro"].includes(data?.tipo) || typeof fmCloud === "undefined" ||
         !fmCloud.isActive()) return;
-    const { id, tipo, aba, temporada, passe, etapa, calibre, preco, moeda } = data;
+    const { id, tipo, aba, temporada, passe, etapa, calibre, preco, moeda, operacao } = data;
     const conta = fmCloud.userId();
     if (aba ? aba !== sessionStorage.getItem("fm-aba") : data.conta !== conta) return;
     if (data.conta && data.conta !== conta) return;
@@ -236,6 +236,7 @@ if (typeof BroadcastChannel === "function") {
       const resultado = await fmCloud.passOperation(tipo, {
         ...(tipo === "compra"
           ? { p_passe: passe, p_preco: preco, p_moeda: moeda }
+          : tipo === "giro" ? { p_temporada: temporada, p_operacao: operacao }
           : { p_temporada: temporada, p_passe: passe, p_etapa: etapa, p_calibre: calibre }),
       }, (progresso, compra) => {
         save.credits = progresso.credits;
