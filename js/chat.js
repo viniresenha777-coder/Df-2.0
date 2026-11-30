@@ -67,7 +67,16 @@ const fmChat = (() => {
         if (l.mine) n.className = "me";
         p.appendChild(n);
       }
-      p.appendChild(document.createTextNode(l.text));
+      const prefix = "O HONROSO MEMBRO " + l.name;
+      const suffix = l.honor && l.name && l.text.startsWith(prefix) ? l.text.slice(prefix.length) : "";
+      if (suffix === " ACABOU DE ENTRAR!" || suffix === " ENTROU") {
+        const name = document.createElement("span");
+        name.className = "fm-chat-pass-name";
+        name.textContent = l.name;
+        p.append(document.createTextNode("O HONROSO MEMBRO "), name, document.createTextNode(suffix));
+      } else {
+        p.appendChild(document.createTextNode(l.text));
+      }
       if (!open) p.style.opacity = String(Math.max(0, Math.min(1, (SHOW_MS + FADE_MS - (now - l.at)) / FADE_MS)));
       return p;
     }));
