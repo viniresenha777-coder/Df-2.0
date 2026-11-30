@@ -2114,8 +2114,10 @@ function drawHUD() {
   // um pouco transparente sempre; quase some quando o personagem, um zumbi ou o mouse passa por baixo
   ctx.globalAlpha = 0.8 * hudFade("mm", mx - 34, 0, mw + 34, mh + 40);
   hudT((game.inside ? game.inside.name : locationName(pp.x, pp.y)).toUpperCase(), mx + mw / 2, 15, 10, "#e5e0c8", "center", true, mw + 20);
-  drawMinimap(mx, my, mw, mh);
-  ctx.strokeStyle = "rgba(160,60,50,0.7)"; ctx.lineWidth = 1.5; ctx.strokeRect(mx, my, mw, mh);
+  if (game.inside || world.cell.tier < TIER_OF.K) {
+    drawMinimap(mx, my, mw, mh);
+    ctx.strokeStyle = "rgba(160,60,50,0.7)"; ctx.lineWidth = 1.5; ctx.strokeRect(mx, my, mw, mh);
+  }
   hudT(`${world.cell.code} · ${RG.name}`, mx + mw / 2, my + mh + 13, 10, rc, "center", true, mw);
   // sol / lua e hora ao lado do minimapa
   const night = isNight();
