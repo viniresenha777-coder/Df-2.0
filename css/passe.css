@@ -87,3 +87,20 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
 .pass-poster .status:empty { display:none; }
 .ammo-picker { display:grid; gap:6px; font-size:.87rem; color:#f1d4a6; margin:0 0 12px; }
 .ammo-picker select { width:100%; border:1px solid #8d704d; border-radius:5px; padding:8px; background:#181816; color:#f7e4c4; font:inherit; }
+
+/* Ranking lateral: ocupa apenas a faixa direita do pôster. */
+.pass-poster .ranking-passe {
+  position:absolute; left:86.65%; top:17%; width:12.4%; height:72%;
+  display:flex; flex-direction:column; gap:.48cqw; padding:.55cqw;
+  color:#fff0d5; background:linear-gradient(155deg,#221b13f7,#0b0a0bf7 70%);
+  border:1px solid #b6863c; border-radius:.5cqw; box-shadow:0 0 1cqw #000b,inset 0 0 .6cqw #bd8b3133;
+}
+.ranking-passe h2 { margin:0; font:800 1.03cqw/1.2 Georgia,serif; text-align:center; color:#ffda80; overflow-wrap:anywhere; }
+.ranking-passe p { margin:0; font-size:.75cqw; color:#c4ac80; text-align:center; }
+.ranking-passe ol { flex:1; min-height:0; overflow-y:auto; scrollbar-width:thin; margin:0; padding:0; list-style:none; }
+.ranking-passe li { display:grid; grid-template-columns:1.6cqw minmax(0,1fr); gap:.3cqw; align-items:center; padding:.55cqw .2cqw; border-bottom:1px solid #70532f; }
+.ranking-passe li strong { display:block; font-size:.8cqw; overflow-wrap:anywhere; color:#fff1dc; }
+.ranking-passe li small { display:block; font-size:.75cqw; font-variant-numeric:tabular-nums; color:#ffce73; }
+.ranking-passe .ranking-posicao { color:#c8aa77; font-size:1.05cqw; font-weight:800; text-align:center; }
+.ranking-passe li[data-posicao="1"] { background:#af80231c; }
+.ranking-passe > small { font-size:.65cqw; line-height:1.3; text-align:center; color:#b5a383; overflow-wrap:anywhere; }
