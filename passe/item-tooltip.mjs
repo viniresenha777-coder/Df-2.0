@@ -6,7 +6,7 @@ const weapons = {
   minigun: {cat:'Metralhadora',prof:'Machinegun',ammo:'5.56',dmg:22,pellets:2,delay:81.67,mag:250,reload:6000,req:[80,120],rar:3,shop:450000,slow:14},
   espada: {cat:'Corpo a corpo',prof:'Melee',melee:true,dmg:190,delay:1000,req:[40,90],rar:3,price:1800},
   katana_dragao: {cat:'Corpo a corpo',prof:'Melee',melee:true,dmg:350,delay:1000,req:[70,120],rar:4},
-  empaladora_rr10: {cat:'Rifle',prof:'Rifles',ammo:'Flechas',dmg:175,delay:1000/7.5,mag:16,reload:4250,reloadMin:290,req:[null,120],level:25,rar:4,burst:4,penetration:50,exclusive:true},
+  empaladora_rr10: {cat:'Rifle',prof:'Rifles',ammo:'Flechas',dmg:175,delay:1000/7.5,mag:16,reload:4250,reloadMin:290,req:[null,120],level:25,mythic:true,burst:4,penetration:50,exclusive:true},
   dominadora_x10: {cat:'Escopeta',prof:'Shotguns',ammo:'Calibre 10 (10 Gauge)',dmg:20,pellets:15,delay:1000/4.5877,theoreticalRate:5.2,mag:24,reload:2250,reloadMin:270,req:[50,120],level:50,mythic:true,penetration:90,noCrit:true,stun:15,exclusive:true}
 };
 const vests = {'5':{armor:22,price:240000,acid:40,rar:2},'6':{armor:22,price:320000,stealth:20,rar:2},
@@ -23,6 +23,18 @@ const fmt = n => Number(n).toLocaleString('pt-BR',{maximumFractionDigits:2});
 const signed = n => (n >= 0 ? '+' : '') + fmt(n);
 const rarity = ['Comum','Incomum','Rara','Épica','Lendária'];
 const colors = ['#c9c4b4','#6fd06a','#4aa3ff','#b46bff','#ffb030'];
+const mythicColor = '#fa60dd';
+const rewardGlows = {
+  'mochila:fm_pack_expedicao':'epic',
+  'mochila:mochila_black_card':'mythic',
+  'implante:implante_06':'epic',
+  'implante:implante_14':'legendary',
+};
+export function brilhoRecompensa(reward, color) {
+  if (reward.tipo === 'giro') return 'blueprint';
+  if (color === mythicColor) return 'mythic';
+  return rewardGlows[`${reward.tipo}:${reward.id}`] || '';
+}
 export function detalhesItem(reward) {
   const rows=[];
   let color='#f7d98b';
@@ -30,7 +42,7 @@ export function detalhesItem(reward) {
   const money=n=>'$'+fmt(n);
   const d=weapons[reward.id];
   if(reward.tipo==='arma' && d) {
-    color=d.mythic?'#fa60dd':colors[d.rar];
+    color=d.mythic?mythicColor:colors[d.rar];
     const [acc,dmg,rel]=reward.melhorias || [0,0,0];
     const damage=d.exclusive?d.dmg:d.dmg*(1+.06*dmg);
     const attacks=1000/(d.delay*(d.melee?1-.04*rel:1));
@@ -60,7 +72,7 @@ export function detalhesItem(reward) {
       add('Mercado Negro','Não transferível inicialmente','orange');
     }
   } else if(reward.tipo==='colete' && vests[reward.id]) {
-    const v=vests[reward.id];color=v.mythic?'#fa60dd':colors[v.rar];
+    const v=vests[reward.id];color=v.mythic?mythicColor:colors[v.rar];
     add('Tipo','Colete','blue');add('Raridade',v.mythic?'Mítica':rarity[v.rar]);
     add('Proteção','-'+v.armor+'% dano recebido','green');
     if(v.speed) add('Velocidade','+'+v.speed+'%','green');

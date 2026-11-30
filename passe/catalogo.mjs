@@ -1,5 +1,5 @@
 import { criarCheckout } from './checkout.mjs';
-import { ligarTooltips, htmlDetalhes, detalhesItem } from './item-tooltip.mjs';
+import { ligarTooltips, htmlDetalhes, detalhesItem, brilhoRecompensa } from './item-tooltip.mjs?v=20261130-brilho';
 import { ligarRanking } from './ranking.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -432,10 +432,10 @@ function render(catalog, recompensas) {
       <div class="track-name"><h2>${html(track.nome)}</h2><small data-preco-passe>${precoPasse(track.preco, track.moeda)}</small><button data-comprar="${html(track.id)}" disabled>Compra fechada</button></div>
       ${track.premios.map((reward, i) => {
         const name = `${reward.qtd ? `${br(reward.qtd)}× ` : ''}${reward.nome}`, up = reward.melhorias?.join('.');
-        // Somente a cor do nome; usa as raridades já exibidas no tooltip.
         const cor = detalhesItem(reward)?.color;
-        const corNome = ['#ffb030', '#b46bff', '#fa60dd'].includes(cor) ? cor : null;
-        return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}" data-mythic="${reward.raridade === 'mitica'}" data-status="bloqueado" title="${html(name)} · Ver detalhes">
+        const brilho = brilhoRecompensa(reward, cor);
+        const corNome = !brilho && ['#ffb030', '#b46bff'].includes(cor) ? cor : null;
+        return `<button class="reward" data-reward="${track.id}:${i}" data-exclusive="${!!reward.maestria}"${brilho ? ` data-glow="${brilho}"` : ''} data-status="bloqueado" title="${html(name)} · Ver detalhes">
           ${art(reward.arte)}<span class="short"${corNome ? ` style="color:${corNome}"` : ''}>${html(name)}</span><small>${up ? `<b>${up}</b> · ` : ''}<span data-reward-status>🔒</span></small></button>`;
       }).join('')}</section>`).join('');
   $('#destaques').innerHTML = `
