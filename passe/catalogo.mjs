@@ -227,8 +227,9 @@ async function ligarCompras(catalog, checkout, atualizarAbates) {
 
 const calibresPasse = [
   '9mm', '.45', '.50', '5.56', '7.62', 'cartucho', 'combustível',
-  'virote', 'granada', 'Célula de Energia', '12.7mm Rifle',
+  'virote', 'granada', 'Célula de Energia', '12.7mm Rifle', '10 Gauge',
 ];
+const nomeCalibre = calibre => calibre === '10 Gauge' ? 'Calibre 10 (10 Gauge)' : calibre;
 
 function ligarRecompensas(catalog, checkout) {
   const todos = $('#resgatar-tudo');
@@ -266,10 +267,10 @@ function ligarRecompensas(catalog, checkout) {
   }
 
   function seletorCalibre(name, label, escolhido) {
-    if (escolhido) return `<p>${html(label)}: ${html(escolhido)}</p><input type="hidden" name="${name}" value="${html(escolhido)}">`;
+    if (escolhido) return `<p>${html(label)}: ${html(nomeCalibre(escolhido))}</p><input type="hidden" name="${name}" value="${html(escolhido)}">`;
     return `<label>${html(label)} <select name="${name}" required>
       <option value="">Escolha um calibre</option>
-      ${calibresPasse.map(calibre => `<option value="${html(calibre)}">${html(calibre)}</option>`).join('')}
+      ${calibresPasse.map(calibre => `<option value="${html(calibre)}">${html(nomeCalibre(calibre))}</option>`).join('')}
     </select></label>`;
   }
 

@@ -13,7 +13,7 @@ const AMMO = {
   "5.56":        { box: 30, price: 40 },
   "7.62":        { box: 20, price: 40 },
   "cartucho":    { box: 8,  price: 26 },
-  "10 Gauge":    { box: 24, price: 0, name: "Calibre 10 (10 Gauge)", giftOnly: true },
+  "10 Gauge":    { box: 24, price: 0, name: "Calibre 10 (10 Gauge)" },
   "combustível": { box: 60, price: 45 },
   "virote":      { box: 6,  price: 30 },
   "granada":     { box: 4,  price: 120, name: "Explosivo Granada" },

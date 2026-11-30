@@ -1441,7 +1441,7 @@ function drawStash() {
 const AMMO_PACK_SIZE = 999;
 // preço do pacote de 999 balas, por calibre (dinheiro da mochila)
 const AMMO_PACK_PRICES = { "9mm": 6000, ".45": 8000, "cartucho": 9000, "5.56": 12000, "7.62": 14000, ".50": 18000,
-  "combustível": 10000, "virote": 16000, "granada": 60000, "Célula de Energia": 14000, "12.7mm Rifle": 18000 };
+  "combustível": 10000, "virote": 16000, "granada": 60000, "Célula de Energia": 14000, "12.7mm Rifle": 18000, "10 Gauge": 20999 };
 function ammoPackPrice(type) { return AMMO_PACK_PRICES[type] || 14000; }
 const AMMO_PACK_PRICE = 14000;   // legado (valor de referência)
 const CAT_ORDER = { pistols: 0, machinegun: 1, shotguns: 2, rifles: 3, melee: 4 };
