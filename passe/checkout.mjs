@@ -90,6 +90,15 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
       }
     },
     abates,
+    async ranking() {
+      if (!client) throw new Error('Serviço indisponível.');
+      const { data: { session } } = await client.auth.getSession();
+      const origem = session ? client : sessaoJogo() ? progressoJogo : null;
+      if (!origem) return null;
+      const { data, error } = await origem.rpc('fm_passe_ranking');
+      if (error) throw error;
+      return data;
+    },
     contaDaPartida: !!aba,
     async entrar(email, password) {
       const { error } = await client.auth.signInWithPassword({ email, password });
