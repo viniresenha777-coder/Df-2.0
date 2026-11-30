@@ -1,4 +1,5 @@
 import { criarCheckout } from './checkout.mjs';
+import { ligarTooltips, htmlDetalhes } from './item-tooltip.mjs';
 import { ligarRanking } from './ranking.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -346,7 +347,7 @@ function render(catalog, recompensas, atualizarAbates) {
       ${reward.melhorias ? `<dt>Melhorias</dt><dd>${reward.melhorias.join('.')}</dd>` : ''}
       ${reward.maestria ? `<dt>Maestria</dt><dd>${br(reward.maestria)} abates com o próprio exemplar</dd>` : ''}
       ${reward.espacos ? `<dt>Mochila</dt><dd>+${reward.espacos} espaços · +${reward.velocidade}% velocidade</dd>` : ''}
-      </dl></div>${recompensas.controles(id, Number(index), reward)}`);
+      </dl>${htmlDetalhes(reward)}</div>${recompensas.controles(id, Number(index), reward)}`);
     recompensas.ligar(id, Number(index), atualizarAbates);
   });
 }
@@ -360,6 +361,7 @@ try {
   const recompensas = ligarRecompensas(catalog, checkout);
   const atualizarAbates = ligarAbates(catalog, checkout, recompensas.atualizar);
   render(catalog, recompensas, atualizarAbates);
+  ligarTooltips(catalog);
   void ligarCompras(catalog, checkout, atualizarAbates);
 } catch {
   $('#status').textContent = 'Não foi possível carregar o Passe. Atualize a página para tentar novamente.';
