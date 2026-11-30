@@ -8,7 +8,7 @@
 const fmChat = (() => {
   const MAX_LINES = 60, SHOW_MS = 12000, FADE_MS = 2000;
   let box = null, log = null, input = null, open = false, started = false, channel = null;
-  let rendered = -1, wasOpen = false;
+  let rendered = -1, wasOpen = false, entradaSolicitada = false;
   const lines = [];
   const db = () => fmCloud.socialClient();
 
@@ -43,7 +43,8 @@ const fmChat = (() => {
   function add(m, mine) {
     if (!m || typeof m.texto !== "string") return;
     if (m.id != null && lines.some((l) => l.id === m.id)) return;
-    lines.push({ id: m.id, name: String(m.nome || ""), text: m.texto, at: performance.now(), mine: !!mine, sys: !!m.sys, alerta: !!m.alerta });
+    const honor = m.tipo === "entrada_passe";
+    lines.push({ id: m.id, name: String(m.nome || ""), text: m.texto, at: performance.now(), mine: !!mine, sys: !!m.sys || honor, alerta: !!m.alerta, honor });
     while (lines.length > MAX_LINES) lines.shift();
     render(true);
   }
@@ -59,7 +60,7 @@ const fmChat = (() => {
     if (!force && !open && !show.length && !log.childElementCount) return;
     log.replaceChildren(...show.map((l) => {
       const p = document.createElement("div");
-      p.className = "fm-chat-line" + (l.sys ? " sys" : "") + (l.alerta ? " alerta" : "");
+      p.className = "fm-chat-line" + (l.sys ? " sys" : "") + (l.alerta ? " alerta" : "") + (l.honor ? " honroso" : "");
       if (!l.sys) {
         const n = document.createElement("b");
         n.textContent = l.name + ": ";
@@ -80,7 +81,7 @@ const fmChat = (() => {
     started = true;
     build();
     try {
-      const { data, error } = await db().from("fm_chat").select("id,nome,texto,criado_em,jogador")
+      const { data, error } = await db().from("fm_chat").select("*")
         .order("criado_em", { ascending: false }).limit(30);
       if (error) throw error;
       const me = fmCloud.userId();
@@ -89,10 +90,25 @@ const fmChat = (() => {
       channel = db().channel("fm-chat-global")
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "fm_chat" },
           (ev) => add(ev.new, ev.new && ev.new.jogador === fmCloud.userId()))
-        .subscribe();
+        .subscribe((status) => {
+          if (status === "SUBSCRIBED" && !entradaSolicitada) {
+            entradaSolicitada = true;
+            announcePassEntry();
+          }
+        });
     } catch (err) {
       console.warn("Chat indisponível:", err);
       started = false;
+    }
+  }
+
+  async function announcePassEntry() {
+    try {
+      const { data, error } = await db().rpc("fm_chat_entrada_passe");
+      if (error && error.code !== "PGRST202") console.warn("Aviso de entrada do passe indisponível:", error);
+      if (data?.tipo === "entrada_passe") add(data, true);
+    } catch (error) {
+      console.warn("Aviso de entrada do passe indisponível:", error);
     }
   }
 
