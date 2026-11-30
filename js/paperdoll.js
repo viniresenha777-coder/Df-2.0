@@ -951,7 +951,8 @@ function fmBalãoDetalhes(it) {
         if (obj.semTroca || gift?.transferivel === false || (save.vestSemTroca || []).includes(obj.i)) add("(Não transferível)", "#ff9a7a");
         add("Proteção: " + vestText(vest, up), "#8bed92");
       }
-      add(`Durabilidade atual: ${Math.round(dur)}%`, "#d6c58b");
+      const condition = vestDurDisplay(key, dur);
+      add(`Durabilidade: ${condition.text}`, condition.color);
     } else if (kind === "clothing") {
       add("Tipo: " + (obj.kind === "pack" ? "mochila" : "roupa"), "#8bc9f5");
       if (obj.kind === "pack") {

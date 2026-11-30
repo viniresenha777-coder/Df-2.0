@@ -691,7 +691,12 @@ function drawPack() {
   // colete equipado (V troca entre os que você tem)
   const nv = save.vestsOwned.filter(Boolean).length;
   ctx.fillStyle = "rgba(0,0,0,0.35)"; rr(590, 508, 340, 42, 6); ctx.fill();
-  if (save.vest >= 0) { drawVestIcon(save.vest, 614, 529, 0.62); txt(`${vestDefinition(save.vest).name} · ${Math.round(vestDur())}%`, 640, 525, 13, vestDur() <= 25 ? "#e05a4a" : RARITY[vestDefinition(save.vest).rar].color, "left", true, 220); txt(vestText(vestDefinition(save.vest)), 640, 542, 10, "#a9a58f", "left", false, 280); }
+  if (save.vest >= 0) {
+    const condition = vestDurDisplay();
+    drawVestIcon(save.vest, 614, 529, 0.62);
+    txt(`${vestDefinition(save.vest).name} · ${condition.text}`, 640, 525, 13, condition.color, "left", true, 280);
+    txt(vestText(vestDefinition(save.vest)), 640, 542, 10, "#a9a58f", "left", false, 280);
+  }
   else txt("Sem colete", 604, 534, 13, "#6d6a58", "left", true);
   txt(`V: trocar (${nv})`, 922, 524, 10, "#ffd96a", "right", true);
   regClick(590, 508, 340, 42, cycleVest);
@@ -1660,8 +1665,9 @@ function drawCraft() {
   game.ctab = game.ctab || 0; game.ccur = game.ccur || 0; game.cstat = game.cstat || 0;
   menuFrame("Oficina", `Dinheiro: $${game.money}  ·  Nível ${player.level}  ·  materiais da mochila e do baú contam aqui`, "oficina_bg");
   if (save.vest >= 0) {
-    const vd = Math.round(vestDur()), c = repairCost();
-    btn(W - 270, 20, 230, 30, vd >= 100 ? `Colete ${vd}% (inteiro)` : `V: consertar colete ${vd}% · $${Math.max(1, c)}`, repairVest, vd < 100, vd >= 100);
+    const condition = vestDurDisplay(), c = repairCost();
+    btn(W - 276, 20, 236, 30, c ? `V: consertar · $${c}` : "Colete inteiro", repairVest, !!c, !c);
+    txt(condition.text, W - 158, 65, 12, condition.color, "center", true, 234);
   }
   ["Criar equipamentos", "Melhorar armas", "Melhorar coletes"].forEach((t, i) => {
     const x = 60 + i * 290, sel = game.ctab === i;

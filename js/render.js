@@ -2099,7 +2099,12 @@ function drawHUD() {
     hudT("★ EVENTO DE NATAL · BÔNUS PARA TODOS", 12, ny, 11, "#ffdb78", "left", true); ny += 15;
   }
   if (!compact) {
-    if (save.vest >= 0) { const vd = Math.round(vestDur()); hudT(`COLETE: ${vestDefinition(save.vest).name.toUpperCase()} ${vd}%${vd <= 0 ? " · QUEBRADO" : ""}`, 12, ny, 10, vd <= 25 ? "#e05a4a" : "#c9c4ad", "left", true); ny += 14; }
+    if (save.vest >= 0) {
+      const condition = vestDurDisplay();
+      hudT(`COLETE: ${vestDefinition(save.vest).name.toUpperCase()} · ${condition.text}`, 12, ny, 10, condition.color, "left", true);
+      hbar(12, ny + 4, 112, 4, condition.ratio, condition.color);
+      ny += 17;
+    }
     ny += 6;
     const RG = REGIONS[world.cell.tier], rc = RG.color === "#2a2a2e" ? "#9a9aa0" : RG.color;
     if (inSafe()) hudT("ÁREA SEGURA", 12, ny, 11, "#6fd06a", "left", true);

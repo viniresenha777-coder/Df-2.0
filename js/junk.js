@@ -139,10 +139,10 @@ function junkItems() {
     L.push({ kind: "implant", im, name: implantName(im), unit: implantSellPrice(im), qty: 1, rare: true, sub: "implante (não instalado)" });
   });
   const vestScrap = vestSellPrice;
-  VESTS.forEach((v, i) => { if (save.vestsOwned[i] && i !== save.vest) L.push({ kind: "vest", idx: i, name: v.name, unit: vestScrap(i), qty: 1, rare: v.rar >= 2, sub: `colete guardado · ${Math.round(vestDur(i))}%` }); });
+  VESTS.forEach((v, i) => { if (save.vestsOwned[i] && i !== save.vest) L.push({ kind: "vest", idx: i, name: v.name, unit: vestScrap(i), qty: 1, rare: v.rar >= 2, sub: vestDurDisplay(i).text }); });
   for (const gift of Object.values(save.giftVests)) {
     if (isPassVest(gift)) L.push({ kind: "vest", idx: gift.i, gift, name: vestDefinition(gift.i).name,
-      unit: vestScrap(gift.i), qty: 1, rare: true, sub: `colete guardado · ${Math.round(vestDur(gift.i))}%` });
+      unit: vestScrap(gift.i), qty: 1, rare: true, sub: vestDurDisplay(gift.i).text });
   }
   return L.filter(junkEntryAvailable);
 }
@@ -313,7 +313,7 @@ function drawJunk() {
     rowBox(lx, y, lw, rh - 4, sel, e.rare ? "#7a5a2a" : null);
     const col = e.kind === "weapon" ? rarColor(WDEF[e.it.id]) : e.kind === "vest" ? rarColor(vestDefinition(e.idx)) : e.rare ? "#ffd96a" : "#e5e0c8";
     txt(`${e.qty > 1 ? `${e.qty}x ` : ""}${e.name}`, lx + 10, y + 19, 13, col, "left", true, 260);
-    txt(e.sub, lx + 280, y + 19, 10, "#a9a58f", "left", false, 100);
+    txt(e.sub, lx + 280, y + 19, 10, e.kind === "vest" ? vestDurDisplay(e.idx).color : "#a9a58f", "left", false, 100);
     txt(`$${e.qty > 1 ? `${Math.round(e.unit * 100) / 100} un.` : Math.round(e.unit)}`, lx + lw - 10, y + 19, 12, "#8fd08a", "right", true);
     rowClick(lx, y, lw, rh - 4, sel, () => { game.jcur = i; }, () => askSell(e, 1));
   });

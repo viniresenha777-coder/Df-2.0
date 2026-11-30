@@ -109,12 +109,12 @@ function carExplode(c) {
 // ---------- Poças e nuvens (veneno, ácido, gás, fogo) ----------
 function addHazard(x, y, r, t, dps, kind) { game.hazards.push({ x, y, r, t, max: t, dps, kind, inside: game.inside || null }); if (game.hazards.length > 60) game.hazards.shift(); }
 function updateHazards(dt) {
-  const sec = dt / 1000, v = save.vest >= 0 ? vestDefinition(save.vest) : null, resist = 1 - ((v && v.acid) || 0) / 100;
+  const sec = dt / 1000;
   for (const h of game.hazards) {
     h.t -= dt;
     if (h.inside !== (game.inside || null)) continue;
     if (Math.hypot(player.x - h.x, player.y - h.y) < h.r) {
-      if (!adm.god) player.hp -= h.dps * sec * (h.kind === "fire" ? 1 : resist) * (1 - armorRed() * 0.5);
+      if (!adm.god) player.hp -= damageAfterVest(h.dps * sec, h.kind !== "fire", true);
       game.hurtT = Math.max(game.hurtT, 120);
     }
     if (h.kind === "fire") for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - h.x, z.y - h.y) < h.r + z.r) { z.burn = 1500; z.burnDps = Math.max(z.burnDps || 0, 25); }
@@ -686,7 +686,7 @@ function killZombie(z, passWeapon) {
   if (zt0.acidDeath && !z.boss) {
     addHazard(z.x, z.y, 60, 3000, toxicAcidDps(z.zone), "acid");
     acidSplash(z.x, z.y);
-    if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * 0.65 * vestAcidImpactFactor());
+    if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * 0.65, true);
   }
   if (z.bossId === "matriarca" || z.bossId === "pestilento") addHazard(z.x, z.y, 120, 8000, 15 + diffOf(z.zone) * 5, "acid");
   missionProgress("kill", 1); missionProgress("killcat", 1, curW().cat); missionProgress("killtype", 1, z.type);
@@ -743,12 +743,23 @@ function creeperAlarm(z, list, dt, distance) {
     if (other.hp > 0 && !ZTYPES[other.type].screams && Math.hypot(other.x - z.x, other.y - z.y) <= SCREAM_RADIUS) alertZombie(other);
   }
 }
-function damagePlayer(dmg) {
+function damageAfterVest(raw, acid = false, hazard = false) {
+  if (!Number.isFinite(raw) || raw <= 0) return 0;
+  const scale = hazard ? .5 : 1;
+  const unarmored = 1 - armorRed(false) * scale;
+  if (!vestEff()) return raw * unarmored;
+  const vest = vestDefinition(save.vest);
+  const acidFactor = acid && (hazard || vest.acidOnHit) ? 1 - (vest.acid || 0) / 100 : 1;
+  const ownProtection = 1 - (1 - vestArmorProtection(vest) * scale) * acidFactor;
+  const armored = (1 - armorRed(true) * scale) * acidFactor;
+  const covered = wearVest(raw * ownProtection);
+  return raw * (covered * armored + (1 - covered) * unarmored);
+}
+function damagePlayer(dmg, acid = false) {
   if (adm.god || performance.now() < (player.defyUntil || 0)) return;
   // Teto por ataque evita morte instantânea mesmo na Zona Morta.
-  const d = Math.min(dmg * (1 - armorRed()), Math.max(6, player.maxHp * 0.28));
+  const d = Math.min(damageAfterVest(dmg, acid), Math.max(6, player.maxHp * 0.28));
   player.hp -= d;
-  wearVest(d);
   game.hurtT = 350; game.shake = Math.min(12, game.shake + 3 + d * 0.15);
   sfx.hurt();
   bloodSpray(player.x, player.y, Math.random() * 6.283, 4);
@@ -827,7 +838,7 @@ function updateSpits(dt, k) {
   for (const s of game.spits) {
     s.x += s.vx * k; s.y += s.vy * k; s.life -= dt;
     if (blocked(s.x, s.y)) { s.life = 0; acidSplash(s.x, s.y); continue; }
-    if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg * vestAcidImpactFactor()); addInfection(null, 0.6); acidSplash(s.x, s.y); }
+    if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg, true); addInfection(null, 0.6); acidSplash(s.x, s.y); }
   }
   game.spits = game.spits.filter((s) => s.life > 0);
 }

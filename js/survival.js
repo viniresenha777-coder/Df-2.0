@@ -119,28 +119,43 @@ function spendAmmo(t, n) {
 function addAmmo(t, n) { const take = Math.max(0, Math.min(n, ammoRoom(t))); player.reserve[t] = (player.reserve[t] || 0) + take; return take; }
 
 // ---------- Durabilidade dos coletes ----------
-function vestDur(i) { i = i == null ? save.vest : i; if (i < 0) return 0; const d = save.vestDur && save.vestDur[i]; return d == null ? 100 : d; }
-function vestEff() { const d = vestDur(); return d >= 50 ? 1 : d / 50; } // abaixo de 50% protege menos; quebrado não protege
-function wearVest(dmg) {
-  if (save.vest < 0 || adm.god) return;
-  save.vestDur = save.vestDur || {};
-  const before = vestDur();
-  const after = Math.max(0, before - dmg * 0.12 * (1 + profVal("vestWear")) * 100 / vestMaxDur(save.vest));
-  save.vestDur[save.vest] = after;
-  if (before > 25 && after <= 25) toast(`${vestDefinition(save.vest).name} está quebrando (${Math.round(after)}%) · conserte na oficina`);
-  if (before > 0 && after <= 0) { toast(`${vestDefinition(save.vest).name} quebrou! Não protege mais`); recalcImplants(); }
+function vestCondition(value) {
+  return typeof value === "number" && Number.isFinite(value) ? clamp(value, 0, 100) : 100;
 }
-// base do conserto: preço em dinheiro; coletes de créditos usam o preço de melhoria (ou 500 por crédito)
-function repairBase(v) { return v.price || v.upCost || (v.credits || 0) * 50; }
-function repairCost() { if (save.vest < 0) return 0; return Math.round((100 - vestDur()) / 100 * repairBase(vestDefinition(save.vest)) * 0.3 * (1 - profVal("repair")) + 0.4); }
+function vestDur(i = save.vest) { return i < 0 ? 0 : vestCondition(save.vestDur?.[i]); }
+function vestEff() { return vestDur() > 0 ? 1 : 0; }
+function vestDurDisplay(i = save.vest, condition = vestDur(i)) {
+  const max = vestMaxDur(i), ratio = vestCondition(condition) / 100;
+  const points = ratio >= 1 ? max : ratio > 0 ? clamp(Math.round(ratio * max), 1, max - 1) : 0;
+  const color = ratio > .75 ? "#8bed92" : ratio >= .50 ? "#ffda65" : ratio >= .25 ? "#ffad59" : "#ff6b61";
+  return { text: `${points}/${max}${points ? "" : " — QUEBRADO"}`, color, ratio };
+}
+// A condição continua percentual no save e no Mercado Negro, com precisão decimal.
+function wearVest(absorbed) {
+  const i = save.vest, before = vestDur(i);
+  if (before === 0 || absorbed <= 0 || adm.god) return before > 0 ? 1 : 0;
+  const max = vestMaxDur(i), remaining = before / 100 * max;
+  const wear = absorbed * (1 + profVal("vestWear"));
+  const after = wear >= remaining - 1e-9 ? 0 : (remaining - wear) / max * 100;
+  save.vestDur = save.vestDur || {};
+  save.vestDur[i] = after;
+  if (after === 0) { toast(`${vestDefinition(i).name} quebrou! Não protege mais`); recalcImplants(); }
+  else if (before >= 25 && after < 25) toast(`${vestDefinition(i).name} está quebrando (${vestDurDisplay(i).text}) · conserte na oficina`);
+  return after > 0 ? 1 : clamp(remaining / wear, 0, 1);
+}
+function repairBase(v) { return v.price || (v.credits || 0) * 50 || RECIPES.find(r => VESTS[r.vest] === v)?.money || v.scrap || 1; }
+function repairCost() {
+  const v = vestDefinition(save.vest), missing = 1 - vestDur() / 100;
+  return v && missing > 0 ? Math.max(1, Math.round(missing * repairBase(v) * 0.3 * (1 - profVal("repair")))) : 0;
+}
 function repairVest() {
   if (save.vest < 0) { toast("Você não está usando colete"); return; }
   if (vestDur() >= 100) { toast("O colete já está inteiro"); return; }
   const need = vestDefinition(save.vest).repairLevel;
   if (need && player.level < need) { toast(`Só sobreviventes de nível ${need}+ conseguem consertar o ${vestDefinition(save.vest).name}`); return; }
-  const c = Math.max(1, repairCost());
+  const c = repairCost();
   if (game.money < c) { toast(`O conserto custa $${c} (dinheiro da mochila)`); return; }
-  game.money -= c; logMoney("Conserto", "colete", -c); save.vestDur[save.vest] = 100; persist(); recalcImplants(); sfx.buy();
+  game.money -= c; logMoney("Conserto", "colete", -c); (save.vestDur ??= {})[save.vest] = 100; persist(); recalcImplants(); sfx.buy();
   toast(`${vestDefinition(save.vest).name} consertado por $${c}`);
 }
 

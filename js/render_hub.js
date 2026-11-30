@@ -395,10 +395,10 @@ function drawHubPanel(natal) {
   stat("Sede", `${Math.round(player.thirst)} / 100`, "#4aa3df", 208);
   stat("Vida", `${Math.round(player.hp)} / ${Math.round(player.maxHp)}`, "#6fd06a", 248);
   if (save.vest >= 0) {
-    const vd = Math.round(vestDur()), hov = mouse.x >= sx - 45 && mouse.x <= sx + 45 && mouse.y >= 276 && mouse.y <= 310;
-    stat("Colete", `${vd}%`, vd < 100 ? (hov ? "#ffd96a" : "#e0a040") : "#c9c4ad", 288);
-    if (vd < 100) {
-      shadowTxt(`consertar $${Math.max(1, repairCost())}`, sx, 318, 10, hov ? "#ffd96a" : "#a9a58f", "center", true, 90);
+    const condition = vestDurDisplay(), hov = mouse.x >= sx - 45 && mouse.x <= sx + 45 && mouse.y >= 276 && mouse.y <= 310;
+    stat("Colete", condition.text, condition.color, 288);
+    if (condition.ratio < 1) {
+      shadowTxt(`consertar $${repairCost()}`, sx, 318, 10, hov ? "#ffd96a" : "#a9a58f", "center", true, 90);
       regClick(sx - 45, 276, 90, 46, repairVest);
     }
   }

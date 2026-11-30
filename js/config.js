@@ -123,23 +123,23 @@ const NOISE_R = 700, SIGHT_R = 90;
 // price = dinheiro na loja · credits = só com créditos · craft = só na oficina
 // acid = % menos dano de ácido/veneno · stealth = % de chance extra de não ser visto · hp = vida extra
 const VESTS = [
-  { name: "Colete Militar",                 armor: 6,  price: 8000,   color: "#4a5a3a", rar: 0 },
-  { name: "Armadura Tática",                armor: 10, price: 20000,   color: "#2a2c30", rar: 0 },
-  { name: "Colete Reforçado",               armor: 14, price: 45000,  color: "#8a6a45", rar: 1, slow: 3 },
-  { name: "Armadura de Assalto",            armor: 18, price: 90000,  color: "#8a2a2a", rar: 1 },
-  { name: "Armadura de Combate Pesada",     armor: 24, price: 160000,  color: "#2f4a6a", rar: 2, slow: 8 },
-  { name: "Armadura Tática do Deserto",     armor: 22, price: 240000,  color: "#a08458", rar: 2, acid: 40 },
-  { name: "Armadura de Combate Urbano",     armor: 22, price: 320000, color: "#3a3a3e", rar: 2, stealth: 20 },
-  { name: "Armadura de Segurança de Elite", armor: 30, credits: 900, color: "#2a2a2c", rar: 3, hp: 15 },
-  { name: "Armadura Tática Avançada",       armor: 34, credits: 900, color: "#7a6a4a", rar: 3 },
-  { name: "Armadura de Assalto Pesada",     armor: 45, craft: true,  color: "#3a4a32", rar: 4, slow: 6, hp: 25, acid: 25 },
-  // Colete de Natal (modelo 3D próprio). dur = durabilidade em pontos (os outros têm 100) ·
+  { name: "Colete Militar", dur: 50,                 armor: 6,  price: 8000,   color: "#4a5a3a", rar: 0 },
+  { name: "Armadura Tática", dur: 75,                armor: 10, price: 20000,   color: "#2a2c30", rar: 0 },
+  { name: "Colete Reforçado", dur: 100,               armor: 14, price: 45000,  color: "#8a6a45", rar: 1, slow: 3 },
+  { name: "Armadura de Assalto", dur: 140,            armor: 18, price: 90000,  color: "#8a2a2a", rar: 1 },
+  { name: "Armadura de Combate Pesada", dur: 190,     armor: 24, price: 160000,  color: "#2f4a6a", rar: 2, slow: 8 },
+  { name: "Armadura Tática do Deserto", dur: 230,     armor: 22, price: 240000,  color: "#a08458", rar: 2, acid: 40 },
+  { name: "Armadura de Combate Urbano", dur: 260,     armor: 22, price: 320000, color: "#3a3a3e", rar: 2, stealth: 20 },
+  { name: "Armadura de Segurança de Elite", dur: 320, armor: 30, credits: 900, color: "#2a2a2c", rar: 3, hp: 15 },
+  { name: "Armadura Tática Avançada", dur: 380,       armor: 34, credits: 900, color: "#7a6a4a", rar: 3 },
+  { name: "Armadura de Assalto Pesada", dur: 500,     armor: 45, craft: true,  color: "#3a4a32", rar: 4, slow: 6, hp: 25, acid: 25 },
+  // Colete de Natal (modelo 3D próprio). dur = durabilidade máxima em pontos ·
   // creditsVip = preço para VIP (Membros Gold) · repairLevel = nível mínimo para consertar ·
   // scrap = valor-base no Ferro Velho antes das melhorias
   { name: "Colete Tático Natalino",         armor: 75, credits: 3500, color: "#8a1f1f", rar: 4,
-    dur: 350, scrap: 128250,
+    dur: 650, scrap: 128250,
     wear: "cl_colete_natal" },
-  { name: "Colete Corrupted", armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
+  { name: "Colete Corrupted", dur: 900, armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
     passUpgrades: { armor: 24, speed: 24 },
     color: "#322324", rar: 4, rarity: { name: "Mítica", color: "#fa60dd" },
     passOnly: true, hiddenWear: true, armorCap: 0.95, acidOnHit: true, art: "vest-corrupted.png" }
@@ -155,15 +155,11 @@ function isPassVest(item) {
 function vestVisible() {
   return save.vest >= 0 && !vestDefinition(save.vest)?.hiddenWear;
 }
-function vestAcidImpactFactor() {
-  const vest = vestDefinition(save.vest);
-  return vest?.acidOnHit ? 1 - vest.acid / 100 : 1;
-}
 function vestWearLayer() {
   const v = save.vest >= 0 ? vestDefinition(save.vest) : null;
   return v && v.wear && save.vestShow !== false ? v.wear : null;
 }
-// quantos pontos de durabilidade o colete tem (100 nos antigos)
+// Capacidade em pontos, independente da conservação percentual do save.
 function vestMaxDur(i) { return (vestDefinition(i) && vestDefinition(i).dur) || 100; }
 // preço em créditos (VIP paga o preço de membro quando existe)
 function vestCredits(v) { return v.creditsVip && typeof vipActive === "function" && vipActive() ? v.creditsVip : v.credits; }

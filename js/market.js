@@ -21,7 +21,7 @@ function marketItemName(item) {
   if (item.kind === "weapon" && WDEF[item.id]) return instName(item);
   if (item.kind === "mat" && MATS[item.id]) return `${item.qty}× ${MATS[item.id].name}`;
   if (item.kind === "ammo") return `${item.qty}× Munição ${item.id}`;
-  if (item.kind === "vest" && VESTS[item.id]) return `${VESTS[item.id].name} · ${Math.round(item.dur ?? 100)}%`;
+  if (item.kind === "vest" && VESTS[item.id]) return `${VESTS[item.id].name} · ${vestDurDisplay(item.id, item.dur ?? 100).text}`;
   if (item.kind === "implant" && IMP[item.id]) return implantName(item);
   if (item.kind === "food" && FOOD_Q[item.id]) return `${item.qty}× ${FOOD_Q[item.id].name}`;
   if (Object.hasOwn(MARKET_SUPPLIES, item.kind)) return `${item.qty}× ${MARKET_SUPPLIES[item.kind]}`;
@@ -166,7 +166,7 @@ function marketRefPrices(item) {
       if (im.price > 0 && !im.kitOnly && !im.craftOnly) { R.shop = im.price * CREDIT_PRICE; R.shopTxt = `${im.price.toLocaleString("pt-BR")} créditos`; }
     } else if (item.kind === "vest" && VESTS[item.id]) {
       const v = VESTS[item.id];
-      R.scrap = vestSellPrice(item.id);
+      R.scrap = vestSellPrice(item.id, item.dur ?? 100, item.upgrades);
       if (v.price) R.shop = v.price;
       else if (v.credits) { R.shop = v.credits * CREDIT_PRICE; R.shopTxt = `${v.credits.toLocaleString("pt-BR")} créditos`; }
     } else if (item.kind === "mat" && MATS[item.id]) {
@@ -273,7 +273,8 @@ function drawMarket() {
     const published = market.tab !== "vender";
     ctx.fillStyle = UI_GLASS ? "rgba(20,19,14,0.78)" : "#27251e";
     ctx.fillRect(60, y, W - 120, 40);
-    txt(marketItemName(row.item), 78, y + 25, 15, "#f2eedc", "left", true, published ? W / 2 - 160 : W - 390);
+    const condition = row.item.kind === "vest" ? vestDurDisplay(row.item.id, row.item.dur ?? 100) : null;
+    txt(marketItemName(row.item), 78, y + 25, 15, condition?.color || "#f2eedc", "left", true, published ? W / 2 - 160 : W - 390);
     if (published) {
       const x = W / 2 - 64, canInspect = !!(row.vendedor && row.id) && !locked && !market.filterOpen;
       const hover = canInspect && mouse.x >= x && mouse.x <= x + 156 && mouse.y >= y + 5 && mouse.y <= y + 35;

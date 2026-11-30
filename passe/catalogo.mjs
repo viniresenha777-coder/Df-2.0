@@ -1,5 +1,5 @@
 import { criarCheckout } from './checkout.mjs';
-import { ligarTooltips, htmlDetalhes, detalhesItem, brilhoRecompensa } from './item-tooltip.mjs?v=20261130-perfuracao';
+import { ligarTooltips, htmlDetalhes, detalhesItem, brilhoRecompensa } from './item-tooltip.mjs?v=20261130-coletes';
 import { ligarRanking } from './ranking.mjs';
 
 const $ = selector => document.querySelector(selector);

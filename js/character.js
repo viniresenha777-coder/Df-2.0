@@ -242,15 +242,15 @@ function xpNeed(level) {
 }
 function A(id) { return player.attrs[id]; }
 // Vest and implant protection stack additively; attribute armor remains a separate layer.
-function equipmentProtection() {
-  const vest = save.vest >= 0 ? (vestDefinition(save.vest).armor + vestUpgrade().armor) * vestEff() : 0;
-  return Math.max(-50, Math.min(95, vest + (player.fx.thick || 0)));
+function vestArmorProtection(vest = vestDefinition(save.vest)) {
+  return vest ? Math.min(vest.armorCap ?? .95, (vest.armor + vestUpgrade().armor) / 100) : 0;
 }
 function trindadeActive() { return (save.trindadeUntil || 0) > fmWorld.nowMs(); }
-function armorRed() {
+function armorRed(withVest = vestEff() > 0) {
   const a = A("armor") / (A("armor") + 150);
-  const vest = save.vest >= 0 ? vestDefinition(save.vest) : null;
-  const baseline = Math.min(vest?.armorCap ?? 0.78, 1 - (1 - a) * (1 - equipmentProtection() / 100));
+  const vest = withVest ? vestDefinition(save.vest) : null;
+  const equipment = clamp(vestArmorProtection(vest) + (player.fx.thick || 0) / 100, -.5, .95);
+  const baseline = Math.min(vest?.armorCap ?? 0.78, 1 - (1 - a) * (1 - equipment));
   const boosted = baseline * (trindadeActive() ? 1.35 : 1);
   // Urso de Ferro tem teto próprio de 80% de redução total.
   return Math.min(vest?.armorCap ?? (player.flags.jugger ? 0.8 : 0.95), boosted);

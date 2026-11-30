@@ -661,7 +661,13 @@ function drawPlayerInspection() {
   txt(bankMoney(data.banco), 862, 373, 19, "#a5d27a", "right", true, 240);
   txt("ROUPA E EQUIPAMENTO", 414, 406, 14, "#e5e0c8", "left", true);
   const pieces = CLOTHING_KINDS.map(kind => clothingGet(kind, clothes)?.name).filter(Boolean);
-  if (vest) pieces.push(vest.name);
+  if (vest) {
+    const dur = data.colete_durabilidade;
+    const condition = Number.isFinite(dur) ? vestDurDisplay(data.colete, dur) : null;
+    txt(vest.name, 414, 518, 13, "#d9d0b9", "left", true, 280);
+    txt(condition?.text || "Durabilidade indisponível", 862, 518, 12, condition?.color || "#a9a58f", "right", true, 165);
+    if (condition) hbar(746, 522, 116, 4, condition.ratio, condition.color);
+  }
   if (!pieces.length) txt("Nenhuma peça equipada", 414, 432, 14, "#a9a58f");
   pieces.forEach((name, i) => txt(name, 414 + (i % 2) * 225, 432 + Math.floor(i / 2) * 24, 14, "#d9d0b9", "left", false, 217));
   hint(current.from === "market" ? "Esc volta para o Mercado Negro" : "Esc volta para a lista de jogadores");

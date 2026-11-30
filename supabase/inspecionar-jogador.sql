@@ -17,8 +17,12 @@ as $$
                where (partida.progresso #>> array['clothing', peca]) ~ '^[a-z0-9_]{1,48}$'), '{}'::jsonb),
     'colete', case when partida.progresso->>'vest' ~ '^[0-9]{1,8}$'
       then case when (partida.progresso->>'vest')::integer < 11 then (partida.progresso->>'vest')::integer
-           when (partida.progresso #>> array['giftVests', partida.progresso->>'vest', 'id']) ~ '^([0-9]|10)$'
+           when (partida.progresso #>> array['giftVests', partida.progresso->>'vest', 'id']) ~ '^([0-9]|10|11)$'
            then (partida.progresso #>> array['giftVests', partida.progresso->>'vest', 'id'])::integer end end,
+    'colete_durabilidade', case
+      when jsonb_typeof(partida.progresso #> array['vestDur', partida.progresso->>'vest']) = 'number'
+      then greatest(0, least(100, (partida.progresso #>> array['vestDur', partida.progresso->>'vest'])::numeric))
+      when partida.progresso->>'vest' ~ '^[0-9]{1,8}$' then 100 end,
     'mostrar_colete', partida.progresso->'vestShow' is distinct from 'false'::jsonb
   )
   from public.fm_perfis as perfil
