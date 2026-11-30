@@ -113,3 +113,11 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
 .ranking-passe li[data-posicao="1"] .ranking-posicao { color:#ffdb65; }
 .ranking-passe li[data-posicao="2"] .ranking-posicao { color:#d5d7dc; }
 .ranking-passe li[data-posicao="3"] .ranking-posicao { color:#da9a63; }
+
+/* Balão de detalhes do inventário, sem interceptar cliques no passe. */
+#pass-item-tooltip { position:fixed; z-index:1000; pointer-events:none; width:max-content; max-width:min(330px,calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:hidden; background:rgba(7,9,8,.97); border:1px solid #ad8752; padding:10px 12px; box-shadow:0 4px 18px #000b; }
+#pass-item-tooltip[hidden] { display:none; }
+.pass-item-stats { font:600 13px/1.45 system-ui,sans-serif; color:#eee1d2; overflow-wrap:anywhere; }
+.pass-item-title { display:block; font-size:16px; line-height:1.25; margin-bottom:6px; }
+.pass-stat.blue { color:#8bc9f5; }.pass-stat.green { color:#8bed92; }.pass-stat.gold { color:#f4c44d; }.pass-stat.orange { color:#ff9a7a; }
+.details .pass-item-stats { border:1px solid #ad8752; background:#090a08; padding:12px; margin:0 0 14px; }
