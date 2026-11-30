@@ -104,3 +104,12 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
 .ranking-passe .ranking-posicao { color:#c8aa77; font-size:1.05cqw; font-weight:800; text-align:center; }
 .ranking-passe li[data-posicao="1"] { background:#af80231c; }
 .ranking-passe > small { font-size:.65cqw; line-height:1.3; text-align:center; color:#b5a383; overflow-wrap:anywhere; }
+
+.ranking-passe #ranking-passe-temporada { text-transform:uppercase; font-size:.69cqw; letter-spacing:.035em; }
+.ranking-passe .ranking-tipos { display:block; font-size:.66cqw; line-height:1.35; margin:.22cqw 0; color:#c4ac80; overflow-wrap:anywhere; }
+.ranking-passe .ranking-tipo.pobre { color:#e1b48c; }
+.ranking-passe .ranking-tipo.emergente { color:#ffdb65; }
+.ranking-passe .ranking-tipo.black { color:#ff987c; }
+.ranking-passe li[data-posicao="1"] .ranking-posicao { color:#ffdb65; }
+.ranking-passe li[data-posicao="2"] .ranking-posicao { color:#d5d7dc; }
+.ranking-passe li[data-posicao="3"] .ranking-posicao { color:#da9a63; }
