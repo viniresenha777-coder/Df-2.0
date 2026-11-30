@@ -1,4 +1,5 @@
 import { criarCheckout } from './checkout.mjs';
+import { ligarRanking } from './ranking.mjs';
 
 const $ = selector => document.querySelector(selector);
 const br = value => Number(value).toLocaleString('pt-BR');
@@ -355,6 +356,7 @@ try {
   if (!response.ok) throw new Error('Catálogo indisponível');
   const catalog = await response.json();
   const checkout = criarCheckout();
+  ligarRanking(checkout);
   const recompensas = ligarRecompensas(catalog, checkout);
   const atualizarAbates = ligarAbates(catalog, checkout, recompensas.atualizar);
   render(catalog, recompensas, atualizarAbates);
