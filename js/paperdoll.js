@@ -158,6 +158,8 @@ function fmInvArrange(items) {
     } else if ((it.area === "pack" || it.area === "bag") && it.item && typeof it.item === "object") {
       if (!it.item.fmUiId) it.item.fmUiId = "i" + ++fmInvCounter + "_" + Math.random().toString(36).slice(2, 9);
       k = "obj:" + it.item.fmUiId;
+    } else if (it.type === "clothing" && it.item?.passInstance) {
+      k = "clothing:" + it.item.passInstance;
     } else {
       const id = it.item && (it.item.id !== undefined ? it.item.id : it.item.i);
       k = it.type + ":" + (id === undefined ? i : id);
@@ -190,6 +192,9 @@ function fmMoveAmmo(from, to) {
   const items = invPackEntries(),
     len = Math.max(items.length, invBackpackEnd());
   if (from < 0 || to < 0 || from >= len || to >= len) return;
+  const source = items[from], target = items[to];
+  if (source?.type === "ammo" && target?.type === "ammo" && source.item.t === target.item.t &&
+      target.item.n === AMMO_STACK) return;
   const arr = Array.from({ length: len }, (_, i) => (items[i] ? items[i].fmKey : null));
   [arr[from], arr[to]] = [arr[to], arr[from]];
   INV.fmInvOrder = arr;
@@ -228,11 +233,16 @@ function invPackEntries() {
     if (item.i !== save.vest) entries.push({ area: "vests", type: "vest", item });
   }
   CLOTHING_ITEMS.forEach(item => {
-    const equipped = save.clothing[item.kind] === item.id;
+    const equipped = save.clothing[item.kind] === item.id && !(item.kind === "pack" && save.passBackpackEquipped);
     // mochilas ficam no slot próprio e no Baú da Base; roupas guardadas no baú também saem daqui
-    if (!equipped && clothingOwned(item.id) && !save.vault.some((v) => v && v.kind === "clothing" && v.id === item.id))
+    if (!equipped && (item.kind === "pack" ? save.clothesOwned[item.id] === true : clothingOwned(item.id)) && !fmStashStoredClothing(item.id))
       entries.push({ area: "clothes-list", kind: item.kind, type: "clothing", item });
   });
+  for (const [passInstance, copy] of Object.entries(save.passBackpacks)) {
+    if (passInstance !== save.passBackpackEquipped)
+      entries.push({ area: "clothes-list", kind: "pack", type: "clothing",
+        item: { ...CLOTHING_BY_ID[copy.id], ...copy, passInstance } });
+  }
   player.bag.forEach((im, i) => entries.push({ area: "bag", i, type: "implant", item: im }));
   for (const id of ["food", "water", "med", "anti"]) {
     const n = Math.floor(Number(player[id]) || 0);
@@ -319,14 +329,19 @@ function invClick(z) {
 }
 
 function equipClothing(item) {
-  if (!item || CLOTHING_BY_ID[item.id] !== item || !CLOTHING_KINDS.includes(item.kind)) return;
-  if (fmStashStoredClothing(item.id)) { toast("Retire esta peça do Baú da Base antes de equipar."); return; }
-  if (!clothingOwned(item.id)) { toast(`Compre ${item.name} na Loja de Créditos (${CREDIT_CLOTHING[item.id].toLocaleString("pt-BR")} créditos)`); return; }
-  if (save.clothing[item.kind] === item.id) { unequipClothing(item.kind); return; }   // clicar de novo tira
+  const exemplar = item?.passInstance ?? null;
+  if (!item || (exemplar ? save.passBackpacks[exemplar]?.id !== item.id : CLOTHING_BY_ID[item.id] !== item) || !CLOTHING_KINDS.includes(item.kind)) return;
+  if (!exemplar && fmStashStoredClothing(item.id)) { toast("Retire esta peça do Baú da Base antes de equipar."); return; }
+  if (!exemplar && !clothingOwned(item.id)) { toast("Esta peça não está disponível no inventário."); return; }
+  if (save.clothing[item.kind] === item.id && (item.kind !== "pack" || save.passBackpackEquipped === exemplar)) {
+    unequipClothing(item.kind);
+    return;
+  }
   if (item.kind === "pack") {
     if (player.level < item.level) { toast("Disponível no nível " + item.level); return; }
     if (!fmCanChangeBackpack(item.slots)) { toast("Esvazie os slots excedentes primeiro."); return; }
-    if (save.clothing.pack) save.clothesOwned[save.clothing.pack] = true;
+    if (save.clothing.pack && !save.passBackpackEquipped) save.clothesOwned[save.clothing.pack] = true;
+    save.passBackpackEquipped = exemplar;
   }
   save.clothing[item.kind] = item.id;
   persist();
@@ -336,13 +351,17 @@ function unequipClothing(kind) {
   if (!CLOTHING_KINDS.includes(kind) || !save.clothing[kind]) return;
   if (kind === "pack") {
     if (!fmCanChangeBackpack(0)) { toast("Esvazie os slots extras antes de retirar a mochila."); return; }
-    save.clothesOwned[save.clothing.pack] = true;
+    if (!save.passBackpackEquipped) save.clothesOwned[save.clothing.pack] = true;
+    save.passBackpackEquipped = null;
   }
   save.clothing[kind] = null; persist();
   toast(CLOTHING_LABELS[kind] + " retirada");
 }
 function equippedClothingSlot(x, y, kind) {
-  const item = clothingGet(kind);
+  let item = clothingGet(kind);
+  if (item && kind === "pack" && save.passBackpackEquipped) {
+    item = { ...item, passInstance: save.passBackpackEquipped };
+  }
   slotBox(x, y, 58, 58, CLOTHING_LABELS[kind], {
     area: "clothes-slot", kind, type: "clothing", item
   });
@@ -387,7 +406,8 @@ function inventoryDiscardable(entry) {
   if (type === "weapon" || type === "mat") return player.pack.includes(item);
   if (type === "implant") return player.bag.includes(item);
   if (type === "vest") return save.giftVests[item.i] ? save.giftVests[item.i] === item : !!save.vestsOwned[item.i];
-  if (type === "clothing") return clothingOwned(item.id) && !fmStashStoredClothing(item.id);
+  if (type === "clothing") return item.passInstance ? save.passBackpacks[item.passInstance]?.id === item.id
+    : clothingOwned(item.id) && !fmStashStoredClothing(item.id);
   if (!Number.isInteger(item.n) || item.n <= 0) return false;
   if (type === "ammo") return Object.hasOwn(AMMO, item.t) && player.reserve[item.t] >= item.n;
   return type === "supply" && Object.hasOwn(SUPPLY, item.id) && player[item.id] === item.n;
@@ -426,7 +446,8 @@ function confirmInventoryDiscard(entry, amount) {
     delete save.vestDur[item.i];
     delete save.vestUpgrades[item.i];
   } else if (type === "clothing") {
-    save.clothesOwned[item.id] = false;
+    if (item.passInstance) delete save.passBackpacks[item.passInstance];
+    else save.clothesOwned[item.id] = false;
   } else if (type === "ammo") {
     spendAmmo(item.t, amount);
   } else if (type === "supply") {
@@ -643,8 +664,8 @@ function fmBagPanel(entries) {
 }
 function fmEquipVaultBackpack(bag) {
   const previous = save.clothing.pack;
-  if (bag.id === previous) return false;
-  const index = save.vault.findIndex((item) => item?.kind === "clothing" && item.id === bag.id);
+  if (bag.id === previous && !save.passBackpackEquipped) return false;
+  const index = save.vault.findIndex((item) => item?.kind === "clothing" && item.id === bag.id && !item.passInstance);
   if (index < 0) {
     toast("Esta mochila não está no Baú da Base.");
     return false;
@@ -658,9 +679,10 @@ function fmEquipVaultBackpack(bag) {
     return false;
   }
 
-  if (previous && !fmStashStoredClothing(previous)) save.vault[index] = { kind: "clothing", id: previous, fmVaultSlot: save.vault[index].fmVaultSlot };
+  if (previous && !save.passBackpackEquipped && !fmStashStoredClothing(previous)) save.vault[index] = { kind: "clothing", id: previous, fmVaultSlot: save.vault[index].fmVaultSlot };
   else save.vault.splice(index, 1);
   save.clothesOwned[bag.id] = true;
+  save.passBackpackEquipped = null;
   save.clothing.pack = bag.id;
   fmStashSave();
   toast(bag.name + " equipada");
@@ -683,14 +705,19 @@ function fmBagChooser() {
   ctx.stroke();
   txt("TROCAR MOCHILA", 711, 106, 13, "#ffd891", "left", true);
   btn(903, 89, 27, 22, "X", () => fmSetBagPicker(false));
-  const bags = fmBackpacks.filter(bag => bag.id !== save.clothing.pack && clothingOwned(bag.id));
+  const bags = fmBackpacks.filter(bag =>
+    (bag.id !== save.clothing.pack || save.passBackpackEquipped) &&
+    (save.clothesOwned[bag.id] === true || fmStashStoredClothing(bag.id)));
+  for (const [passInstance, copy] of Object.entries(save.passBackpacks)) {
+    if (passInstance !== save.passBackpackEquipped) bags.push({ ...CLOTHING_BY_ID[copy.id], passInstance });
+  }
   if (!bags.length) txt("Nenhuma outra mochila disponível.", 711, 137, 12, "#c6bca7", "left");
   bags.forEach((bag, i) => {
-    const stored = fmStashStoredClothing(bag.id);
-    btn(711, 120 + i * 26, 220, 23, `${bag.name} · ${stored ? "Baú" : "Inventário"}`, () => {
+    const stored = !bag.passInstance && fmStashStoredClothing(bag.id);
+    btn(711, 120 + i * 26, 220, 23, `${bag.name} · ${bag.passInstance ? "Passe" : stored ? "Baú" : "Inventário"}`, () => {
       if (stored) fmEquipVaultBackpack(bag);
       else equipClothing(bag);
-      if (save.clothing.pack === bag.id) fmSetBagPicker(false);
+      if (save.clothing.pack === bag.id && save.passBackpackEquipped === (bag.passInstance ?? null)) fmSetBagPicker(false);
     });
   });
 }
@@ -920,7 +947,8 @@ function fmBalãoDetalhes(it) {
         add("+" + obj.slots + " espaços de inventário", "#8bed92");
         add("-" + obj.speedPenalty + "% velocidade", "#e4dfd1");
         add("Nível mínimo: " + obj.level, "#d6c58b");
-        add(save.clothing.pack === obj.id ? "Clique para retirar" : "Clique para equipar", "#8bed92");
+        if (obj.passInstance) add("Recompensa do Passe", "#ffd891");
+        add(save.clothing.pack === obj.id && save.passBackpackEquipped === (obj.passInstance ?? null) ? "Clique para retirar" : "Clique para equipar", "#8bed92");
       } else {
         add("Peça: " + (CLOTHING_LABELS[obj.kind] || obj.kind || "equipamento"), "#e4dfd1");
         add("Clique para equipar", "#8bed92");

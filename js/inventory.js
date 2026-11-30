@@ -703,7 +703,7 @@ function myList() {
   return out;
 }
 function fmStashStoredClothing(id) {
-  return save.vault.some((v) => v && v.kind === "clothing" && v.id === id);
+  return save.vault.some((v) => v && v.kind === "clothing" && v.id === id && !v.passInstance);
 }
 function fmStashInventoryCapacity() {
   return fmBackpackBase(player.level);
@@ -712,7 +712,10 @@ function fmStashItemEquipped(entry) {
   if (entry.type === "weapon") return player.slots.includes(entry.item);
   if (entry.type === "implant") return save.installed.includes(entry.item);
   if (entry.type === "vest") return save.vest === entry.item.i;
-  return entry.type === "clothing" && save.clothing?.[entry.item.kind] === entry.item.id;
+  if (entry.type !== "clothing") return false;
+  if (entry.item.kind === "pack") return save.clothing.pack === entry.item.id &&
+    save.passBackpackEquipped === (entry.item.passInstance ?? null);
+  return save.clothing?.[entry.item.kind] === entry.item.id;
 }
 function fmStashEntries() {
   const out = invPackEntries().filter(entry => entry?.item && !(entry.type === "supply" && entry.item.id === "food"));
@@ -721,7 +724,7 @@ function fmStashEntries() {
     if (qty > 0) out.push({ area: "food", type: "food", item: { id, qty } });
   }
   return out.filter(
-    (entry) => !fmStashItemEquipped(entry) && !(entry.type === "clothing" && fmStashStoredClothing(entry.item.id)),
+    (entry) => !fmStashItemEquipped(entry) && !(entry.type === "clothing" && !entry.item.passInstance && fmStashStoredClothing(entry.item.id)),
   );
 }
 function fmStashItemTitle(it) {
@@ -776,6 +779,50 @@ function fmVaultLayout() {
 function fmVaultPin(slots) {
   slots.forEach((item, index) => { if (item) item.fmVaultSlot = index; });
 }
+function fmSameAmmoStack(a, b) {
+  return a?.kind === "ammo" && b?.kind === "ammo" && a.id === b.id;
+}
+function fmMergeAmmoStack(source, target) {
+  const moved = Math.min(source.qty, Math.max(0, AMMO_STACK - target.qty));
+  if (!moved) return;
+  const tokenQty = Math.min(moved, source.tokenQty || 0);
+  target.qty += moved;
+  target.tokenQty = (target.tokenQty || 0) + tokenQty;
+  source.qty -= moved;
+  source.tokenQty = (source.tokenQty || 0) - tokenQty;
+}
+function fmStashStoreAmmo({ t: id, n }, at) {
+  const qty = Math.min(AMMO_STACK, n, player.reserve[id] || 0);
+  if (qty <= 0) return;
+  const tokenQty = Math.min(qty, player.tokenAmmo[id] || 0);
+  const source = { kind: "ammo", id, qty, tokenQty };
+  const slots = fmVaultLayout();
+  if (fmSameAmmoStack(source, slots[at])) fmMergeAmmoStack(source, slots[at]);
+  if (source.qty && slots[at] !== null) {
+    for (const stack of slots) {
+      if (source.qty && fmSameAmmoStack(source, stack)) fmMergeAmmoStack(source, stack);
+    }
+  }
+  if (source.qty) {
+    const place = slots[at] === null ? at : slots.indexOf(null);
+    if (place >= 0) {
+      const item = { ...source };
+      slots[place] = item;
+      fmVaultPin(slots);
+      save.vault.push(item);
+      source.qty = source.tokenQty = 0;
+    }
+  }
+  const moved = qty - source.qty;
+  if (!moved) { toast("Sem espaço para guardar essa munição no baú."); return; }
+  player.reserve[id] -= moved;
+  player.tokenAmmo[id] = (player.tokenAmmo[id] || 0) - (tokenQty - source.tokenQty);
+  game.vside = 0;
+  game.vcur = Math.min(game.vcur, Math.max(0, fmStashEntries().length - 1));
+  const mensagem = "Guardado: " + fmStashItemTitle({ ...source, qty: moved });
+  if (game.fieldShelter && fieldShelterActive()) fieldShelterCheckpoint("depósito no baú pelo abrigo", mensagem);
+  else { fmStashSave(); toast(mensagem); }
+}
 function fmStashStore(at) {
   if (game.fieldShelter && fieldShelterActive() && (game.updateSaving || !fieldShelterClear(game.inside))) return;
   const sourceIndex = game.vcur | 0;
@@ -784,6 +831,7 @@ function fmStashStore(at) {
     toast("Escolha um item no inventário inferior.");
     return;
   }
+  if (z.type === "ammo") { fmStashStoreAmmo(z.item, at); return; }
   let obj = null,
     merge = null;
   if (z.type === "weapon" || z.type === "mat") {
@@ -797,11 +845,6 @@ function fmStashStore(at) {
           !!v.loot === !!obj.loot &&
           !!v.tokenBound === !!obj.tokenBound,
       );
-  } else if (z.type === "ammo") {
-    const id = z.item.t,
-      n = Math.min(Math.floor(z.item.n), Math.floor(player.reserve[id] || 0));
-    if (n <= 0) return;
-    obj = { kind: "ammo", id, qty: n, tokenQty: Math.min(n, Math.floor(player.tokenAmmo?.[id] || 0)) };
   } else if (z.type === "implant") {
     obj = { ...z.item, kind: "implant" };
   } else if (z.type === "vest") {
@@ -811,11 +854,14 @@ function fmStashStore(at) {
     obj = gift ? { ...gift, kind: "vest", dur: vestDur(id) } : { kind: "vest", id, dur: vestDur(id) };
   } else if (z.type === "clothing") {
     const item = z.item;
-    if (fmStashStoredClothing(item.id)) {
+    if (item.passInstance) {
+      const exemplar = save.passBackpacks[item.passInstance];
+      if (!exemplar) return;
+      obj = { ...exemplar, kind: "clothing", passInstance: item.passInstance };
+    } else if (fmStashStoredClothing(item.id)) {
       toast("Essa peça já está no baú.");
       return;
-    }
-    obj = { kind: "clothing", id: item.id };
+    } else obj = { kind: "clothing", id: item.id };
   } else if (z.type === "food") {
     const id = z.item.id,
       qty = Math.floor(player.foodQ?.[id] || 0);
@@ -840,9 +886,6 @@ function fmStashStore(at) {
     const index = player.pack.indexOf(z.item);
     if (index < 0) return;
     player.pack.splice(index, 1);
-  } else if (z.type === "ammo") {
-    player.reserve[obj.id] = Math.max(0, (player.reserve[obj.id] || 0) - obj.qty);
-    player.tokenAmmo[obj.id] = Math.max(0, (player.tokenAmmo[obj.id] || 0) - obj.tokenQty);
   } else if (z.type === "implant") {
     const index = player.bag.indexOf(z.item);
     if (index < 0) return;
@@ -859,6 +902,8 @@ function fmStashStore(at) {
     player.food = Math.max(0, (player.food || 0) - obj.qty);
   } else if (z.type === "supply") {
     player[obj.kind] = Math.max(0, (player[obj.kind] || 0) - obj.qty);
+  } else if (z.type === "clothing" && obj.passInstance) {
+    delete save.passBackpacks[obj.passInstance];
   }
   if (merge) merge.qty += obj.qty;
   else {
@@ -947,7 +992,11 @@ function fmStashWithdraw(index) {
     save.vestDur = save.vestDur || {};
   } else if (obj.kind === "clothing") {
     if (!CLOTHING_BY_ID[obj.id]) return;
-    if (CLOTHING_BY_ID[obj.id].kind === "pack") save.clothesOwned[obj.id] = true;
+    if (obj.passInstance) {
+      if (save.passBackpacks[obj.passInstance]) return;
+      const { id, passRelease, semTroca } = obj;
+      save.passBackpacks[obj.passInstance] = { id, passRelease, semTroca };
+    } else if (CLOTHING_BY_ID[obj.id].kind === "pack") save.clothesOwned[obj.id] = true;
   } else if (obj.kind === "food") {
     if (!["fresca", "comum", "podre"].includes(obj.id)) return;
     player.foodQ[obj.id] = (player.foodQ[obj.id] || 0) + obj.qty;
@@ -1067,7 +1116,7 @@ function fmStashStoredEntry(it) {
   if (["weapon", "mat", "implant"].includes(it.kind)) return { type: it.kind, item: it };
   if (it.kind === "ammo") return { type: "ammo", item: { t: it.id, n: it.qty } };
   if (it.kind === "vest") return { area: "vault", type: "vest", item: { ...it, i: it.id } };
-  if (it.kind === "clothing") return { type: "clothing", item: CLOTHING_BY_ID[it.id] };
+  if (it.kind === "clothing") return { type: "clothing", item: it.passInstance ? { ...CLOTHING_BY_ID[it.id], passInstance: it.passInstance } : CLOTHING_BY_ID[it.id] };
   if (["food", "water", "med", "anti"].includes(it.kind)) return { type: "supply", item: { id: it.kind, n: it.qty } };
 }
 function fmStashCellAt(x, y) {
@@ -1102,7 +1151,7 @@ function fmStashMouseUp(x, y) {
     if (["ammo", "vest", "food", "supply"].includes(current.type)) {
       const a = current.item, b = previous.item;
       if (a.id !== b.id || a.t !== b.t || a.i !== b.i || a.n !== b.n || a.qty !== b.qty) return;
-    } else if (current.item !== previous.item) return;
+    } else if (current.item !== previous.item && (!current.fmKey || current.fmKey !== previous.fmKey)) return;
   }
   if (!drag.moved) {
     fmStashSelect(source.side, source.index);
@@ -1138,7 +1187,19 @@ function fmStashSelect(side, index) {
   const slots = side === 1 ? fmVaultLayout() : null;
   const valid = side === 0 ? fmStashEntries()[index] : slots[index];
   if (cur?.side === 1 && side === 1 && cur.idx !== index && slots[cur.idx]) {
-    [slots[cur.idx], slots[index]] = [slots[index], slots[cur.idx]];
+    const source = slots[cur.idx];
+    if (fmSameAmmoStack(source, slots[index])) {
+      if (slots[index].qty >= AMMO_STACK) {
+        game.fmVaultSelection = null;
+        toast("Essa pilha já tem 1.200 munições.");
+        return;
+      }
+      fmMergeAmmoStack(source, slots[index]);
+      if (source.qty === 0) {
+        slots[cur.idx] = null;
+        save.vault.splice(save.vault.indexOf(source), 1);
+      }
+    } else [slots[cur.idx], slots[index]] = [slots[index], slots[cur.idx]];
     fmVaultPin(slots);
     game.vcur = index;
     game.fmVaultSelection = null;

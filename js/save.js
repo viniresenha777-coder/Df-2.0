@@ -6,7 +6,7 @@
 const SAVE_KEY = "fronteira-morta";
 const save = {
   bank: 0, vault: [], vaultRows: 5, installed: [], implantPresets: [], credits: 0, gm: false, vipUntil: 0, trindadeUntil: 0, shopFreeUntil: 0, missions: [], receivedGifts: [], inbox: [],
-  giftVests: {}, vest: -1, fmInventoryOrder: [], clothing: { jacket: "cl_moletom", pants: "cl_pants_cargo_futurista", boots: "cl_boots_sapatos_couro" }, roupaInicial: true, outposts: OUTPOSTS.map((o, i) => i === 0), muted: false, hud: 0, skin: 0, cape: 0, prof: null, name: "", classicChar: false, vestDur: {}, vestUpgrades: {}, vestShow: true, music: true, gfx: 2, ambientVolume: 0.55, brightness: 1.0,
+  giftVests: {}, passBackpacks: {}, passBackpackEquipped: null, vest: -1, fmInventoryOrder: [], clothing: { jacket: "cl_moletom", pants: "cl_pants_cargo_futurista", boots: "cl_boots_sapatos_couro" }, roupaInicial: true, outposts: OUTPOSTS.map((o, i) => i === 0), muted: false, hud: 0, skin: 0, cape: 0, prof: null, name: "", classicChar: false, vestDur: {}, vestUpgrades: {}, vestShow: true, music: true, gfx: 2, ambientVolume: 0.55, brightness: 1.0,
   stats: {}, bossLootClaims: {}, story: 0, ach: {}, daily: null, coll: [], vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
   char: { level: 1, xp: 0, points: 0, wpoints: 0, attrs: defaultAttrs() },
   retVer: 1   // jogo novo: desconta sozinho o dinheiro que o servidor reteve (evita reter duas vezes)
@@ -127,6 +127,10 @@ function loadSave() {
       else if (s.clothesOwned?.[id] === true || (!s.clothesOwned && CREDIT_CLOTHING[id] && Object.values(save.clothing).includes(id)))
         save.clothesOwned[id] = true;
     }
+    save.passBackpacks = Object.fromEntries(Object.entries(s.passBackpacks || {}).filter(([id, item]) =>
+      /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id) && CLOTHING_BY_ID[item?.id]?.kind === "pack"));
+    save.passBackpackEquipped = save.passBackpacks[s.passBackpackEquipped]?.id === save.clothing.pack
+      ? s.passBackpackEquipped : null;
     for (const kind of CLOTHING_KINDS) if (save.clothing[kind] && !clothingOwned(save.clothing[kind])) save.clothing[kind] = null;
     save.fmInventoryOrder = Array.isArray(s.fmInventoryOrder) ? s.fmInventoryOrder.filter((k) => k === null || typeof k === "string").slice(0, 150) : [];
     save.cape = clamp(s.cape | 0, 0, CAPES.length - 1); save.vestShow = s.vestShow !== false; save.prof = typeof s.prof === "string" ? s.prof : null; save.name = typeof s.name === "string" ? s.name.slice(0, 16) : ""; save.classicChar = false; // Somente o novo boneco está disponível.

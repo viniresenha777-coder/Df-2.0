@@ -241,7 +241,8 @@ if (typeof BroadcastChannel === "function") {
         ...(tipo === "compra"
           ? { p_passe: passe, p_preco: preco, p_moeda: moeda }
           : tipo === "giro" ? { p_temporada: temporada, p_operacao: operacao }
-          : { p_temporada: temporada, p_passe: passe, p_etapa: etapa, p_calibre: calibre }),
+          : { p_temporada: temporada, p_passe: passe, p_etapa: etapa,
+              p_calibre: etapa === 8 ? "mochila_por_exemplar" : calibre }),
       }, (progresso, compra) => {
         save.credits = progresso.credits;
         if (compra) {
@@ -255,6 +256,7 @@ if (typeof BroadcastChannel === "function") {
         save.run = progresso.run;
         save.giftVests = progresso.giftVests || {};
         save.clothesOwned = progresso.clothesOwned || {};
+        save.passBackpacks = progresso.passBackpacks || {};
       });
       responder({ resultado });
     } catch (erro) {
