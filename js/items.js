@@ -261,9 +261,7 @@ function vestUpgrade(i = save.vest) {
   return cleanVestUpgrade(i >= 0 && save.vestUpgrades ? save.vestUpgrades[i] : null);
 }
 function vestUpgradeCost(i) {
-  i = save.giftVests[i]?.id ?? i;
-  if (VESTS[i].upCost) return { money: VESTS[i].upCost, mats: { sucata: 2 } };
-  return { money: Math.round(240 + VESTS[i].price * 0.24), mats: { sucata: 2 } };
+  return { money: vestBaseSellPrice(vestDefinition(i)), mats: { sucata: 2 }, fixed: true };
 }
 function vestSpeedBonus() { return vestUpgrade().speed + (vestDefinition(save.vest)?.speed || 0); }
 

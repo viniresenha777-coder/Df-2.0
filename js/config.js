@@ -135,9 +135,9 @@ const VESTS = [
   { name: "Armadura de Assalto Pesada",     armor: 45, craft: true,  color: "#3a4a32", rar: 4, slow: 6, hp: 25, acid: 25 },
   // Colete de Natal (modelo 3D próprio). dur = durabilidade em pontos (os outros têm 100) ·
   // creditsVip = preço para VIP (Membros Gold) · repairLevel = nível mínimo para consertar ·
-  // scrap/scrapMC = valor fixo no Ferro Velho (MC = melhorias no máximo) · upCost = preço de cada melhoria
+  // scrap = valor-base no Ferro Velho antes das melhorias
   { name: "Colete Tático Natalino",         armor: 75, credits: 3500, color: "#8a1f1f", rar: 4,
-    dur: 350, scrap: 128250, scrapMC: 256500, upCost: 67000,
+    dur: 350, scrap: 128250,
     wear: "cl_colete_natal" },
   { name: "Colete Corrupted", armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
     passUpgrades: { armor: 24, speed: 24 },

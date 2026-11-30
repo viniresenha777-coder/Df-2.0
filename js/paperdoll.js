@@ -882,7 +882,7 @@ function fmScrapLine(kind, obj, area) {
   if (kind === "weapon") return weaponSellable(obj) ? "Ferro Velho: " + $(weaponSellPrice(obj)) : "Ferro Velho: não vende";
   if (kind === "implant") { const v = obj.tokenBound ? 0 : implantSellPrice(obj); return v ? "Ferro Velho: " + $(v) : "Ferro Velho: não vende"; }
   if (kind === "vest") {
-    const price = storedVest ? vestSellPrice(obj.i, obj.dur, obj.upgrades && cleanVestUpgrade(obj.upgrades)) : vestSellPrice(obj.i);
+    const price = storedVest ? vestSellPrice(obj.id, obj.dur, obj.upgrades) : vestSellPrice(obj.i);
     return "Ferro Velho: " + $(price) + (!storedVest && obj.i === save.vest ? " (tire o colete para vender)" : "");
   }
   if (kind === "ammo") { const n = Math.min(obj.n || 0, sellableAmmo(obj.t)); return n > 0 ? `Ferro Velho: ${$(ammoSellPrice(obj.t) * n)} (${n.toLocaleString("pt-BR")} balas)` : "Ferro Velho: não vende"; }
@@ -934,9 +934,10 @@ function fmBalãoDetalhes(it) {
       add("Calibre: " + obj.t, "#8bc9f5");
       add("Quantidade: " + obj.n, "#f4c44d");
     } else if (kind === "vest") {
-      const vest = vestDefinition(obj.i);
-      const up = storedVest && obj.upgrades ? cleanVestUpgrade(obj.upgrades) : vestUpgrade(obj.i);
-      const dur = storedVest ? obj.dur ?? vestDur(obj.i) : vestDur(obj.i);
+      const key = storedVest ? obj.id : obj.i;
+      const vest = vestDefinition(key);
+      const up = storedVest && obj.upgrades ? cleanVestUpgrade(obj.upgrades) : vestUpgrade(key);
+      const dur = storedVest ? obj.dur ?? vestDur(key) : vestDur(key);
       add("Tipo: colete", "#8bc9f5");
       if (vest.passOnly) {
         add("Raridade: " + vest.rarity.name, vest.rarity.color);

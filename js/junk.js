@@ -51,11 +51,15 @@ function weaponBaseSellPrice(d) {
   return d.scrap || (d.shop ? Math.round(d.shop * SCRAP_RATE)
     : Math.round(Math.max(JUNK_RAR[d.rar] || 1000, (d.price || 0) * 3)));
 }
+function upgradedSellPrice(base, points, maxPoints) {
+  const scale = 40 * maxPoints;
+  return Math.floor(base * (scale + 37 * points) / scale);
+}
 function weaponSellPrice(inst) {
   if (!weaponSellable(inst)) return 0;
   const base = weaponBaseSellPrice(WDEF[inst.id]);
   const sum = UP_STATS.reduce((points, stat) => points + clamp(Math.floor(inst.up?.[stat.id] || 0), 0, UP_MAX), 0);
-  return Math.floor(base * (960 + 37 * sum) / 960);
+  return upgradedSellPrice(base, sum, UP_MAX * UP_STATS.length);
 }
 function weaponParts(inst) {
   if (!weaponSellable(inst)) return {};
@@ -84,14 +88,18 @@ function dismantlePreview(e) {
 function implantSellPrice(im) { return IMP[im.id].scrap || 0; }
 function matSellPrice(id) { return { sucata: 300, pecas: 700, eletronicos: 1100, nucleo: 8000, placa: 6000,
   placa_circuito: 20000, interface_implante: 20000, bateria_implante: 20000, sucata_rara: 12000, coracao_demonio: 60000 }[id] || Math.round(((MATS[id] && MATS[id].price) || 0) * SCRAP_RATE) || 100; }
-// colete: 30% do preço (créditos contam a $CREDIT_PRICE cada), proporcional à durabilidade;
-// coletes com valor fixo (Natalino) pagam o valor cheio; MC = melhorias de Armadura e Velocidade no máximo
+function vestBaseSellPrice(v) {
+  return v.scrap || Math.round((v.price || (v.credits || 0) * 500) * SCRAP_RATE) || 20;
+}
+// O Natalino mantém a revenda sem desconto por desgaste. O bônus inato do Corrupted não altera a revenda.
 function vestSellPrice(i, dur, upgrades) {
   const v = vestDefinition(i);
   if (v.scrapByCondition) return Math.round(v.scrap * (dur ?? vestDur(i)) / 100);
-  if (v.scrap) { const u = upgrades ?? vestUpgrade(i); return u.armor >= VEST_UP_MAX && u.speed >= VEST_UP_MAX ? v.scrapMC || v.scrap : v.scrap; }
-  const base = v.price || (v.credits || 0) * 500;   // valor de referência: $500 por crédito
-  return Math.round(base * SCRAP_RATE * ((dur ?? vestDur(i)) / 100)) || 20;
+  const base = vestBaseSellPrice(v);
+  const usesCondition = !v.scrap && (v.price || v.credits);
+  const adjusted = usesCondition ? base * clamp(dur ?? vestDur(i), 0, 100) / 100 : base;
+  const up = cleanVestUpgrade(upgrades ?? vestUpgrade(i));
+  return Math.max(1, upgradedSellPrice(adjusted, up.armor + up.speed, VEST_UP_MAX * VEST_UP_STATS.length));
 }
 function ammoSellPrice(t) { return Math.max(0.5, ammoPackPrice(t) / AMMO_PACK_SIZE * SCRAP_RATE); }
 
@@ -153,7 +161,8 @@ function sellEntry(e, n, confirmation) {
   n = Math.max(1, Math.min(n, e.qty));
   if (e.kind === "mat" && e.it.qty < n) { toast("A quantidade mudou. Confira o item e tente novamente."); return; }
   if (confirmation) game.jconfirm = null;
-  const total = e.kind === "weapon" ? weaponSellPrice(e.it) : Math.max(1, Math.round(e.unit * n));
+  const total = e.kind === "weapon" ? weaponSellPrice(e.it) :
+    e.kind === "vest" ? Math.max(1, vestSellPrice(e.idx)) : Math.max(1, Math.round(e.unit * n));
   switch (e.kind) {
     case "weapon": player.pack.splice(player.pack.indexOf(e.it), 1); break;
     case "mat": e.it.qty -= n; if (e.it.qty <= 0) player.pack.splice(player.pack.indexOf(e.it), 1); break;

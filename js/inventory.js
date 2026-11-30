@@ -891,12 +891,13 @@ function fmStashStore(at) {
     if (index < 0) return;
     player.bag.splice(index, 1);
   } else if (z.type === "vest") {
+    const key = z.item.i;
+    obj.upgrades = vestUpgrade(key);
     if (obj.validadeDias || isPassVest(obj)) {
-      obj.upgrades = vestUpgrade(obj.i);
-      delete save.giftVests[obj.i];
-      delete save.vestDur[obj.i];
-      delete save.vestUpgrades[obj.i];
+      delete save.giftVests[key];
     } else save.vestsOwned[obj.id] = false;
+    delete save.vestDur[key];
+    delete save.vestUpgrades[key];
   } else if (z.type === "food") {
     player.foodQ[obj.id] = Math.max(0, (player.foodQ[obj.id] || 0) - obj.qty);
     player.food = Math.max(0, (player.food || 0) - obj.qty);
@@ -927,6 +928,10 @@ function fmStashWithdraw(index) {
   }
   const obj = { ...stored };
   delete obj.fmVaultSlot;
+  if (obj.kind === "vest" && !obj.validadeDias && !isPassVest(obj) && save.vestsOwned[obj.id]) {
+    toast("Guarde o colete que está no inventário antes de retirar outro do mesmo modelo.");
+    return;
+  }
   const materialStack =
     obj.kind === "mat" &&
     player.pack.find(
@@ -942,7 +947,6 @@ function fmStashWithdraw(index) {
     addedSlots = Math.ceil((held + obj.qty) / AMMO_STACK) - Math.ceil(held / AMMO_STACK);
   } else if (
     materialStack ||
-    (obj.kind === "vest" && !obj.validadeDias && !isPassVest(obj) && save.vestsOwned[obj.id]) ||
     (obj.kind === "food" && player.foodQ[obj.id] > 0) ||
     (["water", "med", "anti"].includes(obj.kind) && player[obj.kind] > 0)
   ) {
@@ -988,6 +992,7 @@ function fmStashWithdraw(index) {
     } else {
       save.vestsOwned[obj.id] = true;
       if (Number.isFinite(obj.dur)) save.vestDur[obj.id] = obj.dur;
+      if (obj.upgrades) save.vestUpgrades[obj.id] = cleanVestUpgrade(obj.upgrades);
     }
     save.vestDur = save.vestDur || {};
   } else if (obj.kind === "clothing") {
@@ -1515,7 +1520,7 @@ function drawSkins() {
 //  Oficina: criar armas especiais e melhorar armas (até 8)
 // =====================================================================
 function craftWeapons() { return allMyWeapons().filter((it) => !WDEF[it.id].fists && !WDEF[it.id].passOnly); }
-function craftVests() { return VESTS.map((v, i) => i).filter(i => save.vestsOwned[i]); }
+function craftVests() { return VESTS.map((v, i) => i).filter(i => !VESTS[i].passOnly && save.vestsOwned[i]); }
 function craftKey(k) {
   if (k === "tab") { game.ctab = ((game.ctab || 0) + 1) % 3; game.ccur = 0; game.cstat = 0; return; }
   const len = game.ctab === 0 ? RECIPES.length : game.ctab === 1 ? craftWeapons().length : craftVests().length;
