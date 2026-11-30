@@ -392,7 +392,16 @@ const fmCloud = (() => {
       const db = requireClient();
       const compra = tipo === "compra";
       const rpcName = compra ? "fm_passe_comprar_oferta" : "fm_passe_resgatar";
-      const { data, error } = await db.rpc(rpcName, { ...args, p_revisao: revision });
+      let sorteio;
+      if (tipo === "giro") {
+        const result = await db.rpc("fm_passe_girar", args);
+        if (result.error || !result.data) throw new Error(result.error?.message || "O sorteio não foi confirmado.");
+        sorteio = result.data;
+        if (sorteio.status === "entregue") return sorteio;
+      }
+      const { data, error } = sorteio
+        ? await db.rpc("fm_passe_receber_blueprint", { p_operacao: args.p_operacao, p_revisao: revision })
+        : await db.rpc(rpcName, { ...args, p_revisao: revision });
       if (error || !data) throw new Error(error?.message || "A operação do passe não foi confirmada.");
       if (data.revisao) {
         const received = await db.from("fm_partidas").select("progresso,revisao")
@@ -410,7 +419,7 @@ const fmCloud = (() => {
         snapshot = JSON.stringify(received.data.progresso);
         revision = received.data.revisao;
       }
-      return data;
+      return sorteio ? { ...sorteio, ...data } : data;
     });
     pending = operation.catch(() => {});
     return operation;

@@ -51,9 +51,9 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
 
   async function abates() {
     if (aba) {
-      const { conta, progresso, compras } = await consultarPartida();
+      const { conta, progresso, compras, recompensas } = await consultarPartida();
       const passes = compras?.temporada === progresso.temporada ? compras?.passes : null;
-      return { ...progresso, passes, sessaoPasse: conta };
+      return { ...progresso, passes, recompensas, sessaoPasse: conta };
     }
     if (!client) throw new Error('Serviço indisponível.');
     const { data: { session } } = await client.auth.getSession();
@@ -65,7 +65,10 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
     ]);
     if (progresso.error || !progresso.data) throw new Error('Não foi possível consultar os abates.');
     const passes = compras.data?.temporada === progresso.data.temporada ? compras.data?.passes : null;
-    return { ...progresso.data, passes, sessaoPasse: session?.user.id };
+    const recompensas = progresso.data.ativa ? await origem.rpc('fm_passe_situacao_recompensas', {
+      p_temporada: progresso.data.temporada,
+    }) : null;
+    return { ...progresso.data, passes, recompensas: recompensas?.data, sessaoPasse: session?.user.id };
   }
 
   async function situacao() {
@@ -110,6 +113,12 @@ export function criarCheckout(fabrica = globalThis.supabase?.createClient) {
       const { data: { session } } = await client.auth.getSession();
       if (!session || session.user.id !== pedido.conta) throw new Error('Entre novamente na conta do passe.');
       return operarNaPartida('resgate', pedido);
+    },
+    async girar(pedido) {
+      if (aba) return operarNaPartida('giro', { ...pedido, aba });
+      const { data: { session } } = await client.auth.getSession();
+      if (!session || session.user.id !== pedido.conta) throw new Error('Entre novamente na conta do passe.');
+      return operarNaPartida('giro', pedido);
     },
     async comprar(passe, { preco, moeda }) {
       const conta = aba ? (await consultarPartida()).conta : (await client.auth.getSession()).data.session?.user.id;
