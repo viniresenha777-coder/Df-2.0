@@ -12,7 +12,8 @@ const combat = read('js/combat.js');
 const config = read('js/config.js');
 const maxima = [50, 75, 100, 140, 190, 230, 260, 320, 380, 500, 650, 900];
 
-const game = vm.createContext({assert, console, maxima});
+const fullCosts = [750,1125,2000,2800,4750,5750,6500,9600,11400,17500,22750,36000];
+const game = vm.createContext({assert, console, maxima, fullCosts});
 vm.runInContext([
   config,
   section(survival, 'const PROFS =', 'function profKey('),
@@ -28,7 +29,7 @@ vm.runInContext([
   function recalcImplants(){}
   function bloodSpray(){}
   function logMoney(_,__,amount){paid=-amount;}
-  function persist(){persisted++;}
+  function checkpoint(reason){assert.equal(reason,'conserto de colete'); persisted++;}
   function setup(i, condition, mechanic=false){
     const key=i===11?10001:i;
     save={vest:key,vestDur:{[key]:condition},giftVests:{10001:{id:11}},prof:mechanic?'mecanico':'atleta'};
@@ -57,6 +58,28 @@ test('os 12 coletes preservam 80% do save e descontam o dano absorvido', () => {
       assert.equal(persisted,1,v.name);
       assert.equal(repairCost(),0,v.name);
     }`, game);
+});
+
+test('preços dos 12 coletes por pontos perdidos, com ou sem desconto do Mecânico', () => {
+  vm.runInContext(`
+    for (const [i, colete] of VESTS.entries()) {
+      for (const condition of [0, 50, 100]) {
+        const value = fullCosts[i] * (1 - condition / 100);
+        setup(i,condition);
+        assert.equal(repairCost(), Math.round(value), colete.name);
+        setup(i,condition,true);
+        assert.equal(repairCost(), Math.round(value/2), colete.name);
+      }
+    }
+    setup(11,500/9);
+    assert.equal(repairCost(),16000);
+    game.money=15999; repairVest();
+    assert.equal(game.money,15999);
+    assert.equal(persisted,0);
+    assert.equal(vestDur(),500/9);
+    setup(11,500/9,true);
+    assert.equal(repairCost(),8000);
+  `,game);
 });
 
 test('proteção integral com pouca durabilidade, excedente, Mecânico, atributos e teto de dano', () => {
