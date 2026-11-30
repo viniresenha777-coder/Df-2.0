@@ -209,6 +209,7 @@ window.addEventListener("keydown", (e) => {
     if (atBase() || canUseAdmin()) openWaitDone(kind); else game.openWait = { kind, t: OPEN_WAIT_MS };
     return;
   }
+  if (k === "f" && fieldShelterKey()) return;
   if (k === "k" && !game.hub) { toggleFlashlight(); return; }
   if (k === "q" && !game.hub && curW().id === "glock") {
     player.glockMode = player.glockMode === "single" ? "burst" : "single";
@@ -478,6 +479,7 @@ function update(dt) {
     else { toast("Sem munição"); sfx.empty(); player.cooldown = 500; player.glockBurstLeft = 0; }
   }
 
+  fieldShelterTick(dt);
   searchTick(dt);
   escortTick(dt, k);
   updateBullets(dt, k);

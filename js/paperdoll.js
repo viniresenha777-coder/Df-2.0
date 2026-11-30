@@ -952,6 +952,7 @@ function fmBalãoDetalhes(it) {
         if (d.text) add(d.text, "#e4dfd1");
       }
     } else if (kind === "mat") {
+      if (MATS[obj.id]?.description) add(MATS[obj.id].description);
       add("Tipo: material", "#8bc9f5");
       add("Quantidade: " + (obj.qty || obj.n || 1), "#f4c44d");
     } else if (kind === "supply") {

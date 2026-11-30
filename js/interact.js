@@ -8,6 +8,62 @@ function IW() { return game.inside ? game.inside.iw || W : WORLD_W; }
 function IH() { return game.inside ? game.inside.ih || H : WORLD_H; }
 const SAFE_KINDS = ["stash", "bank", "clinic", "board", "travel", "shopc", "craft"];
 
+const FIELD_SHELTER_COST = 3, FIELD_SHELTER_SEAL_MS = 4000;
+function fieldShelterActive() {
+  return !!game.inside && game.fieldShelter === game.inside;
+}
+function nearFieldShelterDoor() {
+  const h = game.inside;
+  return h?.type === "casa" && !h.safe && (h.level | 0) === 0 &&
+    rectDist(player.x, player.y, { x: IW() / 2 - 60, y: IH() - 96, w: 120, h: 56 }) < 32;
+}
+function fieldShelterClear(h) {
+  if (game.escort || game.floorPursuers?.some(p => p.house === h)) return false;
+  for (let i = 0; i < buildingFloors(h); i++) {
+    const zombies = i === (h.level | 0) ? h.zombies : h.levels?.[i]?.zombies;
+    if (!zombies || zombies.some(z => z.hp > 0 && !z.dead)) return false;
+  }
+  return true;
+}
+function hasFieldHammer() {
+  return player.pack.some(item => item.kind === "mat" && item.id === FIELD_HAMMER_ID && item.qty > 0);
+}
+function fieldShelterKey() {
+  if (!nearFieldShelterDoor()) return false;
+  if (!fieldShelterClear(game.inside)) { toast("Vasculhe os andares e elimine os infectados antes de vedar a porta."); return true; }
+  if (fieldShelterActive()) { game.menu = "fieldShelter"; mouse.down = false; return true; }
+  if (!hasFieldHammer()) { toast("Leve um Martelo de Campo na mochila para vedar a entrada."); return true; }
+  if (matCount("sucata") < FIELD_SHELTER_COST) { toast(`Vedação de campo exige ${FIELD_SHELTER_COST} sucatas de metal na mochila.`); return true; }
+  game.fieldSeal = { house: game.inside, elapsed: 0 };
+  game.search = null;
+  game.openWait = null;
+  return true;
+}
+function fieldShelterTick(dt) {
+  const seal = game.fieldSeal;
+  if (!seal) return;
+  if (!keys.f || game.inside !== seal.house || !nearFieldShelterDoor() || !hasFieldHammer() || !fieldShelterClear(seal.house)) {
+    game.fieldSeal = null;
+    return;
+  }
+  seal.elapsed += dt;
+  if (seal.elapsed < FIELD_SHELTER_SEAL_MS) return;
+  game.fieldSeal = null;
+  if (matCount("sucata") < FIELD_SHELTER_COST) return;
+  takeMat("sucata", FIELD_SHELTER_COST);
+  game.fieldShelter = seal.house;
+  game.menu = "fieldShelter";
+  mouse.down = false;
+  fieldShelterCheckpoint("vedação de campo");
+}
+function fieldShelterCheckpoint(reason, message) {
+  if (game.updateSaving) return;
+  game.updateSaving = true;
+  return checkpoint(reason).then(ok => {
+    if (ok && message) toast(message);
+  }).finally(() => { game.updateSaving = false; });
+}
+
 function spots() {
   if (game.inside) {
     const h = game.inside;
@@ -48,7 +104,7 @@ function nearSpot() {
 function spotPrompt(s) {
   if (s.kind === "grounddrop") return "E: recolher item (" + Math.ceil(Math.max(0, s.expiresAt - performance.now()) / 1000) + "s)";
   if (s.kind === "door") return s.house.safe ? `E: entrar em ${s.name}` : s.house.type === "casa" ? "E: entrar na casa" : `E: entrar (${s.name.toLowerCase()})`;
-  if (s.kind === "exit") return "E: sair";
+  if (s.kind === "exit") return fieldShelterActive() ? "E: desmontar vedação e sair" : "E: sair";
   if (s.kind === "stairs") return `E: ${s.label}`;
   if (s.kind === "survivor") return "E: resgatar o sobrevivente";
   if (s.kind === "shopc") return ""; // Loja é decoração.
@@ -272,10 +328,12 @@ function rollLootFull(table, zone) {
 function interact() {
   const exit = nearbyAreaExit();
   if (exit) { useAreaExit(exit); return; }
+  if (fieldShelterActive() && nearFieldShelterDoor()) { leaveHouse(); return; }
   const s = nearSpot();
   if (!s) return;
   if (s.kind === "door") { startLocationLoad(() => enterHouse(s.house), "entrada no prédio"); return; }
   if (s.kind === "exit") { leaveHouse(); return; }
+  if (fieldShelterActive()) { toast("Use F na entrada para acessar o Abrigo de Campo."); return; }
   if (s.kind === "stairs") { changeFloor(s.dir); return; }
   if (s.kind === "survivor") { pickupSurvivor(s); return; }
   if (s.kind === "grounddrop") {
@@ -748,6 +806,7 @@ function leaveHouse() {
   startLocationLoad(leaveHouseNow, "saída do prédio");
 }
 function leaveHouseNow() {
+  game.fieldSeal = null; game.fieldShelter = null;
   game.floorPursuers = []; // perseguições pendentes não atravessam prédios.
   game.search = null; game.hub = false; game.menu = null; game.shop = false;
   const h = game.inside;

@@ -42,7 +42,12 @@ function menuKey(k) {
   if (game.menu === "map" && game.mapAsk) { if (k === "escape" || k === "e" || k === "n") game.mapAsk = null; return; }   // janela do admin por cima do mapa
   if (k === "escape" || k === "e" || k === "b" || (k === "c" && game.menu === "stats") || (k === "m" && game.menu === "sector") || (k === "n" && game.menu === "map") || (k === "o" && game.menu === "obj")) {
     game.fmStashDrag = null;
-    game.menu = null;
+    game.menu = fieldShelterActive() && ["bank", "stash"].includes(game.menu) ? "fieldShelter" : null;
+    return;
+  }
+  if (game.menu === "bank" && fieldShelterActive()) {
+    if (k === "d") game.input = { mode: "deposit", text: "" };
+    if (k === "a") deposit(game.money);
     return;
   }
   if (game.menu === "bank") {
@@ -90,12 +95,21 @@ function inputKey(k) {
 function deposit(a) {
   if (a <= 0) { toast("Nada para depositar"); return; }
   if (game.money < a) { toast("Dinheiro insuficiente na mochila"); return; }
-  game.money -= a; save.bank += a; persist(); toast(`Depositou $${a}`);
+  if (fieldShelterActive()) {
+    if (!Number.isSafeInteger(a) || game.updateSaving || !fieldShelterClear(game.inside)) return;
+    game.money -= a; save.bank += a;
+    fieldShelterCheckpoint("depósito no abrigo", `Depositou ${bankMoney(a)}`);
+    return;
+  }
+  game.money -= a; save.bank += a;
+  fieldShelterCheckpoint("depósito no banco", `Depositou ${bankMoney(a)}`);
 }
 function withdraw(a) {
+  if (fieldShelterActive()) return;
   if (a <= 0) { toast("O banco está vazio"); return; }
   if (save.bank < a) { toast("Saldo insuficiente"); return; }
-  save.bank -= a; game.money += a; persist(); toast(`Sacou $${a}`);
+  save.bank -= a; game.money += a;
+  fieldShelterCheckpoint("saque no banco", `Sacou ${bankMoney(a)}`);
 }
 // desativado: créditos não são mais trocados por dinheiro do jogo (só comprados com dinheiro real)
 function buyCredits(n) {
@@ -567,6 +581,7 @@ CREDIT_SHOP_SCENE.src = "img/fm_loja_creditos.webp";
 const CREDIT_SHOP_SECTIONS = [
   ["special", "Serviços"],
   ["supplies", "Consumíveis"],
+  ["tools", "Ferramentas"],
   ["implant", "Implantes"],
   ["vest", "Coletes"],
   ["clothing", "Vestuário"],
@@ -598,6 +613,10 @@ function creditShopRows(section) {
   const currency = game.shop ? "money" : "credits";
   if (section === "supplies") {
     return game.shop ? [{ kind: "trindade", id: "trindade_eterna", title: "Trindade", price: TRINDADE_PRICE, currency }] : [];
+  }
+  if (section === "tools") {
+    const hammer = MATS[FIELD_HAMMER_ID];
+    return game.shop ? [{ kind: "mat", id: FIELD_HAMMER_ID, title: hammer.name, price: hammer.price, currency }] : [];
   }
   if (section === "blueprints") {
     return game.shop ? [] : Object.keys(MATS).filter(id => MATS[id].blueprint && MATS[id].credits > 0)
@@ -664,6 +683,16 @@ function creditShopConfirm() {
       resetStatsWithCredits();
       break;
     case "mat":
+      if (game.shop && row.id === FIELD_HAMMER_ID) {
+        const price = MATS[FIELD_HAMMER_ID].price;
+        if (game.money < price) { toast("Dinheiro insuficiente."); return; }
+        if (!addMat(FIELD_HAMMER_ID, 1)) { toast("Mochila cheia."); return; }
+        game.money -= price;
+        checkpoint("compra de Martelo de Campo").then(ok => { if (ok) toast("Martelo de Campo colocado na mochila."); });
+        break;
+      }
+      creditShopBuy(row.id);
+      break;
     case "implant":
       creditShopBuy(row.id);
       break;
@@ -887,6 +916,7 @@ function drawCreditShopServices() {
   );
 }
 function creditShopDescription(row) {
+  if (row.kind === "mat" && MATS[row.id]?.description) return MATS[row.id].description;
   if (row.kind === "mat" && MATS[row.id]?.blueprint) return "Lendário · Consumido na Oficina. Drop comum a partir da região vermelha. Negociável no Mercado Negro.";
   switch (row.kind) {
     case "trindade":
@@ -1459,7 +1489,8 @@ function menuToast() {
 function drawMenu() {
   if (game.menu === "name") { drawNameScreen(); return; }
   if (game.menu === "prof") { drawProf(); return; }
-  if (game.menu === "bank") drawBank();
+  if (game.menu === "fieldShelter") drawFieldShelter();
+  else if (game.menu === "bank") drawBank();
   else if (game.menu === "clinic") drawClinic();
   else if (game.menu === "stats") drawStats();
   else if (game.menu === "missions") drawMissions();
@@ -1487,7 +1518,31 @@ function drawMenu() {
 const BANK_BG = new Image(); BANK_BG.src = "img/fm_exterior.webp?v=20261116-interior2";
 const BANK_ART = new Image(); BANK_ART.src = "img/bank_art.webp?v=20261121-banco01";
 function bankMoney(v) { return "$" + Math.max(0, Math.floor(v || 0)).toLocaleString("pt-BR"); }
+function drawFieldShelter() {
+  menuFrame("ABRIGO DE CAMPO", "Depósitos no banco e no Baú da Base");
+  btn(300, 218, 360, 44, "Depositar dinheiro", () => { game.input = null; game.menu = "bank"; }, true);
+  btn(300, 281, 360, 44, "Guardar itens", () => {
+    game.vcur = 0; game.vpage = 0; game.vside = 0;
+    game.fmVaultSelection = null; game.fmStashDrag = null;
+    game.menu = "stash";
+  }, true);
+  btn(300, 360, 360, 32, "Voltar ao abrigo", () => { game.menu = null; });
+  hint("A vedação dura até você sair da casa");
+}
+function drawFieldShelterBank() {
+  menuFrame("DEPÓSITO DE CAMPO", `Na mochila ${bankMoney(game.money)} · No banco ${bankMoney(save.bank)}`);
+  const input = game.input;
+  btn(312, 208, 336, 40, input ? bankMoney(Number(input.text)) : "Digitar valor", () => { game.input = { mode: "deposit", text: "" }; });
+  if (input) btn(312, 267, 336, 36, "Confirmar depósito", () => {
+    const amount = Number(input.text);
+    game.input = null;
+    deposit(amount);
+  }, true, !Number(input.text));
+  btn(312, 324, 336, 40, "Depositar tudo", () => { game.input = null; deposit(game.money); }, true, game.money <= 0);
+  hint(input ? "Enter confirma · Esc cancela" : "D digita o valor · A deposita tudo · Esc volta");
+}
 function drawBank() {
+  if (fieldShelterActive()) { drawFieldShelterBank(); return; }
   // fundo: cidade em ruínas, escurecida, com bordas mais escuras
   ctx.fillStyle = "#070605"; ctx.fillRect(0, 0, W, H);
   if (BANK_BG.complete && BANK_BG.naturalWidth) {

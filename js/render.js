@@ -768,7 +768,13 @@ function drawInterior() {
   if (lvl === 0) {
     ctx.fillStyle = "#5a3a1e"; ctx.fillRect(IWd / 2 - 50, IHd - 40, 100, 40);
     ctx.fillStyle = "#3a2410"; ctx.fillRect(IWd / 2 - 1, IHd - 40, 2, 40);
-    txt("SAIR", IWd / 2, IHd - 14, 13, "rgba(255,230,180,0.6)", "center", true);
+    if (fieldShelterActive()) {
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = i % 2 ? "#6d6551" : "#514c41";
+        ctx.fillRect(IWd / 2 - 53, IHd - 38 + i * 11, 106, 7);
+      }
+    }
+    txt(fieldShelterActive() ? "VEDAÇÃO DE CAMPO" : "SAIR", IWd / 2, IHd - 14, 13, "rgba(255,230,180,0.8)", "center", true);
   }
   for (const f of h.interior) if (!(INTERIOR_TALL_WALLS && (f.kind === "wall" || tallFurn(f)))) drawFurniture(f);
   else if (f.kind !== "wall") continue;               // móvel alto: desenhado junto com as paredes (ordem de profundidade)
@@ -2193,6 +2199,16 @@ function drawHUD() {
   if (!game.paused && !game.menu && !game.shop && !game.found && !game.quitting && nearbyAreaExit()) {
     hudT("Pressione [E] para mudar de área.", W / 2, H - 30, 12, "#e5e0c8", "center", true);
     return;
+  }
+  if (!game.over && nearFieldShelterDoor()) {
+    const active = fieldShelterActive(), seal = game.fieldSeal;
+    const label = active ? "F: Abrigo de Campo · E: desmontar e sair"
+      : seal ? "Vedando a entrada…" : `Segure F para vedar · Martelo de Campo + ${FIELD_SHELTER_COST} sucatas`;
+    hudT(label, W / 2, H - 48, 12, "#ffd96a", "center", true);
+    if (seal) {
+      ctx.fillStyle = "#181714"; ctx.fillRect(W / 2 - 90, H - 41, 180, 5);
+      ctx.fillStyle = "#ffd96a"; ctx.fillRect(W / 2 - 90, H - 41, 180 * Math.min(1, seal.elapsed / FIELD_SHELTER_SEAL_MS), 5);
+    }
   }
   const s = nearSpot();
   if (s && !game.over) {

@@ -168,7 +168,9 @@ function rarColor(d) { return weaponRarity(d).color; }
 const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "sniper", "machado", "ak_ouro", "katana_dragao"];
 
 // ---------- Materiais e receitas ----------
+const FIELD_HAMMER_ID = "martelo_campo";
 const MATS = {
+  [FIELD_HAMMER_ID]: { name: "Martelo de Campo", price: 200000, description: "Ferramenta reutilizável para montar a Vedação de Campo. Leve na mochila." },
   blueprint_pistola: {"name":"Blueprint de Pistola","price":0,"credits":1300,"chance":0.001,"rar":4,"blueprint":true,"short":"PISTOLA"},
   blueprint_escopeta: {"name":"Blueprint de Escopeta","price":0,"credits":750,"chance":0.001,"rar":4,"blueprint":true,"short":"ESCOPETA"},
   blueprint_fuzil: {"name":"Blueprint de Fuzil","price":0,"credits":4000,"chance":0.001,"rar":4,"blueprint":true,"short":"FUZIL"},
@@ -805,6 +807,13 @@ function drawMatIcon(id, cx, cy, s) {
       }
       txt("III", 0, 17, 13, "#fff1bd", "center", true);
     }
+  } else if (id === FIELD_HAMMER_ID) {
+    ctx.rotate(-0.52);
+    ctx.fillStyle = "#7a4c32"; rr(-5, -8, 10, 36, 3); ctx.fill();
+    ctx.fillStyle = "#b47d50"; ctx.fillRect(-3, -5, 3, 28);
+    ctx.fillStyle = "#757b78"; rr(-20, -19, 40, 14, 3); ctx.fill();
+    ctx.fillStyle = "#b5b8ac"; ctx.fillRect(-18, -17, 16, 3);
+    ctx.fillStyle = "#424742"; ctx.fillRect(16, -20, 5, 16);
   } else if (MATS[id] && MATS[id].cashProtection) {
     ctx.fillStyle = "#59646b"; rr(-28, -24, 56, 48, 5); ctx.fill();
     ctx.fillStyle = "#2d373d"; rr(-21, -18, 42, 36, 3); ctx.fill();

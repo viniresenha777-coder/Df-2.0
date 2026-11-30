@@ -777,6 +777,7 @@ function fmVaultPin(slots) {
   slots.forEach((item, index) => { if (item) item.fmVaultSlot = index; });
 }
 function fmStashStore(at) {
+  if (game.fieldShelter && fieldShelterActive() && (game.updateSaving || !fieldShelterClear(game.inside))) return;
   const sourceIndex = game.vcur | 0;
   const z = sourceIndex < fmStashInventoryCapacity() ? fmStashEntries()[sourceIndex] : null;
   if (!z || !z.item) {
@@ -867,10 +868,12 @@ function fmStashStore(at) {
   }
   game.vside = 0;
   game.vcur = Math.min(game.vcur, Math.max(0, fmStashEntries().length - 1));
-  fmStashSave();
-  toast("Guardado: " + fmStashItemTitle(obj));
+  const message = "Guardado: " + fmStashItemTitle(obj);
+  if (game.fieldShelter && fieldShelterActive()) fieldShelterCheckpoint("depósito no baú pelo abrigo", message);
+  else { fmStashSave(); toast(message); }
 }
 function fmStashWithdraw(index) {
+  if (game.fieldShelter && fieldShelterActive()) return;
   index = Number.isInteger(index) ? index : game.vcur | 0;
   const slots = fmVaultLayout(), stored = slots[index];
   if (!stored) {
@@ -978,6 +981,7 @@ function stashKey(key) {
     return;
   }
   if (key === "tab") {
+    if (game.fieldShelter && fieldShelterActive()) return;
     game.vside = game.vside === 0 ? 1 : 0;
     return;
   }
@@ -1011,6 +1015,7 @@ function fmVaultCapacity() {
   return fmVaultRows() * 8;
 }
 function fmVaultBuy() {
+  if (game.fieldShelter && fieldShelterActive()) return;
   const rows = fmVaultRows();
   if (rows >= 50) {
     toast("O baú já tem 10 páginas completas");
@@ -1071,7 +1076,7 @@ function fmStashCellAt(x, y) {
 }
 function fmStashMouseDown(x, y) {
   const source = fmStashCellAt(x, y);
-  if (!source?.entry?.item) return false;
+  if (!source?.entry?.item || (source.side === 1 && game.fieldShelter && fieldShelterActive())) return false;
   game.fmStashDrag = { source, x0: x, y0: y, moved: false };
   return true;
 }
@@ -1080,6 +1085,7 @@ function fmStashMouseMove(x, y) {
   if (drag && !drag.moved && Math.hypot(x - drag.x0, y - drag.y0) > 5) drag.moved = true;
 }
 function fmStashDropAllowed(source, side, index) {
+  if (game.fieldShelter && fieldShelterActive()) return source.side === 0 && side === 1;
   return source.side !== side || (side === 1 && source.index !== index);
 }
 function fmStashMouseUp(x, y) {
@@ -1123,6 +1129,7 @@ function fmDrawStashDrag({ entry, w, h }) {
 }
 function fmStashSelect(side, index) {
   const cur = game.fmVaultSelection;
+  if (game.fieldShelter && fieldShelterActive() && side === 1 && cur?.side !== 0) return;
   if (side === 1 && index >= fmVaultCapacity()) {
     toast("Essa fileira ainda está bloqueada.");
     return;
@@ -1178,6 +1185,7 @@ function drawItemTooltip(title) {
   txt(title, x + 9, y + 20, 12, "#f7d98b", "left", true, w - 18);
 }
 function drawStash() {
+  const depositsOnly = fieldShelterActive();
   const vault = fmVaultLayout(),
     cap = fmVaultCapacity(),
     rows = fmVaultRows(),
@@ -1187,7 +1195,7 @@ function drawStash() {
   const dragged = game.fmStashDrag?.moved ? game.fmStashDrag.source : null;
   const inventoryCapacity = fmStashInventoryCapacity();
   const excess = Math.max(0, list.length - inventoryCapacity);
-  menuFrame("BAÚ DA BASE", "Arraste para mover, trocar ou transferir · Clique para selecionar");
+  menuFrame("BAÚ DA BASE", depositsOnly ? "Abrigo de Campo · Arraste do inventário para guardar" : "Arraste para mover, trocar ou transferir · Clique para selecionar");
   ctx.fillStyle = "rgba(10,11,9,.72)";
   rr(99, 110, 766, 307, 6);
   ctx.fill();
@@ -1197,8 +1205,8 @@ function drawStash() {
   txt("ARMAZENAMENTO", 110, 82, 17, "#b9362d", "left", true);
   txt("Página " + (game.vpage + 1) + " / 10", 848, 82, 13, "#ffe2a2", "right", true);
   const price = rows < 25 ? 10000 : 50000;
-  if (rows < 50) btn(385, 82, 260, 26, "Liberar +8 slots · $" + price.toLocaleString("pt-BR"), fmVaultBuy, true);
-  else txt("400 espaços liberados", 468, 99, 13, "#9fe6a1", "center", true);
+  if (!depositsOnly && rows < 50) btn(385, 82, 260, 26, "Liberar +8 slots · $" + price.toLocaleString("pt-BR"), fmVaultBuy, true);
+  else if (rows === 50) txt("400 espaços liberados", 468, 99, 13, "#9fe6a1", "center", true);
   txt("Ocupação " + save.vault.length + "/" + cap, 120, 103, 11, "#c6bca7", "left", true);
   btn(38, 250, 44, 38, "◀", () => {
     game.vpage = Math.max(0, game.vpage - 1);
@@ -1245,7 +1253,7 @@ function drawStash() {
     }
     if (disabled) {
       txt(
-        rowIndex === rows ? "LIBERAR: $" + price.toLocaleString("pt-BR") : "FILEIRA BLOQUEADA",
+        !depositsOnly && rowIndex === rows ? "LIBERAR: $" + price.toLocaleString("pt-BR") : "FILEIRA BLOQUEADA",
         485,
         y + 30,
         12,
@@ -1328,7 +1336,7 @@ function drawStash() {
     },
     true,
   );
-  btn(
+  if (!depositsOnly) btn(
     815,
     553,
     116,
