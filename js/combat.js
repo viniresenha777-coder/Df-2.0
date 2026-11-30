@@ -213,7 +213,7 @@ function holidayKnockback(z, x, y) {
 }
 function hurt(z, dmg, ang, quiet, fx, knockback = null) {
   const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg, {
-    bossId: z.bossId, angle: z.angle,
+    boss: isBossXpTarget(z), bossId: z.bossId, angle: z.angle,
     pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
     energyResistance: fx?.damageType === "energy"
       ? z.energyResistance ?? (z.boss ? BOSSES[z.bossId]?.energyResistance : ZTYPES[z.type]?.energyResistance) ?? 0

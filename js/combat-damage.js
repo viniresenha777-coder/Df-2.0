@@ -20,8 +20,11 @@ function combatDamage(base, target, angle, effect, attacker, random = Math.rando
     damage *= 1 - Math.max(0, Math.min(100, target.energyResistance ?? 0)) / 100;
   }
   const penetration = Math.max(0, Math.min(1, effect?.armorPenetration || 0));
+  const armorPenetration = target.boss && effect?.bossArmorPenetration != null
+    ? Math.max(0, Math.min(1, effect.bossArmorPenetration))
+    : penetration;
   const armor = Math.max(0, Math.min(100, target.pveArmor ?? 0));
-  damage *= 1 - armor / 100 * (1 - penetration);
+  damage *= 1 - armor / 100 * (1 - armorPenetration);
   let blocked = false;
   if (!effect?.pveArmorPierce && target.bossId === "capataz" && angle != null) {
     const relative = target.angle - (angle + Math.PI);

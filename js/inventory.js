@@ -36,13 +36,18 @@ function weaponAmmoName(d) {
 function weaponInfoRows(d, inst) {
   const item = inst || newInst(d.id), st = wStat(item);
   const format = value => value.toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+  const bossPierce = d.bossArmorPenetration
+    ? [["Perfuração de armadura de boss", `${format(d.bossArmorPenetration * 100)}%`]]
+    : [];
   if (d.passOnly) {
     const count = d.pellets || 1, cadence = 1000 / d.delay;
     return [["Munição", infiniteReserve(d, inst) ? "Flechas infinitas · recarga normal" : weaponAmmoName(d)],
       ["Dano base", d.burst ? `${d.dmg} × ${d.burst} = ${d.dmg * d.burst}` : `${d.dmg} × ${count} = ${d.dmg * count}`],
       [d.burst ? "Flechas/s" : "Disparos/s", cadence.toLocaleString("pt-BR", {maximumFractionDigits:3})],
       ["DPS teórico", format(d.dmg * count * (d.theoreticalRate || cadence))],
-      ["Carregador", format(d.mag)], ["Recarga base", `${format(d.reload / 1000)} s`], ["Ferro-Velho", "Venda indisponível"]];
+      ["Carregador", format(d.mag)], ["Recarga base", `${format(d.reload / 1000)} s`],
+      ...bossPierce,
+      ["Ferro-Velho", "Venda indisponível"]];
   }
   const attacks = 1000 / st.delay, projectiles = d.pellets || 1;
   const damage = d.alwaysCrit ? st.dmg * criticalDamageMultiplier(d) : st.dmg;
@@ -55,6 +60,7 @@ function weaponInfoRows(d, inst) {
     ["DPS teórico", format(damage * projectiles * attacks)],
     ["Carregador", d.melee ? "—" : format(d.mag)],
     ["Recarga", d.melee ? "—" : `${format(reload / (d.id === "caca" ? d.mag : 1) / 1000)} s${d.id === "caca" ? " por munição" : ""}`],
+    ...bossPierce,
     ["Ferro-Velho", unavailable ? "Venda indisponível" : `$${format(weaponSellPrice(item))}`],
   ];
 }
@@ -75,7 +81,7 @@ function weaponDetail(d, inst, x, y, w) {
   else if (d.passOnly) {
     rows.push(["Recarga mínima", `${(d.reloadMin/1000).toLocaleString("pt-BR")} s`]);
     rows.push(["Crítico", d.noCrit ? "0%" : "15% a 80%"]);
-    rows.push(["Ignora armadura PvE", `${d.armorPenetration * 100}%`]);
+    if (d.armorPenetration) rows.push(["Ignora armadura PvE", `${d.armorPenetration * 100}%`]);
     if (d.burst) rows.push(["Q", "Tiro único 4× · silenciosa"]);
     else rows.push(["DPS base real", (d.dmg * d.pellets * 1000 / d.delay).toLocaleString("pt-BR",{maximumFractionDigits:1})]);
   }
