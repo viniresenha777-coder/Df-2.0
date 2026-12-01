@@ -274,7 +274,7 @@ const GEAR_IMG = {};
 function gearImg(id, pose) {
   const k = id + "_" + pose;
   let im = GEAR_IMG[k];
-  if (!im) { im = GEAR_IMG[k] = new Image(); im.onerror = () => { im.bad = true; }; im.src = `img/gear/${k}.png${CHAR_V}${id.startsWith("w_fm_trovao_") ? "&grip=3" : ""}`; }
+  if (!im) { im = GEAR_IMG[k] = new Image(); im.onerror = () => { im.bad = true; }; im.src = `img/gear/${k}.png${CHAR_V}${id.startsWith("w_fm_trovao_") ? "&grip=3" : ""}${id === CORRUPTED_VEST_WEAR ? "&rig=4" : ""}`; }
   if (!(im.complete && !im.bad && im.naturalWidth)) return null;
   const tint = gearTint(id);
   return tint ? tintedImg(im, k, tint) : im;
@@ -371,7 +371,7 @@ function survivorGear(equipment, vest, showVest) {
   const cape = wear("cape"), mask = wear("mask");
   const suit = vestWearLayer(vest, showVest);
   const suitPants = suit && vest.wearPants;
-  const pants = suitPants || wear("pants") || (suit ? "cl_pants_cargo" : null);
+  const pants = suitPants || wear("pants");
   return [wear("boots"), pants, suitPants ? null : wear("jacket"), suit, cape, mask && mask !== HANNYA_ID && cape === "cape_hood" ? mask + "_capuz" : mask].filter(Boolean);
 }
 function playerGear() {
@@ -453,10 +453,23 @@ function spriteTick(dt) {
 // passa de 90° para um dos lados, as pernas viram para a direção da mira e o tronco recomeça do meio.
 const DUAL_TW = [-90, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90];   // graus na tela (+ = horário)
 function dualSuf(deg) { return deg === 0 ? "" : (deg > 0 ? "_tm" : "_tp") + Math.abs(deg); }
-const CORRUPTED_JACKET_LAYER = "cl_jacket_corrupted_conjunto";
+function gearFollowsTorso(id) { return !/^cl_(boots|pants)/.test(id); }
+function gearNeedsTorsoFrame(id) {
+  return id === NATALINO_WEAR || id === CORRUPTED_VEST_WEAR || id === HANNYA_ID || id === "cl_jacket_corrupted_conjunto";
+}
 function clothingSprite(id, pose, basePose) {
-  if (id === "cl_pants_corrupted_conjunto" || id === "cl_boots_corrupted") return gearImg(id, basePose);
-  return gearImg(id, pose) || (pose !== basePose ? gearImg(id, basePose) : null);
+  return gearFollowsTorso(id)
+    ? gearImg(id, pose) || (pose !== basePose ? gearImg(id, basePose) : null)
+    : gearImg(id, basePose);
+}
+function hannyaEyes(pose, row) {
+  const suffix = /_t([mp])(\d+)$/.exec(pose);
+  const offset = suffix ? Number(suffix[2]) * (suffix[1] === "m" ? 1 : -1) / 45 : 0;
+  const facing = (row + offset + 8) % 8;
+  if (facing < 1.5 || facing > 6.5) return [];
+  if (facing < 2.5) return ["R"];
+  if (facing > 5.5) return ["L"];
+  return ["L", "R"];
 }
 function dualReady(key) {
   const im = PSHEET.sheets[key], mk = PSHEET.masks[key];
@@ -465,10 +478,10 @@ function dualReady(key) {
 // peça do tronco (capa, colete, moletom, máscara...) cuja camada nesse ângulo não existe (a imagem deu erro)
 function torsoLayerMissing(key, waitForLayer = false) {
   for (const id of playerGear()) {
-    if (/^cl_(boots|pants)/.test(id)) continue;      // pernas não giram: usam a camada normal
+    if (!gearFollowsTorso(id)) continue;              // pernas e calçados usam a pose base
     const layer = gearImg(id, key);                   // pede a imagem (carrega sob demanda)
     const im = GEAR_IMG[id + "_" + key];
-    if ((im && im.bad) || (!layer && (waitForLayer || id === CORRUPTED_JACKET_LAYER))) return true;
+    if ((im && im.bad) || (!layer && (waitForLayer || gearNeedsTorsoFrame(id)))) return true;
   }
   return false;
 }
@@ -848,7 +861,8 @@ function eyeTrailTick() {
   T.lastSample = now;
   const pose = weaponSpritePose(curW()), info = SPRITE_POSES[pose]?.[player.sRow | 0]?.[spriteFrame()];
   if (!info || !info.eL) return;
-  for (const k of ["L", "R"]) {
+  for (const k of mask === HANNYA_ID ? hannyaEyes(pose, player.sRow | 0) : ["L", "R"]) {
+    if (!info["e" + k]) continue;
     const p = posePt("e" + k, pose), a = T[k], last = a[a.length - 1];
     if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 1.5) a.push({ x: p.x, y: p.y, t: now });
   }
@@ -954,11 +968,12 @@ function drawPlayerSprite() {
       else if (glow) drawClothingGlow(glow, col * c, row * c, c, c, ox, oy, S, S);
     }
   }
-  if (clothingLayer("mask") === HANNYA_ID && row >= 2 && row <= 6 && info.eL && info.eR) {
-    const eyes = row === 2 ? ["eR"] : row === 6 ? ["eL"] : ["eL", "eR"];
-    eyes.forEach((key, index) => {
+  if (clothingLayer("mask") === HANNYA_ID) {
+    hannyaEyes(pose, row).forEach((side, index, eyes) => {
+      const key = "e" + side;
+      if (!info[key]) return;
       const eye = posePt(key, pose);
-      const direction = (row === 4 ? key === "eL" : row < 4) ? 1 : -1;
+      const direction = (eyes.length === 2 ? side === "L" : side === "R") ? 1 : -1;
       drawHannyaEyeFire(eye.x, eye.y, 2.85, index * 2, direction);
     });
   }

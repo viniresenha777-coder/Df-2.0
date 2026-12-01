@@ -123,6 +123,7 @@ const NOISE_R = 700, SIGHT_R = 90;
 // price = dinheiro na loja · credits = só com créditos · craft = só na oficina
 // acid = % menos dano de ácido/veneno · stealth = % de chance extra de não ser visto · hp = vida extra
 const NATALINO_WEAR = "cl_colete_natalino_conjunto";
+const CORRUPTED_VEST_WEAR = "cl_colete_corrupted_vestido";
 const NATALINO_LIGHTS = "cl_colete_natalino_luzes";
 const VESTS = [
   { name: "Colete Militar", dur: 50,                 armor: 6,  price: 8000,   color: "#4a5a3a", rar: 0 },
@@ -144,7 +145,7 @@ const VESTS = [
   { name: "Colete Corrupted", dur: 900, armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
     passUpgrades: { armor: 24, speed: 24 },
     color: "#322324", rar: 4, rarity: { name: "Mítica", color: "#fa60dd" },
-    passOnly: true, hiddenWear: true, armorCap: 0.95, acidOnHit: true, art: "vest-corrupted.png" }
+    passOnly: true, wear: CORRUPTED_VEST_WEAR, armorCap: 0.95, acidOnHit: true, art: "vest-corrupted.png" }
 ];
 // Aparência do colete equipado.
 function vestDefinition(i) {

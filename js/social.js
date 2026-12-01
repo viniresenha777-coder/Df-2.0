@@ -422,9 +422,9 @@ function drawOnlinePlayer(p) {
   // tronco girado: usa a variante se ela já carregou; senão, a pose normal virada para a mira
   let pose = base, row = sheetRow(Math.cos(p.angle || 0), Math.sin(p.angle || 0));
   if (p.ts && SPRITE_POSES[base + p.ts]) {
-    ensureTwistSheet(base + p.ts);
     const twist = base + p.ts;
-    if (dualReady(twist) && (!layers.includes(CORRUPTED_JACKET_LAYER) || gearImg(CORRUPTED_JACKET_LAYER, twist))) {
+    ensureTwistSheet(twist);
+    if (dualReady(twist) && layers.every(id => !gearNeedsTorsoFrame(id) || gearImg(id, twist))) {
       pose = twist;
       if (p.sr != null) row = p.sr;
     }
