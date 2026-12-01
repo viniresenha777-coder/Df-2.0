@@ -10,7 +10,7 @@ function newImplant(id) {
   return im;
 }
 // O saque comum usa apenas implantes marcados com drop que não sejam exclusivos de kit ou Oficina.
-// A chance de cair é a mesma de uma arma Lendária naquele lugar (ver lootImplantDrop em interact.js).
+// O sorteio usa chance de achar implantes e exige raridade Lendária (ver lootImplantDrop em interact.js).
 function dropImplantIds() { return IMP_IDS.filter((id) => IMP[id].drop && !IMP[id].kitOnly && !IMP[id].craftOnly); }
 // O tier 1 tem peso maior que o tier 2.
 const IMPLANT_TIER_WEIGHT = { 1: 6, 2: 3, 3: 1 };

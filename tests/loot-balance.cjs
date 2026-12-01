@@ -13,11 +13,12 @@ function fixture() {
   let seed = 123456;
   const events = [];
   const game = { time: 0, inside: null };
-  const context = vm.createContext({ game, W: 960, H: 600, Math: Object.assign(Object.create(Math), {
+  const context = vm.createContext({ game, save: { stats: {} }, W: 960, H: 600, Math: Object.assign(Object.create(Math), {
     random() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; }
   }), MATS: {}, WDEF: { gold: { rar: 4 }, epic: { rar: 3 } },
   TABLES: { furniture: { water: [1, 1, 2], weapon: 0.1 } }, MAT_CHANCE: {}, EMPTY_CHANCE: { furniture: 0.35 },
-  VESTS: [{ price: 10 }], player: { fx: { lootSpots: 0, scavenger: 0, hunter: 0, armorFind: 0, miscFind: 0 }, flags: {} },
+  REGULAR_LOOT: { water: [1, 1, 2], mat: 0, weapon: 0.003 },
+  VESTS: [{ price: 10 }], player: { fx: { lootSpots: 0, scavenger: 0, hunter: 0, armorFind: 0, implantLoot: 0, miscFind: 0 }, flags: {} },
   vipActive: () => false, diffOf: () => 0, regionOf: () => 0, dropImplantIds: () => [],
   randomWeaponDrop: () => 'gold', newInst: id => ({ id }), pick: list => list[0],
   mouse: {}, rowAt: () => 0, deadZoneDrop: () => null, TOKEN_LOJA_CHANCE: 0,
@@ -71,7 +72,8 @@ test('saques comuns podem estar vazios e respeitam o limite mesmo com bônus', (
     if (!loot.length) empty++;
     if (loot.some(item => item.type === 'credit')) credits++;
   }
-  assert.ok(empty > 0 && credits > 0);
+  assert.ok(empty > 0);
+  assert.equal(credits, 0);
   ctx.player.fx.lootSpots = 100;
   ctx.player.fx.hunter = 200;
   ctx.player.fx.armorFind = 200;
@@ -91,6 +93,35 @@ test('Token da Loja cai em uma de cem mil buscas elegíveis', () => {
   }
 });
 
+test('implantes usam bônus próprios, sem multiplicar pelo bônus de arma ou de colete', () => {
+  const { context: ctx } = fixture();
+  ctx.dropImplantIds = () => ['t2_ironskin'];
+  ctx.randomImplant = () => ({ id: 't2_ironskin' });
+  ctx.rollRarity = () => 4;
+  ctx.Math.random = () => 0.01;
+  const roll = () => ctx.lootImplantDrop(ctx.REGULAR_LOOT, 0, 2, 0);
+  assert.equal(roll(), null);
+  ctx.player.fx.hunter = 100;
+  ctx.player.fx.armorFind = 100;
+  assert.equal(roll(), null);
+  ctx.player.fx.implantLoot = 200;
+  assert.equal(roll().im.id, 't2_ironskin');
+  ctx.player.fx.hunter = 0;
+  ctx.player.fx.armorFind = 0;
+  assert.equal(roll().im.id, 't2_ironskin');
+});
+
+test('bônus de arma não toma a faixa reservada ao colete no saque comum', () => {
+  const { context: ctx } = fixture();
+  ctx.Math.random = () => 0.006;
+  const roll = () => ctx.rollRegularLoot(0, 1, 'hospital')[0].type;
+  assert.notEqual(roll(), 'vest');
+  ctx.player.fx.armorFind = 100;
+  assert.equal(roll(), 'vest');
+  ctx.player.fx.hunter = 3000;
+  assert.equal(roll(), 'vest');
+});
+
 test('um spot não pode ser aberto de novo e Natal mantém a recompensa própria', () => {
   const { context: ctx, events, game } = fixture();
   ctx.Math.random = () => 0;
@@ -98,10 +129,12 @@ test('um spot não pode ser aberto de novo e Natal mantém a recompensa própria
   ctx.openSpot(empty);
   ctx.openSpot(empty);
   assert.deepEqual(events, ['searches', 'Armário: vazio', 'busca sem saque']);
+  assert.equal(ctx.save.stats.weaponLootMisses, 1);
   const natal = { name: 'Caixa', table: 'natal', zone: 0 };
   ctx.openSpot(natal);
   ctx.openSpot(natal);
   assert.deepEqual(Array.from(game.found, item => item.type), ['weapon', 'mat']);
+  assert.equal(ctx.save.stats.weaponLootMisses, 1);
 });
 
 test('armas lendárias respeitam a área mínima de cada fonte e a exceção VIP', () => {
@@ -160,19 +193,19 @@ test('Apenas Alfa e Ceifador podem deixar um Coração do Demônio, com 20% por 
     ctx.Math.random = () => 0.199999;
     const hit = { table: 'boss', kind: 'corpse', bossId, zone };
     const reward = ctx.spotLootPrepared(hit);
-    assert.equal(reward.length, 3);
+    assert.equal(reward.length, 1);
     assert.equal(hearts(reward)[0].amt, 1);
 
     ctx.Math.random = () => 0.20;
     const miss = { table: 'boss', kind: 'corpse', bossId, zone };
     const ordinaryReward = ctx.spotLootPrepared(miss);
-    assert.equal(ordinaryReward.length, 2);
+    assert.equal(ordinaryReward.length, 1);
     assert.equal(hearts(ordinaryReward).length, 0);
 
     game.time += 300001;
-    assert.equal(ctx.spotLootPrepared(hit), reward);
+    assert.equal(ctx.spotLootPrepared(hit)[0], reward[0]);
     ctx.Math.random = () => 0;
-    assert.equal(ctx.spotLootPrepared(miss), ordinaryReward);
+    assert.equal(ctx.spotLootPrepared(miss)[0], ordinaryReward[0]);
     ctx.openSpot(hit);
     assert.equal(hearts(game.found).length, 1);
     game.found = null;
@@ -190,11 +223,10 @@ test('Apenas Alfa e Ceifador podem deixar um Coração do Demônio, com 20% por 
 
 test('sede abaixo de 50 aumenta em 35% a chance relativa de água no pool comum', () => {
   const { context: ctx } = fixture();
-  ctx.TABLES.furniture = { cash: [1, 1, 1], water: [1, 1, 1] };
-  ctx.MAT_CHANCE.furniture = 0;
+  ctx.REGULAR_LOOT = { cash: [1, 1, 1], water: [1, 1, 1], mat: 0 };
   ctx.lootCash = () => 1;
   function sorteio(sede, valor) {
-    const draws = [0.5, 0, valor, 0];
+    const draws = [0.5, 0.5, valor, 0];
     ctx.player.thirst = sede;
     ctx.Math.random = () => draws.shift();
     return ctx.rollLoot('furniture', 0)[0].type;
@@ -218,10 +250,10 @@ test('gorro tem 25% por caixa e 35% por corpo do Papai Noel, sem novo sorteio', 
     const spot = { table: 'boss', bossId: 'santa_natal', zone: 0 };
     const loot = ctx.spotLootPrepared(spot);
     assert.equal(gorros(loot).length, quantidade);
-    assert.equal(loot.filter(item => item.type === 'weapon').length, 1);
+    assert.equal(loot.filter(item => item.type === 'weapon').length, 1 - quantidade);
     game.time += 300001;
     ctx.Math.random = () => 0;
-    assert.equal(ctx.spotLootPrepared(spot), loot);
+    assert.equal(ctx.spotLootPrepared(spot)[0], loot[0]);
   }
   ctx.Math.random = () => 0;
   assert.equal(gorros(ctx.natalAlceLoot(0)).length, 0);

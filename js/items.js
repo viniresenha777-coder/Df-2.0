@@ -386,7 +386,7 @@ function randomAmmoDrop(zone) {
 // sorteia a raridade pela região (VIP puxa para raridades maiores) e depois uma arma dessa raridade
 const REGULAR_LEGENDARY_REGION = 4; // Vermelha
 const NATAL_LEGENDARY_REGION = 3;   // Laranja
-function rollRarity(zone, boost, minLegendaryRegion = null) {
+function rollRarity(zone, boost, minLegendaryRegion = null, maxRarity = 4) {
   const region = regionOf(zone);
   const weaponDrop = minLegendaryRegion !== null;
   const earlyVip = weaponDrop && region < 2 && vipActive();
@@ -405,12 +405,13 @@ function rollRarity(zone, boost, minLegendaryRegion = null) {
     w[3] += w[4];
     w[4] = 0;
   }
+  w.length = Math.min(w.length, maxRarity + 1);
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; }
   return 0;
 }
-function randomWeaponDrop(zone, boost, minLegendaryRegion = REGULAR_LEGENDARY_REGION) {
-  let rar = rollRarity(zone, boost || 0, minLegendaryRegion);
+function randomWeaponDrop(zone, boost, minLegendaryRegion = REGULAR_LEGENDARY_REGION, maxRarity = 4) {
+  let rar = rollRarity(zone, boost || 0, minLegendaryRegion, maxRarity);
   for (; rar >= 0; rar--) {
     const list = WLIST.filter((d) => d.rar === rar && !d.passOnly && !d.craftOnly && !d.eventOnly && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
     if (list.length) return pick(list).id;

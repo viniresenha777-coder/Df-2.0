@@ -138,12 +138,12 @@ function lootAmmo(boxes, zone) {
   const ammo = randomAmmoDrop(zone);
   return { type: "ammo", ammo, amt: Math.round(boxes * AMMO[ammo].box * (vipActive() ? 2 : 1) * ammoMult()) };
 }
-function lootEntry(cat, t, table, zone) {
+function lootEntry(cat, t, table, zone, maxWeaponRarity = 4) {
   if (cat === "weapon") {
     const up = {};
     if (zone >= 4 && Math.random() < upChance()) for (let i = 0; i < 1 + Math.floor(zone / 5) + upBonus(); i++) { const s = pick(UP_STATS).id; up[s] = Math.min(UP_MAX, (up[s] || 0) + 1); }
     const minRegion = table === "alce_natal" ? NATAL_LEGENDARY_REGION : REGULAR_LEGENDARY_REGION;
-    return { type: "weapon", inst: newInst(randomWeaponDrop(zone, vipActive() ? 1 : 0, minRegion), up) };
+    return { type: "weapon", inst: newInst(randomWeaponDrop(zone, vipActive() ? 1 : 0, minRegion, maxWeaponRarity), up) };
   }
   if (cat === "cash") return { type: "cash", amt: lootCash(lootAmt(t.cash), zone) };
   if (cat === "ammo") return lootAmmo(lootAmt(t.ammo), zone);
@@ -158,13 +158,11 @@ function lootEntry(cat, t, table, zone) {
   if (cat === "anti") return { type: "anti", amt: lootAmt(t.anti), spr: "pills" };
   return { type: cat, amt: lootAmt(t[cat]), spr: cat === "med" ? pick(MED_SPR) : Math.random() < 0.5 ? "soda" : null };
 }
-// Implante no saque: raridade de item Lendário. Sorteia como se fosse cair uma arma neste lugar
-// (mesma chance, mesmos bônus) e só vira implante se a raridade sorteada for Lendária (4).
-// Sem implantes marcados com drop: true, nunca cai implante.
+// Implantes têm um bônus próprio e exigem um resultado de raridade Lendária.
 function lootImplantDrop(t, zone, k, boost) {
   if (!t.weapon || !dropImplantIds().length) return null;
-  const wc = k * t.weapon * (1 + player.fx.hunter / 100) * (1 + player.fx.implantLoot / 100) * (vipActive() ? 1.6 : 1) * (1 + diffOf(zone) * 0.3);
-  if (Math.random() >= wc || rollRarity(zone, boost) < 4) return null;
+  const chance = k * t.weapon * (1 + player.fx.implantLoot / 100) * (vipActive() ? 1.6 : 1) * (1 + diffOf(zone) * 0.3);
+  if (Math.random() >= chance || rollRarity(zone, boost) < 4) return null;
   const im = randomImplant();
   return im ? { type: "implant", im } : null;
 }
@@ -190,48 +188,67 @@ function blueprintDrop(table, zone) {
   }
   return [];
 }
-function rollLoot(table, zone) {
+// Metade da chance base usa a tabela completa; a outra metade favorece armas comuns e incomuns.
+const COMMON_EQUIPMENT_CHANCE = 0.04;
+const COMMON_EQUIPMENT_WEAPON_SHARE = 0.9;
+const WEAPON_LOOT_BUILDINGS = new Set(["bunker", "hospital", "prisao"]);
+const WEAPON_LOOT_BUILDING_BONUS = 0.50;
+const WEAPON_LOOT_STREAK_START = 25;
+const WEAPON_LOOT_STREAK_STEP = 0.0025;
+const WEAPON_LOOT_STREAK_CAP = 32;
+function rollLoot(table, zone, interior) {
   if (table === "natal") return natalBoxLoot(zone);
   if (table === "airdrop") {
     const candidates = rollLootFull(table, zone);
     return regularLootResult(candidates.length ? pick(candidates) : null, false);
   }
   const ec = EMPTY_CHANCE[table] != null ? EMPTY_CHANCE[table] : EMPTY_CHANCE.furniture;
-  if (Math.random() < ec * (game.inside && game.inside.landmark ? 0.45 : 1) * Math.max(0, 1 - player.fx.lootSpots / 100)) return [];
-  return rollRegularLoot(zone);
+  const emptyChance = ec * (game.inside && game.inside.landmark ? 0.45 : 1) * Math.max(0, 1 - player.fx.lootSpots / 100);
+  if (Math.random() < emptyChance) return [];
+  return rollRegularLoot(zone, 1 - emptyChance, interior?.type);
 }
-function rollRegularLoot(zone) {
+function rollRegularLoot(zone, lootChance, buildingType) {
   const table = "comum", t = REGULAR_LOOT, sc = 1 + player.fx.scavenger / 100, vip = vipActive() ? 1.6 : 1, pool = [];
   for (const k of ["cash", "food", "water", "med", "ammo", "anti"]) if (t[k]) pool.push([k, t[k][0] * (k === "cash" ? 1 : sc) * vip]);
   pool.push(["mat", t.mat * sc * miscLootMult()]);
-  // arma e implante têm chance própria (antes, móveis com poucos tipos de item davam implante demais)
-  const special = [];
-  if (t.weapon && Math.random() < 2 * t.weapon * (1 + player.fx.hunter / 100) * vip * (1 + diffOf(zone) * 0.3)) special.push(lootEntry("weapon", t, table, zone));
-  // implante: só os marcados como "drop", com a mesma chance de uma arma Lendária neste lugar
+  // Implantes, componentes e blueprints continuam com os sorteios próprios.
   const imd = lootImplantDrop(t, zone, 2, vipActive() ? 1 : 0);
-  if (imd) special.push(imd);
-  if (t.weapon && Math.random() < vestChance(t)) special.push(lootVest(zone));
-  const bonusCredit = false; // Drop de créditos desativado; saldos e demais recompensas preservados.
-  // Componentes e blueprints conservam seus sorteios e ocupam o mesmo espaço do item principal.
   const bonuses = [...implantPartsDrop(table, t, zone), ...blueprintDrop(table, zone)];
-  let item = null;
-  if (bonuses.length) item = pick(bonuses);
-  else if (special.length) item = pick(special);
-  else if (pool.length) {
+  if (bonuses.length) return [pick(bonuses)];
+  if (imd) return [imd];
+  const ordinaryWeaponWeight = COMMON_EQUIPMENT_WEAPON_SHARE * Math.max(0, 1 + player.fx.hunter / 100);
+  const extraWeaponWeight = WEAPON_LOOT_BUILDINGS.has(buildingType)
+    ? ordinaryWeaponWeight * WEAPON_LOOT_BUILDING_BONUS : 0;
+  const vestWeight = (1 - COMMON_EQUIPMENT_WEAPON_SHARE) * Math.max(0, 1 + player.fx.armorFind / 100);
+  const equipmentRoll = Math.random() * lootChance / (COMMON_EQUIPMENT_CHANCE * vip);
+  if (equipmentRoll < vestWeight) return [lootVest(zone)];
+  const weaponRoll = equipmentRoll - vestWeight;
+  if (weaponRoll < ordinaryWeaponWeight / 2) {
+    // Rejeições de raridade continuam pesando na escolha da arma, sem transformar equipamento em ponto vazio.
+    let weapon;
+    for (let attempt = 0; attempt < 8; attempt++) {
+      weapon = lootEntry("weapon", t, table, zone);
+      const accepted = regularLootResult(weapon, false);
+      if (accepted.length) return accepted;
+    }
+    return [weapon];
+  }
+  if (weaponRoll < ordinaryWeaponWeight + extraWeaponWeight) return [lootEntry("weapon", t, table, zone, 1)];
+  if (pool.length) {
     let total = pool.reduce((sum, [, weight]) => sum + weight, 0);
     const water = player.thirst < 50 ? pool.find(([kind]) => kind === "water") : null;
     if (water && water[1] > 0) {
       const chance = Math.min(1, water[1] / total * 1.35);
-      if (chance === 1) return regularLootResult(lootEntry("water", t, table, zone), bonusCredit);
+      if (chance === 1) return [lootEntry("water", t, table, zone)];
       const others = total - water[1];
       water[1] = others * chance / (1 - chance);
       total = others + water[1];
     }
     let r = Math.random() * total;
     const entry = pool.find(([, weight]) => (r -= weight) <= 0) || pool.at(-1);
-    item = lootEntry(entry[0], t, table, zone);
+    return [lootEntry(entry[0], t, table, zone)];
   }
-  return regularLootResult(item, bonusCredit);
+  return [];
 }
 
 // Saque individual dos quatro alces zumbis do evento.
@@ -368,9 +385,13 @@ function searchTick(dt) {
   sr.t += dt;
   if (sr.t >= sr.dur) { game.search = null; openSpot(sr.spot); }
 }
+function lootSpotZone(spot) {
+  if (Number.isFinite(spot.zone)) return spot.zone;
+  return game.inside ? game.inside.row : rowAt(spot.y + (spot.h || 0) / 2);
+}
 // O loot é sorteado uma só vez antes de destacar o objeto.
 // Assim, só fica amarelo quando existe um item REAL para recolher.
-function spotLootPrepared(spot) {
+function spotLootPrepared(spot, interior = null) {
   if (!spot || spot.opened || spot.searchable === false || !spot.table ||
       SAFE_KINDS.includes(spot.kind) ||
       spot.kind === "door" || spot.kind === "decor" || spot.kind === "exit") return [];
@@ -392,10 +413,9 @@ function spotLootPrepared(spot) {
   if (obsoleteDrop || !spot.preparedLoot || expired) {
     // Bosses e alces usam a região exata do encontro, não a rua em que o
     // corpo caiu. Isso mantém as raridades proporcionais à cor do mapa.
-    const zone = Number.isFinite(spot.zone) ? spot.zone :
-      game.inside ? game.inside.row : rowAt(spot.y + (spot.h || 0) / 2);
+    const zone = lootSpotZone(spot);
     const found = spot.table === "alce_natal" ? natalAlceLoot(zone) :
-      spot.table === "boss" ? bossLoot(spot.bossId, zone) : rollLoot(spot.table, zone);
+      spot.table === "boss" ? bossLoot(spot.bossId, zone) : rollLoot(spot.table, zone, interior);
     if (!bossDrop) {
       const dz = deadZoneDrop(zone);
       const token = Math.random() < TOKEN_LOJA_CHANCE ? { type: "mat", id: "token_loja", amt: 1 } : null;
@@ -412,6 +432,23 @@ function spotLootPrepared(spot) {
   return bossDrop ? spot.preparedLoot.slice(0, 1) : spot.preparedLoot;
 }
 function spotHasRealLoot(spot) { return spotLootPrepared(spot).length > 0; }
+function applyWeaponLootStreak(spot, found) {
+  if (!spot.table || !isRegularLoot(spot.table) || spot.table === "airdrop") return;
+  if (found.some(item => item.type === "weapon")) {
+    save.stats.weaponLootMisses = 0;
+    return;
+  }
+  const limit = WEAPON_LOOT_STREAK_START + WEAPON_LOOT_STREAK_CAP - 1;
+  const misses = Math.min(limit, Math.max(0, save.stats.weaponLootMisses | 0));
+  const bonus = Math.max(0, misses - WEAPON_LOOT_STREAK_START + 1) * WEAPON_LOOT_STREAK_STEP;
+  const replaceable = found.every(item => ["cash", "food", "water", "med", "ammo", "anti"].includes(item.type));
+  if (bonus && replaceable && Math.random() < bonus) {
+    found.splice(0, found.length, lootEntry("weapon", REGULAR_LOOT, "comum", lootSpotZone(spot), 1));
+    save.stats.weaponLootMisses = 0;
+  } else {
+    save.stats.weaponLootMisses = Math.min(limit, misses + 1);
+  }
+}
 function openSpot(s) {
   if (s.opened || game.found) return;
   const found = spotLootPrepared(s).slice();
@@ -426,6 +463,7 @@ function openSpot(s) {
       if (found.length) checkpoint("saque de chefe reservado");
     }
   }
+  applyWeaponLootStreak(s, found);
   missionProgress("search", 1); stat("searches");
   if (s.kind === "airdrop") stat("airdrops");
 
@@ -932,7 +970,7 @@ function refreshInteriorLoot(h, lvl) {
   for (const f of candidates) {
     f.searchable = available.has(f); f.opened = false; f.openedAt = 0;
     f.interiorCycle = true; f.preparedLoot = null; f.preparedAt = now;
-    if (f.searchable) f.preparedLoot = spotLootPrepared(f).slice(0, 1);
+    if (f.searchable) f.preparedLoot = spotLootPrepared(f, h).slice(0, 1);
     else f.preparedLoot = [];
   }
   let real = candidates.filter(f => f.searchable && f.preparedLoot.length).length;
