@@ -21,11 +21,10 @@
     <div class="layout">
       <nav class="panel sidebar" aria-label="Campeonato">
         <h2>Objetivos</h2>
-        <button aria-current="page" id="ver-campeonato">Campeonato</button>
         <button data-dialog="historico">Histórico</button>
         <button data-dialog="conquistas">Minhas Conquistas</button>
-        <a href="/jogo" target="_blank" rel="noopener">Abrir jogo local</a>
-        <button id="simular-rival" hidden aria-pressed="false">Simular ultrapassagem</button>
+        <button aria-current="page" id="ver-campeonato">Campeonato</button>
+        <a href="/" id="voltar-jogo">Voltar ao jogo</a>
       </nav>
       <section class="panel leaderboard" aria-labelledby="ranking">
         <header class="ranking-header">
@@ -62,6 +61,7 @@
         <section class="panel">
           <h2>Minha colocação</h2>
           <p class="muted" id="minha-colocacao">Carregando placar local…</p>
+          <button id="simular-rival" hidden aria-pressed="false">Simular ultrapassagem</button>
         </section>
         <section class="panel">
           <h2 id="recompensa-titulo">Recompensas</h2>

@@ -18,10 +18,16 @@ const simulacao = new URLSearchParams(location.search).get('simulacao')==='1';
 const chaveUltrapassagem = 'fm-campeonato-ultrapassagem-demo';
 const ultrapassagem = ()=>localStorage.getItem(chaveUltrapassagem)==='1';
 get('#simular-rival').hidden=!simulacao;
+const voltarJogo = get('#voltar-jogo');
+if (simulacao) voltarJogo.href='/jogo';
 if (emPartidaOficial()) {
-  get('.sidebar a[href="/jogo"]').hidden=true;
+  const fecharCampeonato = () => window.parent.postMessage('fm-fechar-premios',location.origin);
+  voltarJogo.addEventListener('click',evento=>{
+    evento.preventDefault();
+    fecharCampeonato();
+  });
   document.addEventListener('keydown',evento=>{
-    if (evento.key==='Escape' && !get('#detalhes').open) window.parent.postMessage('fm-fechar-premios',location.origin);
+    if (evento.key==='Escape' && !get('#detalhes').open) fecharCampeonato();
   });
 }
 
