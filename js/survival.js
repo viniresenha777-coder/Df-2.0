@@ -324,7 +324,7 @@ function siren() {
 
 // ---------- Zona Morta: implantes de alto nível, 1% fixo por lugar vasculhado ----------
 const DEAD_IMPLANTS = ["mimic", "mutant", "fortune", "annihilation", "oblivion", "prophecy", "sage"];
-const DEAD_CHANCE = 0.01;
+const DEAD_CHANCE = 0.006;
 function deadZoneDrop(zone) {
   if (regionOf(zone) !== 8 || Math.random() >= DEAD_CHANCE) return null;
   const d = pick(DEAD_IMPLANTS.filter((x) => IMP[x]));

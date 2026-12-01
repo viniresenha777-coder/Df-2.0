@@ -161,7 +161,7 @@ function lootEntry(cat, t, table, zone, maxWeaponRarity = 4) {
 // Implantes têm um bônus próprio e exigem um resultado de raridade Lendária.
 function lootImplantDrop(t, zone, k, boost) {
   if (!t.weapon || !dropImplantIds().length) return null;
-  const chance = k * t.weapon * (1 + player.fx.implantLoot / 100) * (vipActive() ? 1.6 : 1) * (1 + diffOf(zone) * 0.3);
+  const chance = 0.6 * k * t.weapon * (1 + player.fx.implantLoot / 100) * (vipActive() ? 1.6 : 1) * (1 + diffOf(zone) * 0.3);
   if (Math.random() >= chance || rollRarity(zone, boost) < 4) return null;
   const im = randomImplant();
   return im ? { type: "implant", im } : null;
@@ -216,10 +216,10 @@ function rollRegularLoot(zone, lootChance, buildingType) {
   if (bonuses.length) return [pick(bonuses)];
   if (imd) return [imd];
   const buildingBonus = EQUIPMENT_LOOT_BUILDINGS.has(buildingType) ? EQUIPMENT_LOOT_BUILDING_BONUS : 0;
-  const weaponMultiplier = Math.max(0, 1 + player.fx.hunter / 100);
+  const weaponMultiplier = 0.8 * Math.max(0, 1 + player.fx.hunter / 100);
   const ordinaryWeaponWeight = COMMON_EQUIPMENT_BASE * weaponMultiplier;
   const extraWeaponWeight = buildingBonus * weaponMultiplier;
-  const vestWeight = (COMMON_EQUIPMENT_BASE + buildingBonus) * Math.max(0, 1 + player.fx.armorFind / 100);
+  const vestWeight = 0.85 * (COMMON_EQUIPMENT_BASE + buildingBonus) * Math.max(0, 1 + player.fx.armorFind / 100);
   // Compensa os sorteios de implante que têm prioridade na Cinza para
   // aproximar a média final de equipamentos de 120% da média da Roxa.
   const regionEquipmentMultiplier = regionOf(zone) === 8 ? 1.23 : 1;
