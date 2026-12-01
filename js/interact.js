@@ -189,10 +189,9 @@ function blueprintDrop(table, zone) {
   return [];
 }
 // Metade da chance base usa a tabela completa; a outra metade favorece armas comuns e incomuns.
-const COMMON_WEAPON_CHANCE = 0.106;
-const COMMON_VEST_CHANCE = 0.134;
-const WEAPON_LOOT_BUILDINGS = new Set(["bunker", "hospital", "prisao"]);
-const WEAPON_LOOT_BUILDING_BONUS = 0.008;
+const COMMON_EQUIPMENT_BASE = 0.106;
+const EQUIPMENT_LOOT_BUILDINGS = new Set(["bunker", "hospital", "prisao"]);
+const EQUIPMENT_LOOT_BUILDING_BONUS = 0.008;
 const WEAPON_LOOT_STREAK_START = 25;
 const WEAPON_LOOT_STREAK_STEP = 0.0025;
 const WEAPON_LOOT_STREAK_CAP = 32;
@@ -216,10 +215,11 @@ function rollRegularLoot(zone, lootChance, buildingType) {
   const bonuses = [...implantPartsDrop(table, t, zone), ...blueprintDrop(table, zone)];
   if (bonuses.length) return [pick(bonuses)];
   if (imd) return [imd];
-  const ordinaryWeaponWeight = COMMON_WEAPON_CHANCE * Math.max(0, 1 + player.fx.hunter / 100);
-  const extraWeaponWeight = WEAPON_LOOT_BUILDINGS.has(buildingType)
-    ? WEAPON_LOOT_BUILDING_BONUS * Math.max(0, 1 + player.fx.hunter / 100) : 0;
-  const vestWeight = COMMON_VEST_CHANCE * Math.max(0, 1 + player.fx.armorFind / 100);
+  const buildingBonus = EQUIPMENT_LOOT_BUILDINGS.has(buildingType) ? EQUIPMENT_LOOT_BUILDING_BONUS : 0;
+  const weaponMultiplier = Math.max(0, 1 + player.fx.hunter / 100);
+  const ordinaryWeaponWeight = COMMON_EQUIPMENT_BASE * weaponMultiplier;
+  const extraWeaponWeight = buildingBonus * weaponMultiplier;
+  const vestWeight = (COMMON_EQUIPMENT_BASE + buildingBonus) * Math.max(0, 1 + player.fx.armorFind / 100);
   const equipmentRoll = Math.random() * lootChance / vip;
   if (equipmentRoll < vestWeight) return [lootVest(zone)];
   const weaponRoll = equipmentRoll - vestWeight;
