@@ -805,6 +805,7 @@ function fmStashSave() {
   save.run = runSnapshot();
   persist();
 }
+const FM_VAULT_PAGE_SIZE = 40;
 function fmVaultLayout() {
   // Mantém o array de itens compacto para os saves e as operações do Mercado Negro.
   const slots = Array(fmVaultCapacity()).fill(null), pending = [];
@@ -825,6 +826,11 @@ function fmVaultLayout() {
 function fmVaultPin(slots) {
   slots.forEach((item, index) => { if (item) item.fmVaultSlot = index; });
 }
+function fmVaultDepositRange(slots, at) {
+  if (Number.isInteger(at)) return { start: 0, candidates: slots };
+  const start = (game.vpage || 0) * FM_VAULT_PAGE_SIZE;
+  return { start, candidates: slots.slice(start, start + FM_VAULT_PAGE_SIZE) };
+}
 function fmSameAmmoStack(a, b) {
   return a?.kind === "ammo" && b?.kind === "ammo" && a.id === b.id;
 }
@@ -843,15 +849,17 @@ function fmStashStoreAmmo({ t: id, n }, at) {
   const tokenQty = Math.min(qty, player.tokenAmmo[id] || 0);
   const source = { kind: "ammo", id, qty, tokenQty };
   const slots = fmVaultLayout();
+  const { start, candidates } = fmVaultDepositRange(slots, at);
   if (fmSameAmmoStack(source, slots[at])) fmMergeAmmoStack(source, slots[at]);
   if (source.qty && slots[at] !== null) {
-    for (const stack of slots) {
+    for (const stack of candidates) {
       if (source.qty && fmSameAmmoStack(source, stack)) fmMergeAmmoStack(source, stack);
     }
   }
   if (source.qty) {
-    const place = slots[at] === null ? at : slots.indexOf(null);
-    if (place >= 0) {
+    const empty = candidates.indexOf(null);
+    if (empty >= 0) {
+      const place = slots[at] === null ? at : start + empty;
       const item = { ...source };
       slots[place] = item;
       fmVaultPin(slots);
@@ -860,7 +868,10 @@ function fmStashStoreAmmo({ t: id, n }, at) {
     }
   }
   const moved = qty - source.qty;
-  if (!moved) { toast("Sem espaço para guardar essa munição no baú."); return; }
+  if (!moved) {
+    toast(Number.isInteger(at) ? "Sem espaço para guardar essa munição no baú." : "Sem espaço para essa munição nesta página do baú.");
+    return;
+  }
   player.reserve[id] -= moved;
   player.tokenAmmo[id] = (player.tokenAmmo[id] || 0) - (tokenQty - source.tokenQty);
   game.vside = 0;
@@ -878,12 +889,14 @@ function fmStashStore(at) {
     return;
   }
   if (z.type === "ammo") { fmStashStoreAmmo(z.item, at); return; }
+  const slots = fmVaultLayout();
+  const { start, candidates } = fmVaultDepositRange(slots, at);
   let obj = null,
     merge = null;
   if (z.type === "weapon" || z.type === "mat") {
     obj = z.item;
     if (z.type === "mat")
-      merge = save.vault.find(
+      merge = (Number.isInteger(at) ? save.vault : candidates).find(
         (v) =>
           v &&
           v.kind === "mat" &&
@@ -922,10 +935,9 @@ function fmStashStore(at) {
     toast("Item não reconhecido no inventário.");
     return;
   }
-  const slots = merge ? null : fmVaultLayout();
-  const place = slots ? (Number.isInteger(at) && slots[at] === null ? at : slots.indexOf(null)) : -1;
-  if (slots && place < 0) {
-    toast("Baú cheio. Libere mais uma fileira.");
+  const empty = candidates.indexOf(null);
+  if (!merge && empty < 0) {
+    toast(Number.isInteger(at) ? "Baú cheio. Libere mais uma fileira." : "Sem espaço nesta página do baú.");
     return;
   }
   if (z.type === "weapon" || z.type === "mat") {
@@ -954,6 +966,7 @@ function fmStashStore(at) {
   }
   if (merge) merge.qty += obj.qty;
   else {
+    const place = slots[at] === null ? at : start + empty;
     slots[place] = obj;
     fmVaultPin(slots);
     save.vault.push(obj);
@@ -1095,7 +1108,7 @@ function stashKey(key) {
     for (let i = (game.vcur || 0) + direction; i >= 0 && i < slots.length; i += direction) {
       if (!slots[i]) continue;
       game.vcur = i;
-      game.vpage = Math.floor(i / 40);
+      game.vpage = Math.floor(i / FM_VAULT_PAGE_SIZE);
       break;
     }
     return;
@@ -1336,7 +1349,7 @@ function drawStash() {
       disabled = rowIndex >= rows,
       y = 119 + row * 57;
     for (let col = 0; col < 8; col++) {
-      const index = game.vpage * 40 + row * 8 + col,
+      const index = game.vpage * FM_VAULT_PAGE_SIZE + row * 8 + col,
         x = 112 + col * 93,
         w = 88,
         h = 53;

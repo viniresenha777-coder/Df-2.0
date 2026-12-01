@@ -17,9 +17,9 @@ function stash() {
   let snapshot;
   const context = vm.createContext({
     player, save, game: {}, IMP: { test: { name: 'Implante teste', alloc: { points: 3, opts: [{ key: 'hunter' }] } } },
-    world: { cell: { cx: 0, cy: 0 } }, MAP_VERSION: 1, SLOT_N: 3, PACK_MAX: 39, AMMO: {}, AMMO_STACK: 500,
+    world: { cell: { cx: 0, cy: 0 } }, MAP_VERSION: 1, SLOT_N: 3, PACK_MAX: 39, BAG_MAX: 8, AMMO: {}, AMMO_STACK: 1200,
     FM_MIMIC_ID: 'mimic', validItem: () => true, cellAt: () => null, recalcImplants() {}, rememberReindeerPositions() {},
-    fmBackpackBase: () => 14,
+    fmBackpackBase: () => 14, fieldShelterActive: () => false, MATS: {},
     invPackEntries: () => [
       ...player.pack.map(item => ({ type: 'mat', item })),
       ...player.bag.map(item => ({ type: 'implant', item })),
@@ -52,6 +52,64 @@ test('retira o nono implante, mantém os equipados e recupera a mochila inteira 
   context.restoreRun();
   assert.equal(player.bag.length, 9);
   assert.deepEqual(JSON.parse(JSON.stringify(player.bag.at(-1))), implant);
+});
+
+test('duplo clique guarda na página aberta e mantém a posição no save', () => {
+  const { context, player, save, stored } = stash();
+  save.vaultRows = 15;
+  const oldStack = { kind: 'mat', id: 'sucata', qty: 3 };
+  const item = { kind: 'mat', id: 'sucata', qty: 2 };
+  save.vault.push(oldStack);
+  player.pack.push(item);
+  context.game.vpage = 2;
+  context.fmStashSelect(0, 0);
+  context.fmStashSelect(0, 0);
+  assert.equal(context.fmVaultLayout()[0], stored);
+  assert.equal(context.fmVaultLayout()[2], null);
+  assert.equal(context.fmVaultLayout()[80], item);
+  assert.equal(oldStack.qty, 3);
+  assert.equal(player.pack.length, 0);
+  save.vault = JSON.parse(JSON.stringify(save.vault));
+  assert.equal(context.fmVaultLayout()[80].qty, 2);
+});
+
+test('duplo clique em página cheia ou bloqueada mantém o item no inventário', () => {
+  const { context, player, save, notices } = stash();
+  save.vaultRows = 11;
+  save.vault.push(...Array.from({ length: 8 }, (_, index) => ({
+    kind: 'mat', id: 'pecas', qty: 1, fmVaultSlot: 80 + index,
+  })));
+  const item = { kind: 'mat', id: 'sucata', qty: 2 };
+  player.pack.push(item);
+  for (const page of [2, 3]) {
+    context.game.vpage = page;
+    context.fmStashSelect(0, 0);
+    context.fmStashSelect(0, 0);
+    assert.equal(player.pack[0], item);
+    assert.equal(context.fmVaultLayout()[1], null);
+    assert.match(notices.at(-1), /Sem espaço nesta página/);
+  }
+});
+
+test('guardar munição por duplo clique empilha apenas na página aberta', () => {
+  const { context, player, save } = stash();
+  save.vaultRows = 11;
+  const oldStack = { kind: 'ammo', id: '9mm', qty: 100, fmVaultSlot: 0 };
+  const pageStack = { kind: 'ammo', id: '9mm', qty: 1150, fmVaultSlot: 80 };
+  save.vault.push(oldStack, pageStack);
+  player.reserve = { '9mm': 200 };
+  player.tokenAmmo = { '9mm': 80 };
+  context.game.vpage = 2;
+  context.invPackEntries = () => [{ type: 'ammo', item: { t: '9mm', n: 200 } }];
+  context.fmStashSelect(0, 0);
+  context.fmStashSelect(0, 0);
+  assert.equal(oldStack.qty, 100);
+  assert.equal(pageStack.qty, 1200);
+  assert.equal(pageStack.tokenQty, 50);
+  assert.equal(context.fmVaultLayout()[81].qty, 150);
+  assert.equal(context.fmVaultLayout()[81].tokenQty, 30);
+  assert.equal(player.reserve['9mm'], 0);
+  assert.equal(player.tokenAmmo['9mm'], 0);
 });
 
 test('a retirada mantém o implante no baú quando o inventário inferior está cheio', () => {
