@@ -136,6 +136,7 @@ NATAL_MUSIC.loop = true; NATAL_MUSIC.volume = 0; NATAL_MUSIC.preload = "auto";
 const NATAL_BOX_ART = new Image();
 NATAL_BOX_ART.src = "img/caixa_natal.webp?v=20261124-natal2";   // baú de presente (modelo 3D enviado pelo criador)
 function spawnNatalBoxes() {
+  if (typeof fmNatalActive === "function" && !fmNatalActive()) return;
   if (Math.random() >= NATAL_BOX_CHANCE) return;
   let made = 0;
   for (let t = 0; t < 400 && made < NATAL_BOX_COUNT; t++) {
@@ -150,6 +151,17 @@ function spawnNatalBoxes() {
 // música de Natal enquanto houver caixa fechada na rua desta região:
 // baixinha de longe e mais alta conforme você chega perto da caixa mais próxima
 let natalMusicVol = 0;
+function expireNatalBoxes() {
+  if (typeof fmNatalActive !== "function" || fmNatalActive()) return;
+  for (const a of game.airdrops || []) if (a.natal) {
+    a.opened = true;
+    (a.world || world)?.loot?.remove(a);
+  }
+  game.airdrops = (game.airdrops || []).filter(a => !a.natal);
+  if (game.foundSpot?.natal || game.foundSpot?.table === "natal") { game.found = null; game.foundSpot = null; game.foundDrop = null; }
+  if (game.search?.spot?.natal || game.search?.spot?.table === "natal") game.search = null;
+  NATAL_MUSIC.pause(); NATAL_MUSIC.volume = 0; natalMusicVol = 0;
+}
 function natalMusicTick() {
   let near = Infinity;
   if (!game.inside && !game.over && MUSIC.on)
@@ -162,6 +174,7 @@ function natalMusicTick() {
   NATAL_MUSIC.volume = Math.max(0, Math.min(1, natalMusicVol));
 }
 function eventsTick(dt) {
+  expireNatalBoxes();
   natalMusicTick();
   if (game.inside || game.over) return;
   game.evAir -= dt; game.evHorde -= dt;

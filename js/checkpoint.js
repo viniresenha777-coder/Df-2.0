@@ -31,6 +31,7 @@ function storeWrite(str) {
 }
 
 function runSnapshot() {
+  if (typeof fmNormalizeInstalledImplants === "function") fmNormalizeInstalledImplants();
   rememberReindeerPositions();
   const house = game.inside;
   const pos = house ? game.exitPos : player;

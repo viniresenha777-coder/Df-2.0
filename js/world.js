@@ -45,15 +45,26 @@ function makeMap(seed) {
   syncBossSchedule();
 }
 function bossNow() { return typeof fmWorld !== "undefined" && fmWorld.nowMs ? fmWorld.nowMs() : Date.now(); }
+function bossEventActive(id, now = bossNow()) {
+  const boss = BOSSES[id];
+  if (!boss) return false;
+  if (boss.bug) return typeof fmBugActive === "function" && fmBugActive(now);
+  if (boss.natal) return typeof fmNatalActive === "function" ? fmNatalActive(now) : EVENTO_NATAL.ativo;
+  return true;
+}
 function syncBossSchedule(now = bossNow()) {
   if (!MAP) return;
   const cycle = Math.floor(now / BOSS_CYCLE_MS);
-  if (MAP.bossCycle === cycle) return;
+  const natalActive = bossEventActive("santa_natal", now);
+  const bugActive = typeof fmBugActive === "function" && fmBugActive(now);
+  const scheduleKey = `${cycle}:${Number(natalActive)}:${Number(bugActive)}`;
+  // Início e término do evento valem imediatamente, mesmo no meio de um ciclo.
+  if (MAP.bossScheduleKey === scheduleKey) return;
   const cells = allCells(), assigned = new Map(), home = OUTPOSTS[0];
   const freeByTier = REGIONS.map((_, tier) => cells.filter(c => c.tier === tier && c.op == null));
   const natal = mulberry(MAP.seed + 20261225 + cycle * 4093);
   const deerRandom = mulberry(MAP.seed + 20261226 + cycle * 4093);
-  if (EVENTO_NATAL.ativo) for (const free of freeByTier) {
+  if (natalActive) for (const free of freeByTier) {
     if (!free.length) continue;
     // Faixas alternadas evitam que o Papai Noel repita a área no ciclo seguinte.
     const choices = free.length > 1 ? free.filter((_, i) => i % 2 === cycle % 2) : free;
@@ -63,7 +74,7 @@ function syncBossSchedule(now = bossNow()) {
   const random = mulberry(MAP.seed + 1234507 + cycle * 4093);
   const free = freeByTier.flat().filter(c => !(Math.abs(c.cx - home.cx) <= 1 && Math.abs(c.cy - home.cy) <= 1));
   const counts = {};
-  const ids = Object.keys(BOSSES).filter(id => !BOSSES[id].natal)
+  const ids = Object.keys(BOSSES).filter(id => !BOSSES[id].natal && !BOSSES[id].bug)
     .sort();
   for (let i = 0; i < BOSS_MAX; i++) {
     const least = ids.slice().sort((a, b) => (counts[a] || 0) - (counts[b] || 0));
@@ -73,32 +84,57 @@ function syncBossSchedule(now = bossNow()) {
     assigned.set(choices[Math.floor(random() * choices.length)], id);
     counts[id] = (counts[id] || 0) + 1;
   }
-  if (EVENTO_NATAL.ativo) for (const tier of freeByTier) {
+  if (natalActive) for (const tier of freeByTier) {
     const open = tier.filter(cell => !assigned.has(cell));
     const alternate = open.filter(cell => tier.indexOf(cell) % 2 !== cycle % 2);
     const choices = alternate.length ? alternate : open;
     if (choices.length) assigned.set(choices[Math.floor(deerRandom() * choices.length)], "renas_natal");
   }
+  if (bugActive) {
+    const bugRandom = mulberry(MAP.seed + 20260431 + cycle * 4093);
+    const bugIds = Object.keys(BOSSES).filter(id => BOSSES[id].bug).sort();
+    for (const [tier, cellsOfTier] of freeByTier.entries()) {
+      for (const id of bugIds) {
+        if (!BOSSES[id].tiers.includes(tier)) continue;
+        const choices = cellsOfTier.filter(cell => !assigned.has(cell));
+        if (choices.length) assigned.set(choices[Math.floor(bugRandom() * choices.length)], id);
+      }
+    }
+  }
   for (const cell of cells) {
-    if (cell.w) cell.w.corpses = cell.w.corpses.filter(c => !c.bossEncounter || bossLootEncounterValid(c.bossEncounter, now));
+    if (cell.w) cell.w.corpses = cell.w.corpses.filter(c =>
+      (!c.bossId || bossEventActive(c.bossId, now)) && (!c.bossEncounter || bossLootEncounterValid(c.bossEncounter, now)));
     const id = assigned.get(cell) || null;
     const encounter = id && `b${cycle}:${cell.code}:${id}`;
     if (cell.bossEncounter === encounter) continue;
-    if (world?.cell === cell && cell.boss === "renas_natal")
-      zombies = zombies.filter(z => z.xpEncounter !== cell.bossEncounter);
+    if (world?.cell === cell && cell.bossEncounter && (BOSSES[cell.boss]?.natal || BOSSES[cell.boss]?.bug))
+      zombies = zombies.filter(z => z.bossEncounter !== cell.bossEncounter && z.xpEncounter !== cell.bossEncounter);
     cell.boss = id; cell.bossEncounter = encounter; cell.bossXp = null; cell.bossHp = null; cell.reindeer = null; cell.bossRespawnAt = 0; cell.cleared = false;
   }
   MAP.bossCycle = cycle;
+  MAP.bossScheduleKey = scheduleKey;
+  // Inclui o raro chefe de evento criado sem encounter por uma ferramenta
+  // administrativa: ele também desaparece no instante do encerramento.
+  if (typeof zombies !== "undefined") zombies = zombies.filter(z =>
+    (!z.bossId || bossEventActive(z.bossId, now)) && (z.type !== "alce_natal" || natalActive));
+  if (typeof game !== "undefined" && game) {
+    if (game.search?.spot?.bossEncounter && !bossLootEncounterValid(game.search.spot.bossEncounter, now)) game.search = null;
+    const source = game.foundSpot || game.foundDrop;
+    if ((source?.bossId && !bossEventActive(source.bossId, now)) ||
+        (source?.bossEncounter && !bossLootEncounterValid(source.bossEncounter, now))) {
+      game.found = null; game.foundSpot = null; game.foundDrop = null;
+    }
+  }
 }
 function cellAt(cx, cy) { return (MAP.cells[cy] && MAP.cells[cy][cx]) || null; }
 function allCells() { return MAP.cells.flat().filter(Boolean); }
 function bossCells() { return allCells().filter((c) => c.boss); }
-const BOSS_CLAIM_KEY = /^b(\d+):[A-Z]+\d+:(?:renas_natal:alce[0-3]|[a-z_]+)$/;
+const BOSS_CLAIM_KEY = /^b(\d+):[A-Z]+\d+:(renas_natal:alce[0-3]|[a-z_]+)$/;
 function bossLootEncounterValid(key, now = bossNow()) {
   const match = BOSS_CLAIM_KEY.exec(key || "");
   if (!match) return false;
   const cycle = Math.floor(now / BOSS_CYCLE_MS);
-  return Number(match[1]) >= cycle - 1 && Number(match[1]) <= cycle;
+  return Number(match[1]) >= cycle - 1 && Number(match[1]) <= cycle && bossEventActive(match[2].split(":")[0], now);
 }
 function makeWorld(seed) {
   makeMap(seed);
@@ -593,14 +629,16 @@ function activateArea() {
 }
 function spawnScheduledBoss(now = bossNow()) {
   const cell = world.cell;
-  if (!cell.bossEncounter || cell.bossRespawnAt > now || zombies.some(z => z.bossEncounter && z.hp > 0)) return;
+  if (!cell.bossEncounter || !bossEventActive(cell.boss, now) || cell.bossRespawnAt > now || zombies.some(z => z.bossEncounter && z.hp > 0)) return;
   if (cell.boss === "renas_natal") {
     if (zombies.some(z => z.xpEncounter === cell.bossEncounter && z.hp > 0)) return;
     if (cell.reindeer?.every(state => state?.hp === 0)) { restoreReindeerCorpses(cell); return; }
     if (!spawnReindeerPack(cell)) return;
   } else {
     const p = randomInArea(520) || { x: MID_X, y: MID_Y };
-    alertZombie(spawnBoss(p.x, p.y, cell.zone, cell.boss, cell.bossEncounter));
+    const boss = spawnBoss(p.x, p.y, cell.zone, cell.boss, cell.bossEncounter);
+    if (!boss) return;
+    alertZombie(boss);
   }
   game.banner = { text: `☠ ${BOSSES[cell.boss].name}`, sub: cell.cleared ? "O chefe está aqui · menos zumbis nesta área" : "O chefe sentiu sua presença: todos os zumbis da área vêm atrás de você!", t: 4200, color: "#e04a4a" };
   game.shake = 6; sfx.groan(1);

@@ -221,7 +221,7 @@ function missionText(m) {
 // Não ocupa uma das 3 vagas de missões comuns.
 const NATAL_MISSAO = { kills: 150, searches: 200 };
 function natalOffer() { return { type: "natal", target: 2, progress: 0, k: 0, s: 0, money: 0, xp: 0 }; }
-function natalDisponivel() { return !save.natalFeita && !save.missions.some((m) => m.type === "natal"); }
+function natalDisponivel() { return (typeof fmNatalActive !== "function" || fmNatalActive()) && !save.natalFeita && !save.missions.some((m) => m.type === "natal"); }
 const MISSION_XP_SHARE = 0.05;
 const MISSION_DAILY_LIMIT = 15;
 const MISSION_ACTIVE_LIMIT = 5;
@@ -259,6 +259,7 @@ function makeOffers() {
 function missionProgress(type, n, cat) {
   let changed = false;
   for (const m of save.missions) {
+    if (m.type === "natal" && typeof fmNatalActive === "function" && !fmNatalActive()) continue;
     if (m.type === "natal" && (type === "kill" || type === "search") && m.progress < m.target) {
       if (type === "kill") m.k = Math.min(NATAL_MISSAO.kills, (m.k || 0) + n);
       else m.s = Math.min(NATAL_MISSAO.searches, (m.s || 0) + n);
@@ -1132,7 +1133,7 @@ function travelKey(k) {
 
 // ---------- Painel de administrador (F2) ----------
 const adm = { god: false, infAmmo: false, noReq: false, infStamina: false, freeze: false, dmg: 1, direct: false, shopAnywhere: false };
-const ADM_TABS = ["Geral", "Personagem", "Dinheiro e itens", "Presentes", "Implantes", "Armas e mochilas", "Banidos", "Bugs", "Dinheiro retido", "Recargas", "Campeonato"];
+const ADM_TABS = ["Geral", "Personagem", "Dinheiro e itens", "Presentes", "Implantes", "Armas e mochilas", "Banidos", "Bugs", "Dinheiro retido", "Recargas", "Campeonato", "Evento Bug"];
 function canUseAdmin() {
   return typeof fmCloud !== "undefined" && fmCloud.isActive() && fmCloud.isAdmin();
 }
@@ -1261,7 +1262,7 @@ function admGiveImplant(id) {
   else toast("Mochila de implantes cheia");
 }
 function admReset() {
-  save.giftVests = {}; save.bank = 0; save.vault = []; save.installed = []; save.credits = 0; save.gm = false; save.missions = [];
+  save.giftVests = {}; save.bank = 0; save.vault = []; save.installed = []; save.implantRecovery = []; save.credits = 0; save.gm = false; save.missions = [];
   save.vestUpgrades = {}; save.vestDur = {}; save.vest = -1; save.vestsOwned = VESTS.map(() => false); save.outposts = OUTPOSTS.map((o, i) => i === 0);
   save.char = { level: 1, xp: 0, points: 0, wpoints: 0, attrs: defaultAttrs() };
   persist(); resetGame(); toast("Progresso apagado");
@@ -1284,6 +1285,7 @@ async function admLoadRecargas(cursores = [null]) {
 function admRows() {
   if (!canUseAdmin()) return [];
   const rows = [], tab = game.at;
+  if (ADM_TABS[tab] === "Evento Bug") return fmBugAdminRows();
   const T = (label, get, set) => rows.push({ label, on: get, val: () => (get() ? "LIGADO" : "desligado"), act: () => set(!get()) });
   const B = (label, fn) => rows.push({ label, val: () => "Enter", act: (d, how) => { if (how === "enter") fn(); } });
   const N = (label, get, set, step, lo, hi) => rows.push({ label, val: () => String(Math.round(get() * 100) / 100),
@@ -1507,6 +1509,7 @@ function drawMenu() {
   else if (game.menu === "saleMail") drawSaleMail();
   else if (game.menu === "creditshop") drawCreditShop();
   else if (game.menu === "admin") drawAdmin();
+  else if (game.menu === "evento_bug") drawEventoBug();
   else if (game.menu === "travel") drawTravel();
   else if (game.menu === "map") drawMap();
   else if (game.menu === "friends") drawFriends();
@@ -2269,6 +2272,6 @@ function drawAdmin() {
     ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 2; ctx.stroke();
     txt(game.input.label, W / 2, 240, 20, "#e5e0c8", "center", true);
     txt(`${game.input.text || ""}${Math.floor(performance.now() / 500) % 2 ? "|" : ""}`, W / 2, 300, game.input.mode === "admText" ? 23 : 36, "#e5e0c8", "center", true, 490);
-    txt(game.input.mode === "admText" ? "Digite o nome no jogo · Enter confirma · Esc cancela" : "Digite um número · Enter confirma · Esc cancela", W / 2, 345, 14, "#a9a58f", "center");
+    txt(game.input.mode === "admText" ? "Digite o texto solicitado · Enter confirma · Esc cancela" : "Digite um número · Enter confirma · Esc cancela", W / 2, 345, 14, "#a9a58f", "center");
   }
 }

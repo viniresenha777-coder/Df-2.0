@@ -170,9 +170,24 @@ function recordChampionshipLoot(entry) {
   stat("campeonatoLoot");
 }
 
+function fmEventDropValid(spot) {
+  if (!spot) return true;
+  const boss = typeof BOSSES !== "undefined" ? BOSSES[spot.bossId] : null;
+  if (!boss?.bug && !boss?.natal && !spot.bug) return true;
+  if ((boss?.bug || spot.bug) && typeof fmBugActive === "function" && !fmBugActive()) return false;
+  if (boss?.natal && typeof fmNatalActive === "function" && !fmNatalActive()) return false;
+  return !spot.bossEncounter || typeof bossLootEncounterValid !== "function" || bossLootEncounterValid(spot.bossEncounter);
+}
+function fmFoundEventValid() {
+  if (fmEventDropValid(game.foundDrop || game.foundSpot)) return true;
+  finishFound();
+  toast("Encontro encerrado: o saque pendente expirou.");
+  return false;
+}
 function acceptFound() {
   const e = game.found?.[0];
   if (!e) return true;
+  if (!fmFoundEventValid()) return false;
   if (e.type === "cash") { game.money += e.amt; logMoney("Saque", e.src || "loot", e.amt); }
   else if (e.type === "food") addFood(e.q || "comum", e.amt);
   else if (e.type === "anti") player.anti += e.amt;
@@ -204,7 +219,7 @@ function acceptFound() {
   stat("itemsTaken");
   recordChampionshipLoot(e);
   if (e.type === "weapon") { registerWeapon(e.inst.id); if (WDEF[e.inst.id].rar >= 4) stat("legendaries"); }
-  const encounter = game.foundSpot?.bossEncounter;
+  const encounter = !game.foundDrop && game.foundSpot?.bossEncounter;
   if (encounter) save.bossLootClaims[encounter]?.shift();
   game.found.shift();
   if (!game.found.length) finishFound();
@@ -216,6 +231,7 @@ function canUseFound(e) { return !!e && (e.type === "food" || e.type === "water"
 function useFound() {
   const e = game.found && game.found[0];
   if (!canUseFound(e)) return;
+  if (!fmFoundEventValid()) return;
   if (e.type === "food") {
     if (player.hunger >= 100) { toast("Sem fome"); return; }
     const q = e.q || "comum";
@@ -253,8 +269,8 @@ function finishFound() {
 }
 function groundDropsTick(now = performance.now()) {
   if (!game.groundDrops) return;
-  game.groundDrops = game.groundDrops.filter(d => d.expiresAt > now);
-  if (game.foundDrop && game.foundDrop.expiresAt <= now) {
+  game.groundDrops = game.groundDrops.filter(d => d.expiresAt > now && fmEventDropValid(d));
+  if (game.foundDrop && (game.foundDrop.expiresAt <= now || !fmEventDropValid(game.foundDrop))) {
     game.found = null; game.foundDrop = null; game.foundSpot = null;
     if (game.menu === "pack") game.menu = null;
     toast("O item deixado no chão desapareceu.");
@@ -281,8 +297,9 @@ function drawGroundDrops() {
 }
 function declineFound() {
   if (!game.found || !game.found.length) return;
+  if (!fmFoundEventValid()) return;
   const e = game.found.shift();
-  const encounter = game.foundSpot?.bossEncounter;
+  const encounter = !game.foundDrop && game.foundSpot?.bossEncounter;
   if (encounter) {
     save.bossLootClaims[encounter]?.shift();
     checkpoint("saque de chefe recusado");
@@ -297,6 +314,7 @@ function declineFound() {
       kind: "grounddrop", name: entryName(e), entry: e,
       x, y, w: 24, h: 24, inside: game.inside || null,
       cx: world.cell.cx, cy: world.cell.cy,
+      ...(spot?.bossEncounter ? { bossEncounter: spot.bossEncounter, bossId: spot.bossId, bug: !!BOSSES[spot.bossId]?.bug } : {}),
       expiresAt: performance.now() + GROUND_LOOT_LIFETIME
     });
     toast("Item recusado: 10 segundos para recolher no chão.");
@@ -447,7 +465,7 @@ function drawFound() {
     info = RARITY[wd.rar].name + " · " + CAT_LABEL[wd.cat] + " · Dano " + wd.dmg +
       (wd.pellets ? " x" + wd.pellets : "") +
       " · " + weaponAmmoName(wd);
-  } else if (e.type === "mat") info = MATS[e.id]?.blueprint ? "Lendário · Blueprint de fabricação" : "Material de criação e melhoria";
+  } else if (e.type === "mat") info = MATS[e.id]?.description || (MATS[e.id]?.blueprint ? "Lendário · Blueprint de fabricação" : "Material de criação e melhoria");
   else if (e.type === "implant") info = implantDesc(e.im);
   else if (e.type === "food") info = "Alimento encontrado";
   else if (e.type === "ammo") info = "Munição: " + e.ammo;
@@ -1589,7 +1607,7 @@ function craftRecipe(currency = "money") {
   if (withCredits) save.credits -= cost;
   else {
     game.money -= cost;
-    logMoney("Oficina", "craft " + (r.name || r.id || ""), -cost);
+    logMoney("Oficina", "craft " + (r.name || r.implant || r.id || ""), -cost);
   }
   stat("crafts");
   if (r.vest != null) {
@@ -1679,6 +1697,25 @@ function matsLine(mats, x, y) {
   }
   return hoveredMaterial;
 }
+function drawBugImplantRecipe(r, x, w) {
+  const d = IMP[r.implant], color = implantRarity({ id: r.implant }).color;
+  const tier = r.bugTier === "avancado" ? "Avançado" : "Inicial";
+  itemSpot(x + w / 2, 190, 120, 90);
+  drawEntryIcon({ type: "implant", im: { id: r.implant } }, x + w / 2, 190, 1.45);
+  txt(d.name, x, 253, 15, color, "left", true, w);
+  txt("Especial · " + tier + " · máximo 1 Ovo do Pesadelo equipado", x, 274, 10, color, "left", true, w);
+  Object.entries(d.fx).forEach(([key, value], i) =>
+    txt(sgn(value) + "% " + (FX_LABEL[key] || key), x, 296 + i * 14, 12,
+      value < 0 ? "#ff8383" : "#8bed92", "left", true, w));
+  Object.entries(r.mats).forEach(([id, count], i) => {
+    const have = matCount(id);
+    txt(`${have}/${count}× ${MATS[id].name}`, x, 390 + i * 14, 11,
+      have >= count ? "#6fae4f" : "#e05a4a", "left", true, w);
+  });
+  txt("Horror Cup: Halloween · Pumpkin Head: Páscoa", x, 532, 10, "#ffd96a", "left", false, w);
+  txt(r.bugTier === "avancado" ? "Materiais avançados: Vermelha em diante" : "Materiais iniciais: Azul, Verde, Amarela e Laranja",
+    x, 547, 10, "#c9c4ad", "left", false, w);
+}
 function drawCraft() {
   let materialTooltip = null;
   game.ctab = game.ctab || 0; game.ccur = game.ccur || 0; game.cstat = game.cstat || 0;
@@ -1709,7 +1746,7 @@ function drawCraft() {
       itemSpot(96, y + 26, 56, 24);
       if (r.implant) drawEntryIcon({ type: "implant", im: { id: r.implant } }, 96, y + 26, 0.62);
       else if (r.vest != null) drawVestIcon(r.vest, 96, y + 26, 0.7); else drawWeaponSide(WDEF[r.id], 96, y + 26, 0.36);
-      txt(recipeName(r), 160, y + 19, 14, r.implant ? "#ff8a6a" : r.vest != null ? RARITY[VESTS[r.vest].rar].color : rarColor(WDEF[r.id]), "left", true, 280);
+      txt(recipeName(r), 160, y + 19, 14, r.implant ? impColor({ id: r.implant }) : r.vest != null ? RARITY[VESTS[r.vest].rar].color : rarColor(WDEF[r.id]), "left", true, 280);
       materialTooltip = matsLine(r.mats, 160, y + 41) || materialTooltip;
       const moneyLabel = cost ? bankMoney(cost) : "Só materiais";
       txt(r.credits ? `${moneyLabel} ou ${r.credits} cr` : moneyLabel, 548, y + 19, 13, canPay ? "#6fae4f" : "#e05a4a", "right", true);
@@ -1717,6 +1754,8 @@ function drawCraft() {
     });
     const r = RECIPES[game.ccur];
     if (r.implant) {
+      if (r.bugTier) drawBugImplantRecipe(r, px, pw);
+      else {
       const d = IMP[r.implant];
       itemSpot(px + pw / 2, 210, 150, 90);
       drawEntryIcon({ type: "implant", im: { id: r.implant } }, px + pw / 2, 210, 1.9);
@@ -1736,6 +1775,7 @@ function drawCraft() {
       } else {
         txt(`Gorros de Natal: ${matCount("gorro_natal")}/${r.mats.gorro_natal}`, px, 390, 12, hasMats(r.mats) ? "#6fae4f" : "#e05a4a", "left", true, pw);
         txt("Os Gorros caem nas Caixas de Natal espalhadas pela cidade", px, 410, 11, "#ffd96a", "left", false, pw);
+      }
       }
     } else if (r.vest != null) {
       const v = VESTS[r.vest];

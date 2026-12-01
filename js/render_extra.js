@@ -96,6 +96,75 @@ function drawChristmasBoss(z, kind) {
   }
 }
 
+// Evento Bug: atlas 8x8 de 240px; pivô dos vivos e corpos em (120,180).
+// Colunas: repouso, quatro passos, preparação, golpe e corpo no chão.
+const BUG_BOSS_SPRITES = {};
+const bugBossStride = new WeakMap();
+for (const art of ["wendigo", "hollowhop", "halloween", "coffin"]) {
+  const image = new Image();
+  image.src = `img/evento_bug/${art}-atlas.webp`;
+  BUG_BOSS_SPRITES[art] = image;
+}
+function bugBossFacing(angle) { return ((Math.round(-angle * 4 / Math.PI) % 8) + 8) % 8; }
+function bugBossFrame(z, size) {
+  let stride = bugBossStride.get(z);
+  if (!stride) { stride = { x: z.x, y: z.y, phase: 0 }; bugBossStride.set(z, stride); }
+  const distance = Math.hypot(z.x - stride.x, z.y - stride.y);
+  stride.x = z.x; stride.y = z.y;
+  if (z.abilT > 0) return z.abilT < (BUG_BOSS_ATTACKS[z.bossId]?.windup || 700) * .18 ? 6 : 5;
+  if ((z.bugStrikeUntil || 0) > game.time) return 6;
+  if (distance <= .015 || distance >= size) return 0;
+  stride.phase = (stride.phase + distance / (size * .32)) % 1;
+  return 1 + Math.floor(stride.phase * 4);
+}
+function drawBugBoss(z) {
+  const boss = BOSSES[z.bossId], img = BUG_BOSS_SPRITES[boss.bugArt];
+  const size = z.r * 4.8, frame = bugBossFrame(z, size), facing = bugBossFacing(z.angle);
+  const initial = fmBugTier(z.zone) === "inicial", color = initial ? "#9dc9e5" : "#f27575";
+  const theme = boss.holiday === "halloween" ? "239,132,47" : "175,132,227";
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,.38)"; ellipse(z.x + 3, z.y + 4, z.r * 1.25, z.r * .55);
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(z.x, z.y, z.r * 1.18, z.r * .55, 0, 0, Math.PI * 2); ctx.stroke();
+  if (z.abilT > 0) {
+    const attack = BUG_BOSS_ATTACKS[z.bossId], progress = 1 - z.abilT / attack.windup;
+    ctx.fillStyle = `rgba(${theme},${.12 + Math.max(0, progress) * .18})`;
+    ctx.strokeStyle = `rgba(${theme},.85)`; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(z.x, z.y);
+    ctx.arc(z.x, z.y, attack.hit, z.angle - 1.1, z.angle + 1.1);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  if (img?.complete && img.naturalWidth >= 1920 && img.naturalHeight >= 1920) {
+    ctx.drawImage(img, frame * 240, facing * 240, 240, 240,
+      z.x - size / 2, z.y - size * .75, size, size);
+  } else {
+    ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(z.angle);
+    ctx.fillStyle = boss.cloth; ellipse(0, 0, z.r, z.r * .72);
+    ctx.fillStyle = boss.skin; circle(z.r * .55, 0, z.r * .44);
+    ctx.restore();
+  }
+  if (z.flash > 0) { ctx.globalAlpha = .25; ctx.fillStyle = "#fff"; circle(z.x, z.y, z.r); }
+  ctx.restore();
+  drawZombieFx(z);
+  const top = z.y - size * .71;
+  txt(z.bossName || boss.name, z.x, top, 11, color, "center", true, 230);
+  if (z.hp < z.maxHp) {
+    ctx.fillStyle = "#1e0e15"; ctx.fillRect(z.x - 32, top + 5, 64, 5);
+    ctx.fillStyle = "#e24737"; ctx.fillRect(z.x - 32, top + 5, 64 * Math.max(0, z.hp / z.maxHp), 5);
+  }
+}
+function drawBugCorpse(c) {
+  const boss = BOSSES[c.bossId], img = BUG_BOSS_SPRITES[boss?.bugArt];
+  if (!img?.complete || img.naturalWidth < 1920 || img.naturalHeight < 1920) return false;
+  const size = (c.radius || boss.r) * 4.8, x = c.x + c.w / 2, y = c.y + c.h / 2;
+  ctx.save();
+  if (c.opened) ctx.globalAlpha *= .66;
+  ctx.drawImage(img, 7 * 240, bugBossFacing(c.ang || 0) * 240, 240, 240,
+    x - size / 2, y - size * .75, size, size);
+  ctx.restore();
+  return true;
+}
+
 // ---------- Chefes (vistos de cima, apontando para +x) ----------
 const reaperSheets = {};
 function drawReaperFrame(x, y, angle, action, frame) {
@@ -127,6 +196,7 @@ function drawReaper(z) {
 function drawBoss(z) {
   if (z.bossId === "ceifador" && drawReaper(z)) return;
   if (z.bossId === "santa_natal") { drawChristmasBoss(z, "santa"); return; }
+  if (BOSSES[z.bossId]?.bug) { drawBugBoss(z); return; }
   const B = BOSSES[z.bossId] || BOSSES.acougueiro, s = z.r / 28, t = game.time, sway = Math.sin(z.anim) * 4 * s;
   ctx.globalAlpha = 1;
   const aura = { acougueiro: "200,40,30", matriarca: "200,120,60", capataz: "160,170,190", pestilento: "120,200,60", carrasco: "220,60,30",
@@ -391,6 +461,7 @@ const BONUS_TXT = {
   lootSense: (v) => `faro de saque ${v}`, luck: (v) => `${sgn(v)}% raridade`, accImp: (v) => `${sgn(-v)}% dispersão`, stealthImp: (v) => `${sgn(v)}% furtividade`,
   craftDisc: (v) => `${sgn(-v)}% preço oficina`, critDmg: (v) => `${sgn(v)}% dano crítico`, leech: (v) => `${v}% dano vira vida`, adren: (v) => `${sgn(v)}% veloc. com pouca vida`,
   armorFind: (v) => `${sgn(v)}% chance de coletes`, ammoLoot: (v) => `${sgn(v)}% munição achada`, searchSpeed: (v) => `${sgn(v)}% velocidade de busca`,
+  blueprintFind: (v) => `${sgn(v)}% chance de blueprint`, cashFind: (v) => `${sgn(v)}% chance de dinheiro`,
   miscFind: (v) => `${sgn(v)}% materiais`, lootSpots: (v) => `${sgn(v)}% lugares com saque`, atkSpeed: (v) => `${sgn(v)}% velocidade de ataque`,
   deathDefy: (v) => `${v}% de sobreviver a golpe fatal`, bossRare: (v) => `${sgn(v)}% raridade nos chefes`, mcChance: (v) => `${sgn(v)}% armas com melhorias`
 };

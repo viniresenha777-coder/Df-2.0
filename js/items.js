@@ -180,6 +180,10 @@ const MATS = {
   trindade_eterna: { name: "Trindade · 100 anos", price: 20000000 },
   token_loja: { name: "Token da Loja", price: 0 },
   gorro_natal: { name: "Gorro de Natal", price: 0 },
+  horror_cup_inicial: { name: "Horror Cup — Inicial", price: 0, event: "bug", eventTheme: "halloween", eventTier: "inicial", art: "img/mats/horror_cup.png", description: "Halloween · material Inicial · chefes das regiões Azul, Verde, Amarela e Laranja" },
+  horror_cup_avancado: { name: "Horror Cup — Avançado", price: 0, event: "bug", eventTheme: "halloween", eventTier: "avancado", art: "img/mats/horror_cup.png", description: "Halloween · material Avançado · chefes da região Vermelha em diante" },
+  pumpkin_head_inicial: { name: "Pumpkin Head — Inicial", price: 0, event: "bug", eventTheme: "pascoa", eventTier: "inicial", art: "img/mats/pumpkin_head.png", description: "Páscoa · material Inicial · chefes das regiões Azul, Verde, Amarela e Laranja" },
+  pumpkin_head_avancado: { name: "Pumpkin Head — Avançado", price: 0, event: "bug", eventTheme: "pascoa", eventTier: "avancado", art: "img/mats/pumpkin_head.png", description: "Páscoa · material Avançado · chefes da região Vermelha em diante" },
   caixa_implante_avancada: { name: "Caixa Avançada de Implante", price: 0 },
   sucata:      { name: "Sucata de metal",          price: 40 },
   pecas:       { name: "Peças de arma",            price: 90 },
@@ -219,6 +223,13 @@ const RECIPES = [
   ]),
   // evento de Natal: Gorros caem nas Caixas de Natal
   { implant: "implante_natal", mats: { gorro_natal: 10 }, money: 2000000, level: 1 },
+  // Os componentes de evento têm IDs separados; não há conversão entre dificuldades.
+  ...["inicial", "avancado"].map(tier => ({
+    implant: "ovo_pesadelo_" + tier, bugTier: tier,
+    mats: { interface_implante: 6, bateria_implante: 1, placa_circuito: 5,
+      ["horror_cup_" + tier]: 5, ["pumpkin_head_" + tier]: 5 },
+    money: 2000000, level: 1,
+  })),
   { implant: "eye_of_zeus", needImp: { errx_ironskin: 1 }, mats: { interface_implante: 4, bateria_implante: 2, sucata_rara: 2, placa_circuito: 1 }, money: 7000000, level: 1 }
 ];
 // chance de achar material em cada lugar
@@ -759,6 +770,7 @@ const TRINDADE_ICON = new Image();
 TRINDADE_ICON.src = "img/trindade_icon.webp?v=20261116-highres1";
 // foto de alguns materiais (img/mats/<id>.png, 160x120); sem a imagem carregada, usa o desenho em código
 const MAT_ART = {};
+for (const id of Object.keys(MATS)) if (MATS[id].art) { const im = new Image(); im.src = MATS[id].art; MAT_ART[id] = im; }
 for (const id of Object.keys(MATS)) if (MATS[id].blueprint) { const im=new Image(); im.src="img/mats/"+id+".webp?v=1"; MAT_ART[id]=im; }
 for (const id of ["sucata", "pecas"]) { const im = new Image(); im.src = `img/mats/${id}.png?v=20261120-mats03`; MAT_ART[id] = im; }
 { const im = new Image(); im.src = "img/token_loja.webp?v=20261121-token01"; MAT_ART.token_loja = im; }
@@ -791,7 +803,15 @@ function drawMatIcon(id, cx, cy, s) {
   const art = MAT_ART[id];
   if (art && art.complete && art.naturalWidth) {
     ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(art, -32, -24, 64, 48);
+    if (MATS[id]?.event === "bug") {
+      const sc = Math.min(60 / art.naturalWidth, 52 / art.naturalHeight);
+      const w = art.naturalWidth * sc, h = art.naturalHeight * sc;
+      ctx.drawImage(art, -w / 2, -h / 2, w, h);
+      const advanced = MATS[id].eventTier === "avancado";
+      ctx.strokeStyle = advanced ? "#ff4141" : "#79bd99"; ctx.lineWidth = 1.5;
+      rr(-32, -28, 64, 56, 5); ctx.stroke();
+      txt(advanced ? "II" : "I", 26, 23, 10, ctx.strokeStyle, "right", true);
+    } else ctx.drawImage(art, -32, -24, 64, 48);
   } else if (id === "reset_stats" && RESET_CARD_ART.complete && RESET_CARD_ART.naturalWidth) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(RESET_CARD_ART, -31, -23, 62, 46);
@@ -994,6 +1014,13 @@ function drawEntryIcon(e, cx, cy, s) {
     const size = 70 * s;
     ctx.save(); ctx.imageSmoothingQuality = "high";
     ctx.drawImage(art, cx - size / 2, cy - size / 2, size, size);
+    const rarity = IMP[e.im.id]?.rarity;
+    if (rarity) {
+      ctx.strokeStyle = rarity.color; ctx.lineWidth = Math.max(1, 1.5 * s);
+      rr(cx - size / 2, cy - size / 2, size, size, 5 * s); ctx.stroke();
+      txt(IMP[e.im.id].eventTier === "avancado" ? "II" : "I", cx + size / 2 - 3 * s, cy + size / 2 - 3 * s,
+        Math.max(8, 10 * s), rarity.color, "right", true);
+    }
     ctx.restore();
     if (typeof drawImplantFx === "function") drawImplantFx(art, 0, 0, art.naturalWidth, cx, cy, size, IMP_IDS.indexOf(e.im.id));
     return;

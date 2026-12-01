@@ -183,8 +183,8 @@ const fmWorld = (() => {
     rememberReindeerPositions();
     const data = {
       cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), host: id(), stream, seq: ++seq,
-      ts: Date.now(), zombies: Zs().filter(z => z.hp > 0).slice(0, 100).map(packedZombie),
-      bossCorpses: curCorpses().filter(c => c.table === "boss" && c.netId).slice(-8).map(c => ({
+      ts: Date.now(), zombies: Zs().filter(z => z.hp > 0 && holidayEnemyActive(z)).slice(0, 100).map(packedZombie),
+      bossCorpses: curCorpses().filter(c => c.table === "boss" && c.netId && holidayEnemyActive(c)).slice(-8).map(c => ({
         id: c.netId, bossId: c.bossId, encounter: c.bossEncounter || null,
         x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime)
       })),
@@ -207,7 +207,7 @@ const fmWorld = (() => {
     lastReceived = data.seq;
     lastStream = data.stream;
     const cell = world.cell;
-    if (!game.inside && cell.boss === "renas_natal" && data.bossEncounter === cell.bossEncounter) {
+    if (!game.inside && cell.boss === "renas_natal" && holidayEnemyActive({ type: "alce_natal" }) && data.bossEncounter === cell.bossEncounter) {
       const incoming = cleanReindeerStates(data.reindeer, cell.zone);
       if (incoming) {
         cell.reindeer = incoming.map((state, index) => cell.reindeer?.[index]?.hp === 0
@@ -222,6 +222,13 @@ const fmWorld = (() => {
           !Number.isFinite(d.x) || !Number.isFinite(d.y) ||
           d.x < 0 || d.y < 0 || d.x > IW() || d.y > IH() ||
           !Number.isFinite(d.hp) || d.hp <= 0 || !Number.isFinite(d.maxHp)) continue;
+      if (d.boss && (!d.bossId || !Object.hasOwn(BOSSES, d.bossId))) continue;
+      if (d.bossId && !Object.hasOwn(BOSSES, d.bossId)) continue;
+      if (!holidayEnemyActive(d)) continue;
+      const bugBoss = BOSSES[d.bossId]?.bug;
+      if (bugBoss && (!d.boss || d.type !== "brute" || game.inside ||
+          cell.boss !== d.bossId || !cell.bossEncounter || d.bossEncounter !== cell.bossEncounter ||
+          !bossLootEncounterValid(d.bossEncounter) || d.maxHp !== fmBugBossHp(cell.zone) || d.hp > d.maxHp)) continue;
       if (d.type === "alce_natal") {
         const slot = REINDEER_KEYS.indexOf(d.xpTarget);
         if (game.inside || cell.boss !== "renas_natal" || d.xpEncounter !== cell.bossEncounter || slot < 0 ||
@@ -235,6 +242,13 @@ const fmWorld = (() => {
       const sameSwing = z.swingId && z.swingId === d.swingId;
       const previousTimer = z.abilT;
       Object.assign(z, d);
+      if (bugBoss) {
+        // A cor local determina a dificuldade; nunca confiar em atributos de
+        // uma versão avançada recebida enquanto o jogador está no começo.
+        z.zone = cell.zone; z.r = BOSSES[z.bossId].r; z.dmg = fmBugBossDamage(cell.zone);
+        z.bossName = `${BOSSES[z.bossId].name} · ${fmBugTier(cell.zone) === "inicial" ? "Inicial" : "Avançado"}`;
+        z.abilT = clamp(Number(z.abilT) || 0, 0, BUG_BOSS_ATTACKS[z.bossId].windup);
+      }
       if (typeof enemyArmorForZone === "function") z.pveArmor = enemyArmorForZone(world.cell.zone, z.boss);
       if (z.bossId === "ceifador" && z.swingId) {
         const previous = sameSwing ? previousTimer : REAPER_SWING_MS;
@@ -263,6 +277,7 @@ const fmWorld = (() => {
         const boss = c && Object.hasOwn(BOSSES, c.bossId) && BOSSES[c.bossId];
         if (!boss || typeof c.id !== "string" || !Number.isFinite(c.x) || !Number.isFinite(c.y) ||
             !Number.isFinite(c.angle) || !Number.isFinite(c.age) || curCorpses().some(o => o.netId === c.id)) continue;
+        if (!holidayEnemyActive({ bossId: c.bossId }) || ((boss.bug || boss.natal) && !c.encounter)) continue;
         if (c.encounter != null && (typeof c.encounter !== "string" ||
             !c.encounter.endsWith(`:${world.cell.code}:${c.bossId}`) || !bossLootEncounterValid(c.encounter))) continue;
         curCorpses().push({ netId: c.id, x: c.x, y: c.y, ang: c.angle, w: 44, h: 44, kind: "corpse",
@@ -293,7 +308,7 @@ const fmWorld = (() => {
     }
   }
   function reportHit(zombie, damage, angle, stunMs = 0, knockback = null) {
-    if (!isFollower() || !channelReady || !channel || !zombie.netId) return false;
+    if (!isFollower() || !channelReady || !channel || !zombie.netId || !holidayEnemyActive(zombie)) return false;
     const uid = id();
     if (!uid) return false;
     const payload = {
@@ -323,7 +338,7 @@ const fmWorld = (() => {
     const shooter = fmSocial.online().find(o => o.uid === p.uid && fmSocial.sameLocation(o));
     if (!shooter) return;
     const z = Zs().find(x => x.netId === p.netId && x.hp > 0);
-    if (!z || Math.hypot(shooter.x - z.x, shooter.y - z.y) > 1000) return;
+    if (!z || !holidayEnemyActive(z) || Math.hypot(shooter.x - z.x, shooter.y - z.y) > 1000) return;
     if (isBossXpTarget(z) && typeof p.xpRequest === "string" && p.xpRequest.length === 36) {
       channel.send({ type: "broadcast", event: "boss-hit-confirmed", payload: {
         request: p.xpRequest, uid: p.uid, leader: id(), netId: p.netId,
@@ -358,7 +373,7 @@ const fmWorld = (() => {
   function localZombieThreats(dt) {
     if (!isFollower() || game.trans || game.paused || game.menu) return;
     for (const z of Zs()) {
-      if (z.hp <= 0 || ZTYPES[z.type].screams) continue;
+      if (z.hp <= 0 || !holidayEnemyActive(z) || ZTYPES[z.type].screams) continue;
       if (isHolidayEnemy(z)) {
         if (z.abilT > 0) {
           z.abilT = Math.max(0, z.abilT - dt);

@@ -201,7 +201,7 @@ const BOSSES = {
   renas_natal: { name: "Renas Zumbis", tiers: [], r: 24, drop: "4 renas · 1 item por rena", natal: true }
 };
 const BOSS_SPEED = 1.2; // todos os chefes andam 20% mais rápido
-function bossesOfRegion(tier) { return Object.keys(BOSSES).filter((k) => !BOSSES[k].natal && BOSSES[k].tiers.includes(tier)); }
+function bossesOfRegion(tier) { return Object.keys(BOSSES).filter((k) => !BOSSES[k].natal && !BOSSES[k].bug && BOSSES[k].tiers.includes(tier)); }
 function regionalBossHp(id, tier) {
   const boss = BOSSES[id];
   const index = boss.tiers.indexOf(tier);
@@ -340,7 +340,7 @@ const IMPLANT_RARITY = 0.1;      // (antigo) não é mais usado: implante no saq
 const BOSS_IMPLANT = 0.15;       // chefes que davam implante garantido: agora só às vezes
 const STAT_KEYS = ["exp", "hunter", "scavenger", "crit", "reload", "endurance", "metabolism", "vigor", "regen", "silence", "firepower", "thick", "greed", "agility", "saver", "implantLoot",
   "rage", "killHeal", "lootSense", "luck", "accImp", "stealthImp", "craftDisc", "critDmg", "leech", "adren",
-  "armorFind", "ammoLoot", "searchSpeed", "miscFind", "miscBlueprintFind", "lootSpots", "atkSpeed", "deathDefy", "bossRare", "mcChance", "pvpPoints"];
+  "armorFind", "ammoLoot", "searchSpeed", "miscFind", "miscBlueprintFind", "blueprintFind", "cashFind", "lootSpots", "atkSpeed", "deathDefy", "bossRare", "mcChance", "pvpPoints"];
 // Evento global: ativo para TODOS os jogadores, sem depender de VIP ou inventário.
 // Alterar ativo para false encerra o evento sem mudar saves ou implantes.
 // Os nomes das propriedades são os atributos oficiais do jogo (FX_LABEL).
@@ -354,6 +354,7 @@ const FX_LABEL = {
   exp: "experiência", firepower: "dano causado", agility: "velocidade", thick: "redução do dano recebido",
   hunter: "chance de achar armas", armorFind: "chance de achar coletes", ammoLoot: "munição achada", greed: "dinheiro achado",
   searchSpeed: "velocidade de busca", miscFind: "chance de achar materiais", miscBlueprintFind: "chance de achar materiais e blueprints", luck: "chance de itens raros",
+  blueprintFind: "chance de achar blueprints", cashFind: "chance de achar dinheiro",
   lootSpots: "lugares com saque", scavenger: "chance de achar suprimentos", deathDefy: "chance de sobreviver a um golpe fatal",
   bossRare: "chance de itens raros nos chefes", implantLoot: "chance de achar implantes",
   mcChance: "chance de arma com melhorias", atkSpeed: "velocidade de ataque", pvpPoints: "pontos PvP"
@@ -422,6 +423,22 @@ const IMP = {
   implante_natal: {
     name: "Implante Natalino", price: 0, scrap: 100, kind: 0, event: true, craftOnly: true, noTrade: true, art: "img/implante_natal.webp?v=20261123-natal1",
     fx: { agility: 10, lootSpots: 10, thick: 5 },
+  },
+  // A mesma família só pode ocupar um slot: Inicial e Avançado não se acumulam.
+  // cashFind muda a chance do dinheiro; blueprintFind afeta somente blueprints.
+  ovo_pesadelo_inicial: {
+    name: "Ovo do Pesadelo — Inicial", price: 0, scrap: 0, kind: 2,
+    family: "ovo_pesadelo", rarity: { name: "Especial", color: "#ff4141" }, event: true, craftOnly: true,
+    eventTier: "inicial", art: "img/mats/pumpkin_head.png",
+    fx: { agility: -12.5, firepower: -10, hunter: 35, armorFind: 35, blueprintFind: 7.5, cashFind: 50 },
+    text: "Fusão de Halloween e Páscoa. Materiais das regiões Azul, Verde, Amarela e Laranja. Equipe apenas um Ovo do Pesadelo por vez.",
+  },
+  ovo_pesadelo_avancado: {
+    name: "Ovo do Pesadelo — Avançado", price: 0, scrap: 0, kind: 2,
+    family: "ovo_pesadelo", rarity: { name: "Especial", color: "#ff4141" }, event: true, craftOnly: true,
+    eventTier: "avancado", art: "img/mats/pumpkin_head.png",
+    fx: { agility: -25, firepower: -20, hunter: 70, armorFind: 70, blueprintFind: 15, cashFind: 100 },
+    text: "Fusão de Halloween e Páscoa. Materiais da região Vermelha em diante. Equipe apenas um Ovo do Pesadelo por vez.",
   },
   // Mimic: só vem no Kit Mimic da Loja de Créditos (não cai nem aparece na clínica).
   implante_mimic: {

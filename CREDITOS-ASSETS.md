@@ -113,3 +113,19 @@ Calça adaptada de [Pants Baked Ver](https://sketchfab.com/3d-models/pants-baked
 
 This work is based on "Grim Reaper Dark Knight Warrior" (https://sketchfab.com/3d-models/grim-reaper-dark-knight-warrior-6a31ad680aa2441d9e63964fd0a889f7) by Pigcraft (https://sketchfab.com/s8819296) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
 Adaptação para o Ceifador: modelo otimizado e sprites de caminhada, golpe de foice e queda.
+
+## Evento Bug: Halloween e Páscoa
+
+Modelos fornecidos pelo criador do jogo, convertidos em sprites transparentes. As adaptações incluem câmera na projeção do jogo, escala, iluminação, oito direções e poses de repouso, movimento, preparação, ataque e queda.
+
+| Uso no jogo | Obra e autor | Licença indicada no arquivo fornecido |
+|---|---|---|
+| Hollowhop da Páscoa | [The Hollowhop Easter Bunny — Monster](https://sketchfab.com/3d-models/the-hollowhop-easter-bunny-monster-4c0ad826573e4631a03977173f2a3ccb), Brian Trepanier | CC BY 4.0 |
+| Wendigo da Páscoa | [Wendingo Idle](https://sketchfab.com/3d-models/wendingo-idle-bd0efd5a3b9446d2948e92bd9bdf4c87), bootlegpanda | CC BY 4.0 |
+| Happy Halloween | [Happy Halloween!!! — Halloween Elite Big Speakerman](https://sketchfab.com/3d-models/happy-halloween-4cd0ce9b354b434eaf40deb4a25a7206), EvesStudio2008 | CC BY 4.0 |
+| Caixão Assombrado | [Halloween Coffin pack](https://sketchfab.com/3d-models/halloween-coffin-pack-cfaf2898948b41cd870f118d74896d1c), arloopa | Sketchfab Standard |
+| Ícone Horror Cup | [Horror Cup](https://sketchfab.com/3d-models/horror-cup-deb4aa23d35f40f9af2f9fb7ee19fafa), Mateus Schwaab (Mehrus) | CC BY 4.0 |
+
+[Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Hollowhop, Happy Halloween e caixão usam movimentos procedurais sobre as malhas estáticas. Wendingo aproveita o rig e a animação Idle original com ajustes de pose. Do pacote de caixões foi selecionado o modelo marrom central com cruz. O repositório inclui os renders derivados usados no jogo; os arquivos-fonte dos modelos não são redistribuídos.
+
+O ícone **Pumpkin Head** deriva da imagem enviada pelo criador do jogo, com remoção do fundo e exportação PNG transparente. **Horror Cup pertence ao Halloween; Pumpkin Head pertence à Páscoa**, conforme a regra do evento.

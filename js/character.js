@@ -23,6 +23,7 @@ function randomImplant() {
   return newImplant(ids[ids.length - 1]);
 }
 function implantRarity(im) {
+  if (IMP[im.id]?.rarity) return IMP[im.id].rarity;
   if (im.id === FM_MIMIC_ID) return SPECIAL_RARITY;
   const tier = IMP[im.id]?.tier;
   return RARITY[tier === 1 ? 2 : tier === 2 ? 3 : 4];
@@ -86,13 +87,51 @@ function implantDesc(im) {
   return parts.join(" · ");
 }
 // por que este implante não pode ser instalado agora (ou null se pode)
-// dois iguais, ou dois de cópia (Mimic), não podem ficar instalados juntos
+// A família exclusiva também impede misturar versões do mesmo implante.
 function fmImplantInstallConflict(first, second) {
-  return first === second || !!(IMP[first]?.mimic && IMP[second]?.mimic);
+  const a = IMP[first], b = IMP[second];
+  return first === second || !!(a?.mimic && b?.mimic) || !!(a?.family && a.family === b?.family);
+}
+function fmSplitInstalledImplants(list) {
+  const installed = [], displaced = [];
+  for (const im of Array.isArray(list) ? list : []) {
+    if (!im || !IMP[im.id]) continue;
+    if (installed.length >= IMPL_SLOTS || installed.some(other => fmImplantInstallConflict(other.id, im.id))) displaced.push(im);
+    else installed.push(im);
+  }
+  return { installed, displaced };
+}
+// Preserva o exemplar e seus metadados ao corrigir um save antigo/inconsistente.
+// A fila só é necessária durante carregamento sem mochila salva e com o baú lotado.
+function fmNormalizeInstalledImplants(bag = typeof player !== "undefined" && Array.isArray(player.bag) ? player.bag : null) {
+  const normalized = fmSplitInstalledImplants(save.installed);
+  save.installed = normalized.installed;
+  const pending = [...(Array.isArray(save.implantRecovery) ? save.implantRecovery : []), ...normalized.displaced];
+  save.implantRecovery = [];
+  if (!Array.isArray(save.vault)) save.vault = [];
+  const vaultMax = typeof VAULT_MAX === "number" ? VAULT_MAX : 400;
+  const liveBag = typeof player !== "undefined" && bag === player.bag;
+  // Sem checkpoint ainda, o baú/fila mantém a recuperação durável no save.
+  const canUseBag = bag && (!liveBag || save.run?.p);
+  let bagChanged = false;
+  for (const im of pending) {
+    if (!im || !IMP[im.id]) continue;
+    // Recuperação pode ultrapassar a lotação normal da bolsa, mas nunca apaga itens.
+    if (canUseBag && (bag.length < BAG_MAX || save.vault.length >= vaultMax)) { bag.push(im); bagChanged = true; }
+    else if (save.vault.length < vaultMax) {
+      save.vault.push({ ...im, kind: "implant" });
+      save.vaultRows = Math.min(50, Math.max(Number(save.vaultRows) || 5, Math.ceil(save.vault.length / 8)));
+    } else save.implantRecovery.push(im);
+  }
+  if (bagChanged && liveBag) save.run.p.bag = bag;
+  return normalized.displaced.length;
 }
 function installBlock(im) {
+  if (!im || !IMP[im.id]) return "Implante desconhecido.";
   if (save.installed.some((x) => fmImplantInstallConflict(x.id, im.id)))
-    return "Já existe um implante igual ou com o mesmo efeito de cópia instalado.";
+    return IMP[im.id].family === "ovo_pesadelo"
+      ? "Equipe apenas um Ovo do Pesadelo: Inicial e Avançado não podem ser usados juntos."
+      : "Já existe um implante igual ou com o mesmo efeito de cópia instalado.";
   if (save.installed.length >= implantUnlockedSlots(player.level))
     return "Slots ocupados. Próximo desbloqueio no nível " +
       (IMPLANT_SLOT_LEVELS[save.installed.length] || 200);
@@ -106,6 +145,7 @@ function characterMaxHp(endurance, vigor, vest) {
   return Math.max(1, Math.min(PLAYER_HP_CAP, base + implantBonus + vestBonus));
 }
 function recalcImplants() {
+  fmNormalizeInstalledImplants();
   const all = {}, safe = {}, flags = {};
   STAT_KEYS.forEach((k) => { all[k] = 0; safe[k] = 0; });
   // Não perder implantes de saves antigos, mas suspender o efeito em slots
@@ -119,8 +159,9 @@ function recalcImplants() {
   if (pf && pf.fx) for (const k in pf.fx) { all[k] = (all[k] || 0) + pf.fx[k]; safe[k] = (safe[k] || 0) + pf.fx[k]; }
   // O evento usa o mesmo sistema FX de implantes/profissões, mas não ocupa slot.
   // Inserir no recálculo (e não no save) impede acúmulo ao reconectar ou trocar implantes.
-  if (EVENTO_NATAL.ativo) for (const k in EVENTO_NATAL.bonus) {
-    const bonus = EVENTO_NATAL.bonus[k];
+  const holidayBonus = typeof fmHolidayBonus === "function" ? fmHolidayBonus() : EVENTO_NATAL.ativo ? EVENTO_NATAL.bonus : {};
+  for (const k in holidayBonus) {
+    const bonus = holidayBonus[k];
     all[k] = (all[k] || 0) + bonus;
     safe[k] = (safe[k] || 0) + bonus;
   }
@@ -149,6 +190,7 @@ function makeStock() { return IMP_IDS.filter((id) => !IMP[id].kitOnly && !IMP[id
 
 // ---------- Esquemas de implantes (presets) ----------
 function implantPresetSave(name) {
+  fmNormalizeInstalledImplants();
   name = String(name || "").trim().slice(0, 24);
   if (!name) { toast("Informe um nome para o esquema."); return false; }
   const installed = save.installed.slice(0, implantUnlockedSlots(player.level));
@@ -184,7 +226,7 @@ function implantPresetApply(name) {
   const remaining = available.slice(), chosen = [];
   for (const template of slots) {
     if (!template || !IMP[template.id] || chosen.some(({ actual }) => fmImplantInstallConflict(actual.id, template.id))) {
-      toast("Esquema inválido: implante repetido ou desconhecido.");
+      toast("Esquema inválido: implante repetido, da mesma família ou desconhecido.");
       return false;
     }
     const idx = remaining.findIndex(im => im.id === template.id);
@@ -226,7 +268,7 @@ function implantPresetRemove(name) {
 // Somente os bônus dos implantes do esquema; não soma evento, VIP ou profissão.
 function implantPresetTotals(preset) {
   const raw = preset ? preset.slots : save.installed.slice(0, implantUnlockedSlots(player.level));
-  const list = (raw || []).map(cleanImplant).filter(Boolean);
+  const list = fmSplitInstalledImplants((raw || []).map(cleanImplant).filter(Boolean)).installed;
   const totals = {}, flags = [];
   for (let i = 0; i < list.length; i++) {
     const im = list[i], fx = implantFx(im, i, list);

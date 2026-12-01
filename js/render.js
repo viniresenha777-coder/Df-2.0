@@ -461,8 +461,10 @@ function drawChest(c) {
 function drawCorpse(c) {
   const active = lootSpotActive(c);
   const kind = c.bossId === "santa_natal" ? "santa" : c.table === "alce_natal" ? "alce" : null;
-  if (active) { ctx.save(); if (!kind) ctx.filter = LOOT_YELLOW_FILTER; }
+  const bug = !!BOSSES[c.bossId]?.bug;
+  if (active) { ctx.save(); if (!kind && !bug) ctx.filter = LOOT_YELLOW_FILTER; }
   if (kind) drawChristmasCorpse(c, kind);
+  else if (bug) { if (!drawBugCorpse(c)) drawCorpseBase(c); }
   else drawCorpseBase(c);
   if (active) {
     ctx.restore();
@@ -2095,8 +2097,15 @@ function drawHUD() {
   hudT(`NÍV ${player.level}: ${xpTxt}`, 12, ny, 11, "#e5e0c8", "left", true); ny += 15;
   hudT(`ENERGIA: ${Math.round(player.stamina)}%${player.exhausted ? " · EXAUSTO" : ""}`, 12, ny, 11, player.exhausted ? "#e05a4a" : "#e5e0c8", "left", true); ny += 15;
   hudT(`DINHEIRO NA MOCHILA · ${bankMoney(game.money)}`, 12, ny, 11, "#aad279", "left", true); ny += 15;
-  if (EVENTO_NATAL.ativo) {
-    hudT("★ EVENTO DE NATAL · BÔNUS PARA TODOS", 12, ny, 11, "#ffdb78", "left", true); ny += 15;
+  const holidayLabel = typeof fmHolidayLabel === "function" ? fmHolidayLabel() : EVENTO_NATAL.ativo ? "★ EVENTO DE NATAL · BÔNUS PARA TODOS" : "";
+  game.holidayLabelRect = null;
+  if (holidayLabel) {
+    hudT(holidayLabel, 12, ny, 11, "#ffdb78", "left", true, 340);
+    if (typeof fmBugActive === "function" && fmBugActive() && !game.menu && !game.found && !game.paused && !game.over) {
+      game.holidayLabelRect = { x: 10, y: ny - 12, w: 342, h: 16 };
+      regClick(10, ny - 12, 342, 16, () => { game.menu = "evento_bug"; mouse.down = false; });
+    }
+    ny += 15;
   }
   if (!compact) {
     if (save.vest >= 0) {

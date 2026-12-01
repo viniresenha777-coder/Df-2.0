@@ -5,7 +5,7 @@
 // =====================================================================
 const SAVE_KEY = "fronteira-morta";
 const save = {
-  bank: 0, vault: [], vaultRows: 5, installed: [], implantPresets: [], credits: 0, gm: false, vipUntil: 0, trindadeUntil: 0, shopFreeUntil: 0, missions: [], receivedGifts: [], inbox: [],
+  bank: 0, vault: [], vaultRows: 5, installed: [], implantPresets: [], implantRecovery: [], credits: 0, gm: false, vipUntil: 0, trindadeUntil: 0, shopFreeUntil: 0, missions: [], receivedGifts: [], inbox: [],
   giftVests: {}, passBackpacks: {}, passBackpackEquipped: null, vest: -1, fmInventoryOrder: [], clothing: { jacket: "cl_moletom", pants: "cl_pants_cargo_futurista", boots: "cl_boots_sapatos_couro" }, roupaInicial: true, outposts: OUTPOSTS.map((o, i) => i === 0), muted: false, hud: 0, skin: 0, cape: 0, prof: null, name: "", classicChar: false, vestDur: {}, vestUpgrades: {}, vestShow: true, music: true, gfx: 2, ambientVolume: 0.55, brightness: 1.0,
   stats: {}, bossLootClaims: {}, story: 0, ach: {}, daily: null, coll: [], vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
   char: { level: 1, xp: 0, points: 0, wpoints: 0, attrs: defaultAttrs() },
@@ -69,7 +69,9 @@ function loadSave() {
     if (Array.isArray(s.vault)) save.vault = s.vault.filter(validItem).slice(0, VAULT_MAX);
     else if (Array.isArray(s.stash)) save.vault = s.stash.map((v, i) => (v && OLD_IDS[i] ? newInst(OLD_IDS[i]) : null)).filter(Boolean); // save antigo
     save.vaultRows = Math.min(50, Math.max(5, Math.floor(Number(s.vaultRows) || 5), 5 + Math.ceil(Math.max(0, save.vault.length - 40) / 8)));
-    { const seen = {}; save.installed = (s.installed || []).map(cleanImplant).filter((im) => im && !seen[im.id] && (seen[im.id] = true)).slice(0, IMPL_SLOTS); }
+    save.installed = (Array.isArray(s.installed) ? s.installed : []).map(cleanImplant).filter(Boolean);
+    save.implantRecovery = (Array.isArray(s.implantRecovery) ? s.implantRecovery : []).map(cleanImplant).filter(Boolean);
+    fmNormalizeInstalledImplants(Array.isArray(save.run?.p?.bag) ? save.run.p.bag : null);
     // Os esquemas armazenam somente a ordem e distribuição dos implantes.
     // Na ativação, o jogador precisa possuir cada implante de verdade.
     save.implantPresets = Array.isArray(s.implantPresets) ? s.implantPresets.slice(0, IMPLANT_PRESET_MAX)
@@ -78,7 +80,7 @@ function loadSave() {
         slots: p.slots.slice(0, IMPL_SLOTS).map(cleanImplant).filter(Boolean)
           .map(im => ({ id: im.id, alloc: im.alloc }))
       }))
-      .filter(p => p.name && new Set(p.slots.map(im => im.id)).size === p.slots.length)
+      .filter(p => p.name && !p.slots.some((im, i) => p.slots.slice(0, i).some(other => fmImplantInstallConflict(other.id, im.id))))
       : [];
     save.credits = s.credits || 0; save.gm = !!s.gm;
     save.vipUntil = Number.isFinite(s.vipUntil) && s.vipUntil > 0 ? Math.floor(s.vipUntil) : 0;
@@ -193,6 +195,7 @@ function inboxUnread() { return (save.inbox || []).filter(m => !m.read).length; 
 function markInboxRead() { if (!save.inbox) return; save.inbox.forEach(x => { x.read = true; }); persist(); }
 
 function persist() {
+  if (typeof fmNormalizeInstalledImplants === "function") fmNormalizeInstalledImplants();
   if (NATIVE) return;
   storeWrite(JSON.stringify(save)).catch((error) => {
     console.error("Falha ao sincronizar progresso:", error);

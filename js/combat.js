@@ -207,11 +207,18 @@ function explode(x, y, r, dmg) {
   // Explosão espacial do pacote Military_Free; fallback ao som original.
   if (!fmPlaySample("explosion", {x,y,volume:.90})) sfx.shot({cat:"shotguns"});
 }
-function isHolidayEnemy(z) { return z.bossId === "santa_natal" || z.type === "alce_natal"; }
+function isHolidayEnemy(z) { return z.bossId === "santa_natal" || z.type === "alce_natal" || !!BOSSES[z.bossId]?.bug; }
+function holidayEnemyActive(z) {
+  if (BOSSES[z.bossId]?.bug) return typeof fmBugActive === "function" && fmBugActive();
+  if (z.bossId === "santa_natal" || z.type === "alce_natal")
+    return typeof fmNatalActive === "function" ? fmNatalActive() : EVENTO_NATAL.ativo;
+  return true;
+}
 function holidayKnockback(z, x, y) {
   return isHolidayEnemy(z) && z.hp > 0 && z.hp < z.maxHp * 0.2 ? { x, y } : null;
 }
 function hurt(z, dmg, ang, quiet, fx, knockback = null) {
+  if (typeof holidayEnemyActive === "function" && !holidayEnemyActive(z)) return 0;
   const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg, {
     boss: isBossXpTarget(z), bossId: z.bossId, angle: z.angle,
     pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
@@ -589,6 +596,14 @@ function spawnGroup(x, y, type, zone, list) {
 const SANTA_RUN_SPEED = 1.45 * 1.20;
 const SANTA_WINDUP_RANGE = 120 * 1.30 * 1.20, SANTA_HIT_RANGE = 124 * 1.30 * 1.20;
 const SANTA_ATTACK_INTERVAL_MS = 1500;
+// Ataques frontais: o aviso precede o golpe e permite sair do alcance.
+// Todos usam o dano da região, inclusive os quatro chefes das áreas iniciais.
+const BUG_BOSS_ATTACKS = Object.freeze({
+  wendigo_pascoa: { windup: 700, interval: 2000, reach: 95, hit: 100 },
+  hollowhop_pascoa: { windup: 560, interval: 1800, reach: 105, hit: 112 },
+  happy_halloween: { windup: 800, interval: 2400, reach: 135, hit: 142 },
+  coffin_halloween: { windup: 950, interval: 2800, reach: 110, hit: 118 }
+});
 function santaRunSpeed(zone, level) {
   const tier = regionOf(zone);
   const levelProgress = (clamp(level, 1, 100) - 1) / 99;
@@ -613,11 +628,14 @@ function santaSectorLevel(zone) {
 function spawnBoss(x, y, zone, forceId, encounter = null) {
   const R = REGIONS[regionOf(zone)], reg = diffOf(zone), cell = world.cell;
   const id = forceId || cell.boss || pick(bossesOfRegion(regionOf(zone))), B = BOSSES[id];
-  const maxHp = id === "santa_natal" ? natalBossHp(zone) : regionalBossHp(id, regionOf(zone));
+  if (!B || !holidayEnemyActive({ bossId: id })) return null;
+  const maxHp = B.bug ? fmBugBossHp(zone) : id === "santa_natal" ? natalBossHp(zone) : regionalBossHp(id, regionOf(zone));
   const z = makeZombie(x, y, "brute", zone);
   const saved = encounter && cell.bossEncounter === encounter && cell.bossHp > 0 ? Math.min(maxHp, cell.bossHp) : maxHp;
-  Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter, bossName: B.name, pveArmor: enemyArmorForZone(zone, true), hp: saved, maxHp,
-    dmg: id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900,
+  Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter,
+    bossName: B.bug ? `${B.name} · ${fmBugTier(zone) === "inicial" ? "Inicial" : "Avançado"}` : B.name,
+    pveArmor: enemyArmorForZone(zone, true), hp: saved, maxHp,
+    dmg: B.bug ? fmBugBossDamage(zone) : id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900,
     speed: id === "santa_natal" ? santaRunSpeed(zone, santaSectorLevel(zone)) : (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED,
     skin: B.skin, cloth: B.cloth,
     abil: 2500 + Math.random() * 1500, abilT: 0, phase: 0, minions: 0, announced: false });
@@ -650,7 +668,7 @@ function rememberReindeerPositions() {
     for (const z of zombies) if (z.type === "alce_natal") rememberReindeer(z);
 }
 function restoreReindeerCorpses(cell) {
-  if (!cell.reindeer || world.cell !== cell || game.inside) return;
+  if (!cell.reindeer || world.cell !== cell || game.inside || !holidayEnemyActive({ type: "alce_natal" })) return;
   const corpses = curCorpses(), size = 48;
   for (const [index, state] of cell.reindeer.entries()) {
     if (state?.hp !== 0) continue;
@@ -691,6 +709,7 @@ function reindeerRoadSpawns() {
   return open.concat(nearby).slice(0, REINDEER_KEYS.length);
 }
 function spawnReindeerPack(cell) {
+  if (!holidayEnemyActive({ type: "alce_natal" })) return 0;
   const zone = cell.zone, maxHp = Math.round(natalBossHp(zone) * 0.28);
   const santaSpeed = (0.95 + Math.min(0.5, diffOf(zone) * 0.1)) * BOSSES.santa_natal.spd * BOSS_SPEED;
   const spawns = reindeerRoadSpawns();
@@ -728,6 +747,7 @@ function cleanBossXp(progress) {
   return clean;
 }
 function bossDamageXp(z, damage, hpBefore = z.hp) {
+  if (!holidayEnemyActive(z)) return;
   const encounter = z.bossEncounter || z.xpEncounter;
   const cell = world.cell;
   if (encounter && cell.bossEncounter !== encounter) return;
@@ -751,6 +771,8 @@ function xpForDamage(z, d) {
 function killZombie(z, passWeapon) {
   if (z.dead) return;
   z.dead = true; z.hp = Math.min(z.hp, 0);
+  // Um pacote atrasado não cria corpo, experiência ou recompensa após o fim.
+  if (!holidayEnemyActive(z)) return;
   if (passWeapon?.passInstance && WDEF[passWeapon.id]?.passOnly) {
     const definition = WDEF[passWeapon.id];
     const previous = passWeapon.passKills || 0;
@@ -798,7 +820,8 @@ function killZombie(z, passWeapon) {
     game.score += 150;   // XP do chefe já veio pelo dano (xpForDamage)
     corpses.push({ x: z.x - 22, y: z.y - 22, w: 44, h: 44, kind: "corpse", table: "boss", bossId: z.bossId, bossEncounter: z.bossEncounter, name: z.bossName || "Chefe", opened: false, life: Infinity,
       netId: z.netId, ang: z.angle, deathTime: game.time, radius: z.r, zone: z.zone, skin: z.skin, cloth: z.cloth });
-    game.banner = { text: `${z.bossName || "Chefe"} derrotado!`, sub: "Vasculhe o corpo (E): arma ou colete", t: 3000, gold: true };
+    game.banner = { text: `${z.bossName || "Chefe"} derrotado!`,
+      sub: BOSSES[z.bossId]?.bug ? "Vasculhe (E): 25% material do evento · demais: arma ou colete" : "Vasculhe o corpo (E): arma ou colete", t: 3000, gold: true };
     return;
   }
   game.score += Math.round(10 * zx);   // XP já veio pelo dano (xpForDamage)
@@ -980,7 +1003,9 @@ function reaperAttack(z, dt) {
 // devolve true quando o chefe está ocupado com o ataque (não anda normal neste quadro)
 function bossAbility(z, d, dt, k) {
   const id = z.bossId || (z.type === "alce_natal" ? "alce_natal" : null), reg = diffOf(z.zone);
-  z.abil -= id === "santa_natal" ? dt : dt * ZOMBIE_ATTACK_RATE;
+  if (!holidayEnemyActive(z)) { z.abilT = 0; return true; }
+  const bugAttack = BUG_BOSS_ATTACKS[id];
+  z.abil -= id === "santa_natal" || bugAttack ? dt : dt * ZOMBIE_ATTACK_RATE;
   if (id === "ceifador") return reaperAttack(z, dt);
   const minions = () => zombies.filter((m) => m.mother === z && m.hp > 0).length;
   const summon = (type, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const m = makeZombie(z.x + Math.cos(a) * (z.r + 20), z.y + Math.sin(a) * (z.r + 20), type, z.zone); m.mother = z; alertZombie(m); zombies.push(m); } };
@@ -994,7 +1019,7 @@ function bossAbility(z, d, dt, k) {
     }
     if (z.abilT <= 0) {
       // O golpe só causa dano no fim da animação, à frente do animal ou do pirulito.
-      if (id === "alce_natal" || id === "santa_natal") holidayStrike(z);
+      if (isHolidayEnemy(z)) holidayStrike(z);
       if (id === "acougueiro" && d < 105 && Math.abs(angDiff(z.angle, Math.atan2(player.y - z.y, player.x - z.x))) < 1.1) { damagePlayer(z.dmg * 1.5); game.shake = 10; }
       if (id === "capataz") { game.flashes.push({ x: z.x, y: z.y, r: 120, t: 200 }); if (d < 110) damagePlayer(z.dmg); game.shake = 8; }
 
@@ -1002,6 +1027,15 @@ function bossAbility(z, d, dt, k) {
     return true;
   }
   if (z.abil > 0) return false;
+  if (bugAttack) {
+    if (d < bugAttack.reach && losClear(z.x, z.y, player.x, player.y)) {
+      z.swingId = (z.swingId || 0) + 1;
+      z.abilT = bugAttack.windup; z.abil = bugAttack.interval;
+      z.angle = Math.atan2(player.y - z.y, player.x - z.x);
+      return true;
+    }
+    return false;
+  }
   switch (id) {
     case "santa_natal": if (d < SANTA_WINDUP_RANGE && losClear(z.x, z.y, player.x, player.y)) {
       z.swingId = (z.swingId || 0) + 1;
@@ -1023,11 +1057,13 @@ function bossAbility(z, d, dt, k) {
   return false;
 }
 function holidayStrike(z) {
-  if (!z.swingId || z.holidayStrikeId === z.swingId) return;
+  if (!holidayEnemyActive(z) || !z.swingId || z.holidayStrikeId === z.swingId) return;
   z.holidayStrikeId = z.swingId;
+  if (BOSSES[z.bossId]?.bug) z.bugStrikeUntil = game.time + 160;
   const santa = z.bossId === "santa_natal";
+  const range = BUG_BOSS_ATTACKS[z.bossId]?.hit || (santa ? SANTA_HIT_RANGE : REINDEER_HIT_RANGE);
   const dx = player.x - z.x, dy = player.y - z.y;
-  if (Math.hypot(dx, dy) >= (santa ? SANTA_HIT_RANGE : REINDEER_HIT_RANGE) || Math.abs(angDiff(z.angle, Math.atan2(dy, dx))) >= 1.1 ||
+  if (Math.hypot(dx, dy) >= range || Math.abs(angDiff(z.angle, Math.atan2(dy, dx))) >= 1.1 ||
       !losClear(z.x, z.y, player.x, player.y)) return;
   damagePlayer(z.dmg);
   game.shake = Math.min(14, game.shake + (santa ? 7 : 5));
@@ -1061,7 +1097,7 @@ function wanderDuringPause(dt) {
 function updateZombies(dt, k) {
   const list = Zs();
   for (const z of list) {
-    if (z.hp <= 0) continue;
+    if (z.hp <= 0 || !holidayEnemyActive(z)) continue;
     if (z.flash > 0) z.flash -= dt;
     if (z.lunge > 0) z.lunge -= dt;
     // fogo e sangramento
@@ -1220,7 +1256,7 @@ function updateZombies(dt, k) {
       creeperAlarm(z, list, dt, d);
       continue;
     }
-    if (z.type === "alce_natal" || z.bossId === "santa_natal" || z.bossId === "ceifador") continue;
+    if (isHolidayEnemy(z) || z.bossId === "ceifador") continue;
     if (z.atkT > 0) {                    // golpe em andamento: o dano sai no meio dele
       z.atkT -= dt * ZOMBIE_ATTACK_RATE * chill;
       z.angle = Math.atan2(dy, dx);

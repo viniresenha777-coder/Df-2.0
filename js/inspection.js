@@ -364,7 +364,7 @@ function inspectionAttributes(data,vest) {
   const items=inspectionActiveImplants(data);
   const profession=PROFS.find(p=>p.id===data.profissao);
   const vigor=items.reduce((sum,item,i)=>sum+(item?implantFx(item,i,items).vigor || 0:0),
-    (profession?.fx?.vigor || 0)+(EVENTO_NATAL.ativo?EVENTO_NATAL.bonus.vigor || 0:0));
+    (profession?.fx?.vigor || 0)+(typeof fmHolidayBonus === "function" ? fmHolidayBonus().vigor || 0 : EVENTO_NATAL.ativo ? EVENTO_NATAL.bonus.vigor || 0 : 0));
   const endurance=data.atributos?.endurance;
   const hp=Number.isFinite(endurance) && Array.isArray(data.implantes)
     ? characterMaxHp(endurance,vigor,vest) : null;

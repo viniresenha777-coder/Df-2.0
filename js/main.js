@@ -263,6 +263,12 @@ canvas.addEventListener("mousedown", (e) => {
   if (game.menu === "pack" && !INV.confirm && !allocOpen() && invMouseDown(mouse.x, mouse.y)) return;
   if (game.menu === "stash" && fmStashMouseDown(mouse.x, mouse.y)) return;
   if (game.found || game.menu || game.shop || game.paused || game.over || game.hub || game.quitting) { handleClick(mouse.x, mouse.y); return; }
+  const holidayRect = game.holidayLabelRect;
+  if (typeof fmBugActive === "function" && fmBugActive() && holidayRect &&
+      mouse.x >= holidayRect.x && mouse.x <= holidayRect.x + holidayRect.w &&
+      mouse.y >= holidayRect.y && mouse.y <= holidayRect.y + holidayRect.h) {
+    mouse.down = false; game.menu = "evento_bug"; return;
+  }
   mouse.down = true;
   // Cada clique da Glock inicia uma única sequência; segurar não dispara automaticamente.
   if (curW().id === "glock" && player.glockBurstLeft <= 0) {
@@ -625,6 +631,7 @@ fmBugs.start(); // botão "Reportar bug" (F8) e entrega das recompensas
 fmPagamento.start(); // entrega dos créditos comprados (Pix/cartão)
 fmGifts.start(); // correio: entrega presentes do ADM quando o jogo está pronto
 fmWorld.start(); // consulta relógio oficial do servidor Supabase
+fmEventoBug.start(); // consulta a janela de 48 horas compartilhada por todos
 if (save.name) fmSocial.start(); // publica posição somente após autenticação e nome definitivo
 if (save.name) fmChat.start();   // chat global
 // rodando pelo servidor local instalado: avisa que o jogo está aberto (o servidor fecha sozinho quando você sai)
@@ -645,6 +652,7 @@ function loop(now) {
   game.pings = game.pings.filter((p) => (p.t -= dt) > 0);
   game.flashes = game.flashes.filter((f) => (f.t -= dt) > 0);
   game.floats = game.floats.filter((f) => (f.t -= dt) > 0);
+  fmEventoBug.tick();
   syncBossSchedule();
   fmWorld.tick(); // relógio global e snapshots dos zumbis, inclusive durante pausas
   floorPursuitTick(now); // perseguidores atravessam a escada após 2 segundos

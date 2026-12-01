@@ -207,7 +207,7 @@ function openSurvivalPass() {
   window.open(destino.href, "_blank", "noopener,noreferrer");
 }
 
-function hubNatalReady() { return !HUB_NATAL.bad && HUB_NATAL.complete && HUB_NATAL.naturalWidth > 0; }
+function hubNatalReady() { return (typeof fmNatalActive !== "function" || fmNatalActive()) && !HUB_NATAL.bad && HUB_NATAL.complete && HUB_NATAL.naturalWidth > 0; }
 // brilho dourado em volta de um botão ou sala quando o mouse passa
 function hubNatalHover(x, y, w, h, r) {
   const t = uiNow();

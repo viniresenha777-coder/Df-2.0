@@ -179,7 +179,7 @@ function implantPartsDrop(table, t, zone) {
 }
 function blueprintDrop(table, zone) {
   if (regionOf(zone) < 4 || ["boss","airdrop","natal"].includes(table)) return [];
-  const roll = Math.random(), multiplier = 1 + (player.fx.miscBlueprintFind || 0) / 100;
+  const roll = Math.random(), multiplier = 1 + ((player.fx.miscBlueprintFind || 0) + (player.fx.blueprintFind || 0)) / 100;
   let threshold = 0;
   for (const id of Object.keys(MATS)) {
     if (!MATS[id].blueprint) continue;
@@ -244,6 +244,17 @@ function rollRegularLoot(zone, lootChance, buildingType) {
       water[1] = others * chance / (1 - chance);
       total = others + water[1];
     }
+    const cash = pool.find(([kind]) => kind === "cash");
+    const cashBonus = Number(player.fx.cashFind) || 0;
+    if (cash && cash[1] > 0 && total > 0 && cashBonus !== 0) {
+      // Multiplica a probabilidade, não apenas o peso. A quantidade continua
+      // usando exclusivamente lootCash/greed, sem o bônus de encontrar dinheiro.
+      const chance = Math.min(1, cash[1] / total * Math.max(0, 1 + cashBonus / 100));
+      if (chance === 1) return [lootEntry("cash", t, table, zone)];
+      const others = total - cash[1];
+      cash[1] = others * chance / (1 - chance);
+      total = others + cash[1];
+    }
     let r = Math.random() * total;
     const entry = pool.find(([, weight]) => (r -= weight) <= 0) || pool.at(-1);
     return [lootEntry(entry[0], t, table, zone)];
@@ -255,6 +266,7 @@ function rollRegularLoot(zone, lootChance, buildingType) {
 // Exatamente um item por alce, com a raridade oficial da cor da região.
 // O Papai Noel mantém seu próprio drop separado, mais valioso.
 function natalAlceLoot(zone) {
+  if (typeof fmNatalActive === "function" && !fmNatalActive()) return [];
   const tier = regionOf(zone);
   const weaponChance = tier < 3 ? 27 / 39 : tier < 6 ? 38 / 58 : 43 / 68;
   return [Math.random() < weaponChance ? lootEntry("weapon", TABLES.boss, "alce_natal", zone) : lootVest(zone)];
@@ -268,7 +280,17 @@ function weaponBetween(minR, maxR) {
 function bossVest(a, b) { return { type: "vest", idx: a + Math.floor(Math.random() * (b - a + 1)), mcArmor: player.flags.mc ? 6 : 0 }; }
 function upgrades(n) { const up = {}; for (let i = 0; i < n; i++) { const s = pick(UP_STATS).id; up[s] = Math.min(UP_MAX, (up[s] || 0) + 1); } return up; }
 const SANTA_GORRO_CHANCE = 0.35;
+const BUG_BOSS_MATERIAL_CHANCE = 0.25;
+function bugBossLoot(id, zone) {
+  if (typeof fmBugActive !== "function" || !fmBugActive()) return [];
+  // Uma única chance fixa por encontro elegível, independente de VIP/implantes.
+  if (Math.random() < BUG_BOSS_MATERIAL_CHANCE)
+    return [{ type: "mat", id: fmBugDropId(id, zone), amt: 1 }];
+  return [Math.random() < .65 ? lootEntry("weapon", TABLES.boss, "boss", zone) : lootVest(zone)];
+}
 function bossLoot(id, zone) {
+  if (BOSSES[id]?.bug) return bugBossLoot(id, zone);
+  if (BOSSES[id]?.natal && typeof fmNatalActive === "function" && !fmNatalActive()) return [];
   if (id === "santa_natal" && Math.random() < SANTA_GORRO_CHANCE)
     return [{ type: "mat", id: "gorro_natal", amt: 1 }];
   const heartChance = BOSSES[id]?.demonHeartChance;
@@ -308,6 +330,7 @@ function bossLoot(id, zone) {
 // 25% de vir um Gorro de Natal (10 Gorros + $2.000.000 fazem o Implante Natalino na Oficina).
 const NATAL_GORRO_CHANCE = 0.25;
 function natalBoxLoot(zone) {
+  if (typeof fmNatalActive === "function" && !fmNatalActive()) return [];
   const out = [];
   const id = randomWeaponDrop(zone, vipActive() ? 1 : 0, NATAL_LEGENDARY_REGION);
   out.push({ type: "weapon", inst: newInst(id) });
@@ -328,7 +351,7 @@ function rollLootFull(table, zone) {
       continue;
     }
     const e = t[k];
-    if (!e || Math.random() >= e[0] * (vipActive() ? 1.6 : 1) * (k === "cash" ? 1 : 1 + player.fx.scavenger / 100)) continue;
+    if (!e || Math.random() >= e[0] * (vipActive() ? 1.6 : 1) * (k === "cash" ? Math.max(0, 1 + (player.fx.cashFind || 0) / 100) : 1 + player.fx.scavenger / 100)) continue;
     let amt = e[1] + Math.floor(Math.random() * (e[2] - e[1] + 1));
     if (k === "cash") out.push({ type: "cash", amt: lootCash(amt, zone) });
     else if (k === "ammo") out.push(lootAmmo(amt, zone));
@@ -395,6 +418,10 @@ function spotLootPrepared(spot, interior = null) {
   if (!spot || spot.opened || spot.searchable === false || !spot.table ||
       SAFE_KINDS.includes(spot.kind) ||
       spot.kind === "door" || spot.kind === "decor" || spot.kind === "exit") return [];
+  const bugBoss = spot.table === "boss" && BOSSES[spot.bossId]?.bug;
+  if (bugBoss && (!spot.bossEncounter || typeof fmBugActive !== "function" || !fmBugActive())) return [];
+  if ((spot.table === "natal" || spot.table === "alce_natal" || BOSSES[spot.bossId]?.natal) &&
+      typeof fmNatalActive === "function" && !fmNatalActive()) return [];
   if (spot.bossEncounter) {
     if (!bossLootEncounterValid(spot.bossEncounter)) return [];
     const remaining = save.bossLootClaims[spot.bossEncounter];
@@ -406,7 +433,8 @@ function spotLootPrepared(spot, interior = null) {
   const santaBoss = spot.table === "boss" && spot.bossId === "santa_natal";
   const obsoleteDrop = bossDrop && spot.preparedLoot?.some(item =>
     item.type !== "weapon" && item.type !== "vest" &&
-    !(item.type === "mat" && ((heartBoss && item.id === "coracao_demonio") || (santaBoss && item.id === "gorro_natal")))
+    !(item.type === "mat" && ((heartBoss && item.id === "coracao_demonio") || (santaBoss && item.id === "gorro_natal") ||
+      (bugBoss && item.id === fmBugDropId(spot.bossId, lootSpotZone(spot)))))
   );
   // Coração e gorro são sorteados uma vez por corpo, inclusive quando não saem.
   const expired = !bossDrop && !spot.interiorCycle && spot.preparedAt != null && now - spot.preparedAt >= 300000;
@@ -428,6 +456,12 @@ function spotLootPrepared(spot, interior = null) {
     }
     spot.preparedLoot = found;
     spot.preparedAt = now;
+    if (bugBoss && spot.bossEncounter) {
+      // Reserva também o sorteio sem material. Reconectar ou reencontrar o
+      // corpo não pode dar outra tentativa de obter os 25% do evento.
+      save.bossLootClaims[spot.bossEncounter] = found.slice(0, 1);
+      checkpoint("drop do Evento Bug reservado");
+    }
   }
   return bossDrop ? spot.preparedLoot.slice(0, 1) : spot.preparedLoot;
 }
