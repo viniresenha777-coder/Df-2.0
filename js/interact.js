@@ -67,6 +67,7 @@ function fieldShelterCheckpoint(reason, message) {
 function spots() {
   if (game.inside) {
     const h = game.inside;
+    if (!game.search && !game.found) refreshInteriorLoot(h, h.level | 0);
     const drops = (game.groundDrops || []).filter(d => d.expiresAt > performance.now() && d.inside === h);
 
     EXIT.x = IW() / 2 - 60; EXIT.y = IH() - 96;
@@ -383,7 +384,7 @@ function spotLootPrepared(spot) {
     !(item.type === "mat" && ((heartBoss && item.id === "coracao_demonio") || (santaBoss && item.id === "gorro_natal")))
   );
   // Coração e gorro são sorteados uma vez por corpo, inclusive quando não saem.
-  const expired = !bossDrop && spot.preparedAt != null && now - spot.preparedAt >= 300000;
+  const expired = !bossDrop && !spot.interiorCycle && spot.preparedAt != null && now - spot.preparedAt >= 300000;
   if (obsoleteDrop || !spot.preparedLoot || expired) {
     // Bosses e alces usam a região exata do encontro, não a rua em que o
     // corpo caiu. Isso mantém as raridades proporcionais à cor do mapa.
@@ -466,15 +467,7 @@ function makeInterior(h, list, lvl) {
     if (d.decor) { const nd = Math.round((2 + Math.floor(R() * 3)) * Math.sqrt(area)); for (let i = 0; i < nd; i++) add(choose(d.decor), "decor", null); }
     h.rug = d.floor === "wood" || d.floor === "carpet" ? { x: range(200, iw - 600), y: range(170, ih - 360), w: range(240, 380), h: range(140, 200), c: choose(["#6e3b3b", "#3b4e6e", "#5a6e3b", "#6e5a3b"]) } : null;
   }
-  // Only search availability changes; furniture, decorations and collisions stay fixed.
-  const candidates = list.filter(f => f.kind === "furniture" || f.kind === "chest");
-  const shuffled = candidates.slice();
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  const available = new Set(shuffled.slice(0, Math.max(1, Math.ceil(candidates.length * 0.75))));
-  for (const f of candidates) f.searchable = available.has(f);
+  // A disponibilidade e o resultado são definidos por ciclo, após montar o andar.
   return list;
 }
 
@@ -633,9 +626,7 @@ function makeLevel(h, lvl) {
   if (lvl < floors - 1) list.push(stairs(h, lvl, 1, iw, ih));
   if (lvl > 0) list.push(stairs(h, lvl, -1, iw, ih));
   makeInterior(h, list, lvl);
-  // saque de dentro das casas já aberto (vem do checkpoint): continua aberto depois de relogar
-  const sv = h._savedIn && h._savedIn[lvl];
-  if (typeof sv === "string") list.forEach((f, i) => { if (sv[i] === "1" && f.kind !== "wall" && f.kind !== "stairs") { f.opened = true; f.openedAt = 0; f.preparedLoot = []; } });
+  // O estado de saque é restaurado por refreshInteriorLoot após montar o andar.
   const L = { iw, ih, interior: list, zombies: [], corpses: [], decals: [], rug: h.rug, rooms: h.rooms };
   const chance = h.def.zchance * (lvl > 0 && !h.landmark ? 0.8 : 1);
   if (Math.random() < chance) {
@@ -743,6 +734,7 @@ function changeFloor(dir) {
   queueFloorPursuit(h, fromLevel, nl, dir);
   if (!h.levels[nl]) h.levels[nl] = makeLevel(h, nl);
   mountLevel(h, nl);
+  refreshInteriorLoot(h, nl);
   // chega ao lado da escada por onde veio
   if (dir > 0) { player.x = 116; player.y = h.ih / 2 + 66; } else { player.x = h.iw - 118; player.y = h.ih / 2 + 66; }
   bullets = []; game.spits = []; game.search = null; game.hazards = []; game.snapCam = true; mouse.down = false;
@@ -786,6 +778,7 @@ function enterHouse(h) {
   placeSurvivor(h);
   mountLevel(h, 0);
   game.inside = h; game.exitPos = { x: player.x, y: player.y };
+  refreshInteriorLoot(h, 0);
   player.x = h.iw / 2; player.y = h.ih - 120; bullets = []; game.spits = []; game.snapCam = true;
   if (game.escort) { game.escort.x = player.x - 30; game.escort.y = player.y + 10; }
   if (h.safe && game.escort) deliverSurvivor();
@@ -850,14 +843,100 @@ function teleportZone(r) {
   });
 }
 
-// Estado do saque dentro das casas de uma área, para o checkpoint: { índice do prédio: ["0101...", ...por andar] }
+// ---------- Ciclo de saque interno (tempo ativo, como o saque da rua) ----------
+const INTERIOR_LOOT_MS = 300000;
+function interiorLootCandidates(L) {
+  return L.interior.filter(f => (f.kind === "furniture" || f.kind === "chest") && f.table);
+}
+function interiorLootStamp(raw) {
+  if (typeof raw !== "string" || !raw.startsWith("v2:")) return null;
+  const end = raw.indexOf(":", 3);
+  if (end < 4) return null;
+  const at = Number(raw.slice(3, end));
+  return Number.isFinite(at) && at >= 0 ? at : null;
+}
+function interiorLootCurrent(at, now) {
+  return Number.isFinite(at) && at >= 0 && now >= at && now - at < INTERIOR_LOOT_MS;
+}
+function restoreInteriorLoot(L, candidates, raw, now) {
+  const at = interiorLootStamp(raw);
+  if (!interiorLootCurrent(at, now)) return false;
+  let rows;
+  try { rows = JSON.parse(raw.slice(raw.indexOf(":", 3) + 1)); } catch (_) { return false; }
+  if (!Array.isArray(rows) || rows.length !== candidates.length ||
+      !rows.every(r => Array.isArray(r) && r.length === 3 &&
+        typeof r[0] === "boolean" && typeof r[1] === "boolean" &&
+        Array.isArray(r[2]) && r[2].length <= 1)) return false;
+  candidates.forEach((f, i) => {
+    const [searchable, opened, items] = rows[i];
+    f.searchable = searchable; f.opened = opened; f.openedAt = opened ? at : 0;
+    f.interiorCycle = true; f.preparedAt = at; f.preparedLoot = opened ? [] : items;
+  });
+  L.lootStartedAt = at;
+  return true;
+}
+function interiorBasicLoot(f, zone) {
+  // Garantia apenas de suprimentos comuns; não rerrola armas, implantes ou blueprints.
+  const t = TABLES[f.table] || {};
+  const pool = ["cash", "food", "water", "med", "ammo", "anti"].filter(k => t[k] && t[k][0] > 0);
+  return pool.length ? [lootEntry(pick(pool), t, f.table, zone)] : [{ type: "mat", id: "sucata", amt: 1 }];
+}
+function refreshInteriorLoot(h, lvl) {
+  if (!h || h.safe) return;
+  const L = h.levels[lvl], now = Math.max(0, Math.floor(game.time || 0));
+  if (!L || interiorLootCurrent(L.lootStartedAt, now)) return;
+  const candidates = interiorLootCandidates(L);
+  if (!Number.isFinite(L.lootStartedAt) &&
+      restoreInteriorLoot(L, candidates, h._savedIn && h._savedIn[lvl], now)) return;
+  // Saves antigos guardavam somente bits de abertura, sem tempo de saque.
+  // Na primeira visita com esta versão, iniciam um único ciclo novo.
+  const shuffled = candidates.slice();
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  const minimum = h.type === "casa" && lvl === 0 ? Math.min(2, candidates.length) : 0;
+  const count = Math.min(candidates.length, Math.max(minimum, Math.ceil(candidates.length * 0.75)));
+  const available = new Set(shuffled.slice(0, count));
+  for (const f of candidates) {
+    f.searchable = available.has(f); f.opened = false; f.openedAt = 0;
+    f.interiorCycle = true; f.preparedLoot = null; f.preparedAt = now;
+    if (f.searchable) f.preparedLoot = spotLootPrepared(f).slice(0, 1);
+    else f.preparedLoot = [];
+  }
+  let real = candidates.filter(f => f.searchable && f.preparedLoot.length).length;
+  for (const f of shuffled) {
+    if (real >= minimum) break;
+    if (!f.searchable || f.preparedLoot.length) continue;
+    f.preparedLoot = interiorBasicLoot(f, h.row);
+    real++;
+  }
+  L.lootStartedAt = now;
+}
+function encodeInteriorLoot(L, now) {
+  if (!interiorLootCurrent(L.lootStartedAt, now)) return "";
+  const rows = interiorLootCandidates(L).map(f => [
+    f.searchable !== false, !!f.opened, f.opened ? [] : (f.preparedLoot || [])
+  ]);
+  return "v2:" + L.lootStartedAt + ":" + JSON.stringify(rows);
+}
+function keepInteriorLoot(raw, now) {
+  if (typeof raw !== "string" || !raw) return "";
+  if (!raw.startsWith("v2:")) return raw; // formato legado, migrado quando o andar for visitado
+  return interiorLootCurrent(interiorLootStamp(raw), now) ? raw : "";
+}
+
+// Checkpoint mantém o formato externo de strings por prédio e andar.
 function insideLootState(wd) {
-  const out = {};
+  const out = {}, now = Math.max(0, Math.floor(game.time || 0));
   (wd.buildings || []).forEach((b, i) => {
     if (b.safe) return;
-    const lv = b.levels ? b.levels.map((L, l) => L && L.interior ? L.interior.map((f) => (f.opened && f.kind !== "wall" && f.kind !== "stairs" ? 1 : 0)).join("")
-      : (b._savedIn && b._savedIn[l]) || "") : b._savedIn;
-    if (lv && lv.some((t) => t && t.indexOf("1") >= 0)) out[i] = lv;
+    const n = Math.max(b.levels?.length || 0, b._savedIn?.length || 0);
+    const lv = Array.from({ length: n }, (_, l) => {
+      const L = b.levels?.[l];
+      return L ? encodeInteriorLoot(L, now) : keepInteriorLoot(b._savedIn?.[l], now);
+    });
+    if (lv.some(Boolean)) out[i] = lv;
   });
   return out;
 }
