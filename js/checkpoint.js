@@ -12,6 +12,20 @@ const CP_EVERY = 5000;
 let fmCheckpointBusy = false;
 let fmCheckpointAttempt = performance.now();
 
+function fmProtectionBlocked(state, now) { return !!(state.trans || state.restoring || state.reconnectPending || state.restoreFailed || now < (state.reconnectUntil || 0)); }
+function fmProtectionStart(state, now) { if (!state.reconnectPending) return false; state.reconnectPending = false; state.reconnectAt = now; state.reconnectUntil = now + 5000; return true; }
+function fmProtectionCancel(state) { state.reconnectUntil = 0; }
+function fmDamageEntry(state, now, before, damage, source, location) { return { hora: new Date().toISOString(), inimigo: typeof source === "string" ? source : String(source?.bossId || source?.type || "desconhecido"), vidaAnterior: before, dano: damage, localizacao: location, msDesdeReconexao: Number.isFinite(state.reconnectAt) ? Math.max(0, Math.round(now-state.reconnectAt)) : null }; }
+function fmDamageBlocked() { return fmProtectionBlocked(game, performance.now()); }
+function fmApplyPlayerDamage(damage, source) {
+  if (fmDamageBlocked() || adm.god || player.hp <= 0 || !Number.isFinite(damage) || damage <= 0) return false;
+  const before = player.hp;
+  const location = { cx: world.cell.cx, cy: world.cell.cy, zona: world.cell.zone, x: Math.round(player.x), y: Math.round(player.y), interior: game.inside ? { tipo: game.inside.type, andar: game.inside.level || 0 } : null };
+  if (damage >= before) game.lastFatalHit = fmDamageEntry(game, performance.now(), before, damage, source, location);
+  player.hp -= damage;
+  return true;
+}
+
 function storeGet() {
   if (typeof fmCloud !== "undefined" && fmCloud.isActive()) return fmCloud.read();
   if (NATIVE) return window.__FM_SAVE__ || null;
@@ -59,7 +73,7 @@ function runSnapshot() {
   };
 }
 function checkpoint(reason) {
-  if (!game || game.over || game.quitting || game.marketBusy || !save.name || !save.prof || !world) return Promise.resolve(false);
+  if (!game || game.restoreFailed || game.over || game.quitting || game.marketBusy || !save.name || !save.prof || !world) return Promise.resolve(false);
   let payload;
   try {
     save.run = runSnapshot();
@@ -128,6 +142,9 @@ function recordDeath() {
   game.lost = carried - game.money;
   player.hp = 0; game.over = true; mouse.down = false;
   stat("deaths");
+  const death = game.lastFatalHit || fmDamageEntry(game, performance.now(), null, null, "desconhecido", { cx: world.cell.cx, cy: world.cell.cy, zona: world.cell.zone, x: Math.round(player.x), y: Math.round(player.y) });
+  save.deathLog = [...(save.deathLog || []), { ...death, dinheiroPerdido: game.lost }].slice(-50);
+  save.checkpointReason = "morte";
   const r = runSnapshot();
   r.respawn = true;
   delete r.interior;
@@ -212,7 +229,7 @@ function restoreRun() {
     game.snapCam = true;
     toast(r.respawn ? "Você voltou ao Refúgio com seus equipamentos e itens." : "Progresso carregado do último checkpoint");
     if (r.respawn) checkpoint("renascimento");
-  } catch (e) { save.run = null; game.restoring = false; }
+  } catch (e) { game.restoreFailed = true; game.restoring = false; console.error("Falha ao restaurar checkpoint; gravações bloqueadas:", e); toast("Falha ao restaurar. Recarregue a página; o último save foi preservado."); }
 }
 function checkpointTick(dt) {
   if (!game || game.over) return;
