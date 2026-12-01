@@ -77,7 +77,7 @@ dialog { max-width:min(88vw,32rem); background:#19120e; color:inherit; border:1p
 dialog::backdrop { background:#000a; }
 dialog h2 { margin:0 0 .5rem; color:var(--gold); }
 dialog button { margin-top:1rem; }
-@media (max-width:970px) {
+@media (width < 850px) {
   .layout { grid-template-columns:minmax(0,1fr) minmax(220px,.44fr); }
   .sidebar { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; }
   .sidebar h2 { margin:0; }
@@ -89,10 +89,10 @@ dialog button { margin-top:1rem; }
   .table-wrap { min-height:7rem; }
 }
 
-@media (min-width:971px) {
+@media (min-width:850px) {
   .championship {
-    position:relative; container-type:inline-size;
-    width:100%; max-width:1670px; aspect-ratio:1670 / 941; min-height:0;
+    position:relative; container-type:size;
+    width:100%; max-width:none; height:max(100dvh, 100vw * 941 / 1670);
     margin:0 auto; padding:0; border:0; border-radius:0;
     background:#080504 url('../img/campeonato/temporada-01/tela.png') center / 100% 100% no-repeat;
     font-size:1.05cqw;
@@ -101,8 +101,8 @@ dialog button { margin-top:1rem; }
     /* Usa a parte livre das mesmas linhas para cobrir os emblemas impressos na arte. */
     content:""; position:absolute; pointer-events:none;
     left:17.92%; top:45.7%; width:8.95%; height:24.5%;
-    background:url('../img/campeonato/temporada-01/tela.png') -29cqw calc(-100cqw * 941 / 1670 * .457)
-      / 100cqw calc(100cqw * 941 / 1670) no-repeat;
+    background:url('../img/campeonato/temporada-01/tela.png') -29cqw -45.7cqh
+      / 100cqw 100cqh no-repeat;
   }
   .masthead,.layout,.summary { display:contents; }
   .masthead h1,.game-name {
@@ -168,7 +168,7 @@ dialog button { margin-top:1rem; }
   }
   table { min-width:0; table-layout:fixed; }
   th,td { padding:0 .45cqw; font-size:1.07cqw; }
-  th { height:2.34cqw; background:none; color:transparent; }
+  th { height:4.15cqh; background:none; color:transparent; }
   th.focused { color:transparent; }
   th:nth-child(1) { width:19.4%; }
   th:nth-child(2) { width:25.2%; }
@@ -181,9 +181,9 @@ dialog button { margin-top:1rem; }
   td:first-child { padding-left:2.6cqw; }
   td:has(.ranking-emblem) { padding-left:1.25cqw; }
   .ranking-emblem { position:relative; width:8.4cqw; height:2.5cqw; }
-  tbody tr { height:2.15cqw; }
-  tbody tr:nth-child(-n+5) { height:2.58cqw; }
-  tbody tr:first-child { height:2.95cqw; }
+  tbody tr { height:3.82cqh; }
+  tbody tr:nth-child(-n+5) { height:4.58cqh; }
+  tbody tr:first-child { height:5.24cqh; }
   tr.lider { background:none; color:#ffde73; }
   tr.proprio { outline:0; }
   tr.proprio td:nth-child(2) { color:#ffe6a4; }
