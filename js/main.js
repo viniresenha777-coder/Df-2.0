@@ -251,7 +251,7 @@ canvas.addEventListener("mousemove", (e) => {
 });
 canvas.addEventListener("mousedown", (e) => {
   audioStart();
-  if (e.button !== 0 || game.trans || game.updateSaving) return;
+  if (e.button !== 0 || game.trans || game.restoreFailed || game.updateSaving) return;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * (W / r.width); mouse.y = (e.clientY - r.top) * (H / r.height);
   if (game.menu === "pack" && INV.fmBagPicker) { handleClick(mouse.x, mouse.y); return; }
@@ -342,7 +342,7 @@ function update(dt) {
   if (game.trans) return;
   if (game.over || game.shop || game.menu || game.found) return;
   if (game.paused) {
-    if (!game.trans && !game.hub && !fmWorld.isFollower()) wanderDuringPause(dt);
+    if (!game.trans && !game.hub && !game.reconnectPending && !fmWorld.isFollower()) wanderDuringPause(dt);
     return;
   }
   if (game.reconnectPending && document.visibilityState !== "visible") return;
@@ -634,7 +634,8 @@ loadSprites();
 ensureDaily();
 restoreRun(); // volta do último checkpoint, se houver
 // A carência começa no primeiro quadro jogável, não durante a leitura do save.
-if (save.run && !game.restoreFailed) { game.reconnectPending = true; mouse.down = false; }
+if (game.restoreFailed) throw new Error("Checkpoint não restaurado; nenhum progresso novo será gravado.");
+if (save.run) { game.reconnectAt = performance.now(); game.reconnectPending = true; mouse.down = false; }
 
 fmBugs.start(); // botão "Reportar bug" (F8) e entrega das recompensas
 fmPagamento.start(); // entrega dos créditos comprados (Pix/cartão)
