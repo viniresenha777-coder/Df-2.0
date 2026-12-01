@@ -517,6 +517,10 @@ function openSpot(s) {
 // ---------- Interiores ----------
 function makeInterior(h, list, lvl) {
   list = list || []; lvl = lvl | 0;
+  if (h.def.landmark) {
+    landmarkRooms(h, list, lvl);
+    return list;
+  }
   const R = mulberry(Math.floor(bHash(h, lvl + 71) * 4294967296));
   const choose = a => a[Math.floor(R() * a.length)];
   const range = (a, b) => a + R() * (b - a);
@@ -544,13 +548,106 @@ function makeInterior(h, list, lvl) {
   if (h.type === "casa" && !h.safe) houseRooms(h, list, lvl, R, iw, ih, n, keepClear);
   else {
     for (let i = 0; i < n; i++) { const name = choose(d.furn); add(name, "furniture", name); }
-    if (R() < (d.landmark ? 0.35 : 0.22)) add("Baú", "chest", "chest");
+    if (R() < 0.22) add("Baú", "chest", "chest");
     // enfeites (sem saque) para o lugar parecer mobiliado; não mudam a quantidade de saque
     if (d.decor) { const nd = Math.round((2 + Math.floor(R() * 3)) * Math.sqrt(area)); for (let i = 0; i < nd; i++) add(choose(d.decor), "decor", null); }
     h.rug = d.floor === "wood" || d.floor === "carpet" ? { x: range(200, iw - 600), y: range(170, ih - 360), w: range(240, 380), h: range(140, 200), c: choose(["#6e3b3b", "#3b4e6e", "#5a6e3b", "#6e5a3b"]) } : null;
   }
   // A disponibilidade e o resultado são definidos por ciclo, após montar o andar.
   return list;
+}
+
+const LANDMARK_ROOMS = {
+  prisao: {
+    wall: "#82776b", tint: "#bc8350", door: 108,
+    rooms: {
+      celas: ["Cela", ["Cama de cela", "Armário", "Cama de cela", "Cômoda"], ["Vaso sanitário", "Pia"]],
+      revista: ["Revista", ["Armário de evidências", "Mesa", "Arquivo", "Armário"], ["Cadeira", "Caixas"]],
+      visitas: ["Visitas", ["Balcão", "Mesa", "Armário", "Arquivo"], ["Cadeira", "Bebedouro"]],
+      vigilancia: ["Vigilância", ["Armário de armas", "Caixa de munição", "Mesa", "Arquivo"], ["Cadeira", "Caixas"]],
+      enfermaria: ["Enfermaria", ["Maca", "Armário médico", "Maca", "Armário de suprimentos"], ["Carrinho", "Pia"]],
+    },
+    floors: [
+      ["celas", "celas", "celas", "celas", "vigilancia", "revista", "visitas", "enfermaria"],
+      ["celas", "celas", "celas", "celas", "celas", "visitas", "revista", "celas"],
+      ["celas", "celas", "celas", "celas", "enfermaria", "celas", "celas", "vigilancia"],
+      ["celas", "celas", "celas", "celas", "vigilancia", "revista", "celas", "vigilancia"],
+    ],
+  },
+  hospital: {
+    wall: "#a5ada6", tint: "#6fcac0", door: 140,
+    rooms: {
+      recepcao: ["Recepção", ["Balcão", "Arquivo", "Mesa", "Armário"], ["Cadeira", "Bebedouro"]],
+      triagem: ["Triagem", ["Maca", "Armário médico", "Maca", "Armário de suprimentos"], ["Carrinho", "Pia"]],
+      ala: ["Enfermaria", ["Maca", "Maca", "Armário médico", "Maca"], ["Carrinho", "Cadeira"]],
+      cirurgia: ["Cirurgia", ["Maca", "Armário médico", "Bancada", "Estoque de suprimentos"], ["Pia", "Carrinho"]],
+      farmacia: ["Farmácia", ["Prateleira de remédios", "Armário médico", "Armário de suprimentos", "Estoque de suprimentos"], ["Carrinho", "Caixas"]],
+      repouso: ["Plantão", ["Mesa", "Geladeira", "Armário", "Sofá"], ["Cadeira", "Bebedouro"]],
+    },
+    floors: [
+      ["triagem", "triagem", "ala", "farmacia", "recepcao", "recepcao", "triagem", "repouso"],
+      ["ala", "ala", "ala", "ala", "farmacia", "ala", "triagem", "repouso"],
+      ["cirurgia", "cirurgia", "ala", "cirurgia", "farmacia", "triagem", "cirurgia", "repouso"],
+      ["ala", "ala", "cirurgia", "ala", "repouso", "farmacia", "ala", "triagem"],
+    ],
+  },
+  bunker: {
+    wall: "#75806b", tint: "#a4bd6b", door: 124,
+    rooms: {
+      comando: ["Comando", ["Mesa", "Arquivo", "Armário", "Bancada"], ["Cadeira", "Caixas"]],
+      alojamento: ["Alojamento", ["Beliche", "Armário", "Beliche", "Estoque de suprimentos"], ["Cadeira", "Bebedouro"]],
+      arsenal: ["Arsenal", ["Armário de armas", "Caixa de munição", "Caixa militar", "Armário de armas"], ["Caixas"]],
+      deposito: ["Depósito", ["Caixa militar", "Estoque de suprimentos", "Caixa militar", "Armário de suprimentos"], ["Caixas", "Carrinho"]],
+      oficina: ["Oficina", ["Bancada", "Prateleira de ferramentas", "Caixa militar", "Estoque"], ["Caixas", "Carrinho"]],
+      enfermaria: ["Enfermaria", ["Maca", "Armário médico", "Estoque de suprimentos", "Maca"], ["Pia", "Carrinho"]],
+    },
+    floors: [
+      ["comando", "arsenal", "deposito", "enfermaria", "oficina", "alojamento", "comando", "arsenal"],
+      ["alojamento", "alojamento", "alojamento", "enfermaria", "deposito", "oficina", "arsenal", "alojamento"],
+      ["arsenal", "deposito", "arsenal", "deposito", "oficina", "arsenal", "deposito", "enfermaria"],
+      ["oficina", "comando", "arsenal", "deposito", "alojamento", "arsenal", "oficina", "deposito"],
+    ],
+  },
+};
+function landmarkRooms(h, list, lvl) {
+  const { wall: color, tint, door, rooms, floors } = LANDMARK_ROOMS[h.type];
+  const edge = 40, thickness = 18, hall = 204, middle = h.ih / 2;
+  const wing = (h.iw - 2 * edge - hall) / 2;
+  const roomWidth = wing / 2;
+  const random = mulberry(Math.floor(bHash(h, 71 + lvl) * 4294967296));
+  const addWall = (x, y, w, ht) =>
+    list.push({ x, y, w, h: ht, color, kind: "wall", name: "Parede", opened: true, items: [] });
+  h.rug = null;
+  h.rooms = [];
+  // Um corredor transversal une as escadas. O eixo central vai até a saída.
+  floors[lvl].forEach((key, i) => {
+    const north = i < 4, column = i % 4;
+    const left = edge + column * roomWidth + (column >= 2 ? hall : 0);
+    const front = north ? middle - hall / 2 : middle + hall / 2;
+    const y = north ? edge : front;
+    const ht = north ? front - edge : h.ih - edge - front;
+    const cx = left + roomWidth / 2, opening = cx - door / 2;
+    const doorY = north ? front - thickness : front;
+    if (column !== 0) addWall(left, y, thickness, ht);
+    if (column === 1) addWall(left + roomWidth - thickness, y, thickness, ht);
+    addWall(left, doorY, opening - left, thickness);
+    addWall(opening + door, doorY, left + roomWidth - opening - door, thickness);
+    const [name, furniture, decor] = rooms[key];
+    const label = key === "celas" ? `${name} ${String(lvl * 8 + i + 1).padStart(2, "0")}` : name;
+    h.rooms.push({ x: left, y, w: roomWidth, h: ht, name: label, tint, door: { x: opening, y: doorY, w: door, h: thickness } });
+    const furnish = (names, kind, anchors, depths) => names.forEach((name, position) => {
+      const f = FURN[name], table = kind === "furniture" ? name : null;
+      const x = Math.round(left + roomWidth * anchors[position] - f.w / 2);
+      const depth = depths[position];
+      const fy = north ? edge + depth : h.ih - edge - depth - f.h;
+      const items = table ? Array.from({ length: 10 }, () => ({
+        u: random(), v: random(), c: ITEM_DOTS[Math.floor(random() * ITEM_DOTS.length)],
+      })) : [];
+      list.push({ x, y: Math.round(fy), ...f, kind, name, table, opened: false, items });
+    });
+    furnish(furniture, "furniture", [0.15, 0.38, 0.62, 0.85], [ht * 0.25, 30, 30, ht * 0.25]);
+    furnish(decor, "decor", [0.18, 0.82], [ht * 0.53, ht * 0.53]);
+  });
 }
 
 // ---------- Cômodos das casas ----------
@@ -690,6 +787,7 @@ function buildingFloors(b) {
   return b.floors;
 }
 function buildingScale(b) {
+  if (b.def.landmark) return b.def.scale.map(axis => axis * Math.SQRT2);
   if (b.def.scale) return b.def.scale;
   const r = bHash(b, 1);
   return r < 0.3 ? (b.type === "casa" ? [1.35, 1.3] : [1.45, 1.35]) : [1, 1];
@@ -714,9 +812,11 @@ function makeLevel(h, lvl, cleared = false) {
   if (!cleared && Math.random() < chance) {
     const area = Math.sqrt((iw * ih) / (W * H));
     const base = h.landmark ? 2 + Math.floor(Math.random() * (2 + h.row / 5)) : 1 + Math.floor(Math.random() * Math.min(4, 1 + h.row / 3));
-    const n = Math.round(base * area * (h.landmark ? 1 + lvl * 0.15 : 1));
+    const extra = h.landmark || h.type === "casa" ? 1 : 0;
+    const n = Math.round((base + extra) * area * (h.landmark ? 1 + lvl * 0.15 : 1));
     for (let i = 0; i < n; i++) {
-      const p = interiorSpot(list, iw, ih);
+      const p = interiorSpot(list, iw, ih, L.zombies);
+      if (!p) break;
       const z = makeZombie(p.x, p.y, pickZType(h.row), h.row);
       z.r = Math.min(z.r, 17);
       L.zombies.push(z);
@@ -727,6 +827,60 @@ function makeLevel(h, lvl, cleared = false) {
 function mountLevel(h, l) {
   const L = h.levels[l];
   h.level = l; h.interior = L.interior; h.zombies = L.zombies; h.corpses = L.corpses; h.decals = L.decals; h.iw = L.iw; h.ih = L.ih; h.rug = L.rug; h.rooms = L.rooms || null;
+}
+function landmarkReinforcementSpot(h) {
+  const radius = 17, margin = 120;
+  const grid = interiorNavGrid(h, radius);
+  const goal = nearbyInteriorNode(grid, player.x, player.y, 0);
+  if (goal < 0) return null;
+  const flow = interiorFlow(grid, "reinforcements", goal);
+  const peers = fmSocial.inSector();
+  const places = [];
+  for (const room of h.rooms) {
+    const { door } = room;
+    const cx = door.x + door.w / 2;
+    const cy = door.y + door.h / 2;
+    const dir = cy < h.ih / 2 ? -1 : 1;
+    for (const offset of [-54, 0, 54]) {
+      const x = cx + offset, y = cy + dir * 145;
+      if ((x >= cam.x - margin && x <= cam.x + VIEW_W + margin &&
+           y >= cam.y - margin && y <= cam.y + VIEW_H + margin) ||
+          Math.hypot(x - player.x, y - player.y) < 380 ||
+          peers.some(p => Math.hypot(x - p.x, y - p.y) < 620 || losClear(x, y, p.x, p.y)) ||
+          h.zombies.some(z => Math.hypot(z.x - x, z.y - y) < 48) ||
+          losClear(x, y, player.x, player.y) ||
+          nearbyInteriorNode(grid, x, y, radius, flow) < 0) continue;
+      places.push({ x, y, doorX: cx, doorY: cy - dir * 52 });
+    }
+  }
+  return places.length ? pick(places) : null;
+}
+function landmarkReinforcementsTick(dt) {
+  const h = game.inside;
+  if (!h?.landmark || h.safe || !h.rooms?.length || adm.freeze || game.fieldShelter) return;
+  const level = h.levels[h.level], tier = regionOf(h.row);
+  let wave = level.reinforcements;
+  if (!wave?.started && h.zombies.some(z => z.hp > 0)) {
+    level.reinforcements = null;
+    return;
+  }
+  if (!wave) {
+    const recentNoise = game.time - (level.lastLoudShot ?? -Infinity) < 10000;
+    level.reinforcements = { left: 2 + Math.floor(tier / 2), wait: rand(42000, 57000) - tier * 1500 - (recentNoise ? 7000 : 0), started: false };
+    return;
+  }
+  wave.wait -= dt;
+  if (wave.wait > 0) return;
+  const place = landmarkReinforcementSpot(h);
+  if (!place) { wave.wait = 2000; return; }
+  const z = makeZombie(place.x, place.y, pickZType(h.row), h.row);
+  z.r = Math.min(z.r, 17);
+  z.state = "alert";
+  z.noiseX = place.doorX; z.noiseY = place.doorY; z.noiseUntil = performance.now() + 12000;
+  h.zombies.push(z);
+  wave.started = true;
+  wave.wait = rand(2600, 4200);
+  if (--wave.left === 0) level.reinforcements = null;
 }
 function saveLevel(h) {
   const L = h.levels && h.levels[h.level | 0];
@@ -811,8 +965,9 @@ function changeFloor(dir) {
   const h = game.inside;
   if (!h) return;
   const fromLevel = h.level | 0;
-  saveLevel(h);
   const nl = fromLevel + dir;
+  if (nl < 0 || nl >= buildingFloors(h)) return;
+  saveLevel(h);
   queueFloorPursuit(h, fromLevel, nl, dir);
   if (!h.levels[nl]) h.levels[nl] = makeLevel(h, nl);
   mountLevel(h, nl);
@@ -837,14 +992,15 @@ function makeBaseInterior() {
     { x: 400, y: 230, w: 160, h: 56, color: "#5e4a36", kind: "craft", name: "Oficina" }
   ];
 }
-function interiorSpot(list, iw, ih) {
+function interiorSpot(list, iw, ih, zombies) {
   iw = iw || IW(); ih = ih || IH();
   for (let t = 0; t < 40; t++) {
     const x = rand(90, iw - 90), y = rand(90, ih - 240);
     if (hits(list, x - 18, y - 18, 36, 36, 4)) continue;
+    if (zombies?.some(z => Math.hypot(z.x - x, z.y - y) < 42)) continue;
     return { x, y };
   }
-  return { x: W / 2, y: 140 };
+  return zombies ? null : { x: W / 2, y: 140 };
 }
 function doorFront(b) { return { x: b.door.x + b.door.w / 2, y: b.facing === "up" ? b.y - 26 : b.y + b.h + 26 }; }
 
@@ -872,6 +1028,10 @@ function restoreInteriorPosition(interior) {
   refreshInteriorLoot(h, floor);
   player.x = Number.isFinite(interior.x) ? clamp(interior.x, 56, h.iw - 56) : h.iw / 2;
   player.y = Number.isFinite(interior.y) ? clamp(interior.y, 56, h.ih - 56) : h.ih - 120;
+  if (h.landmark && hits(h.interior, player.x - player.r, player.y - player.r, player.r * 2, player.r * 2, 0)) {
+    player.x = floor === 0 ? h.iw / 2 : 116;
+    player.y = floor === 0 ? h.ih - 120 : h.ih / 2 + 66;
+  }
 }
 
 function enterHouse(h) {
@@ -969,17 +1129,19 @@ function interiorLootStamp(raw) {
 function interiorLootCurrent(at, now) {
   return Number.isFinite(at) && at >= 0 && now >= at && now - at < INTERIOR_LOOT_MS;
 }
-function restoreInteriorLoot(L, candidates, raw, now) {
+function restoreInteriorLoot(L, candidates, raw, now, expanded = false) {
   const at = interiorLootStamp(raw);
   if (!interiorLootCurrent(at, now)) return false;
   let rows;
   try { rows = JSON.parse(raw.slice(raw.indexOf(":", 3) + 1)); } catch (_) { return false; }
-  if (!Array.isArray(rows) || rows.length !== candidates.length ||
+  if (!Array.isArray(rows) || !rows.length || rows.length > candidates.length ||
+      (!expanded && rows.length !== candidates.length) ||
       !rows.every(r => Array.isArray(r) && r.length === 3 &&
         typeof r[0] === "boolean" && typeof r[1] === "boolean" &&
         Array.isArray(r[2]) && r[2].length <= 1)) return false;
   candidates.forEach((f, i) => {
-    const [searchable, opened, items] = rows[i];
+    // Pontos novos de um prédio ampliado entram só no próximo ciclo.
+    const [searchable, opened, items] = rows[i] || [false, false, []];
     f.searchable = searchable; f.opened = opened; f.openedAt = opened ? at : 0;
     f.interiorCycle = true; f.preparedAt = at; f.preparedLoot = opened ? [] : items;
   });
@@ -996,7 +1158,7 @@ function refreshInteriorLoot(h, lvl) {
   if (!L || interiorLootCurrent(L.lootStartedAt, now)) return;
   const candidates = interiorLootCandidates(L);
   if (!Number.isFinite(L.lootStartedAt) &&
-      restoreInteriorLoot(L, candidates, h._savedIn && h._savedIn[lvl], now)) return;
+      restoreInteriorLoot(L, candidates, h._savedIn && h._savedIn[lvl], now, h.landmark)) return;
   // Saves antigos guardavam somente bits de abertura, sem tempo de saque.
   // Na primeira visita com esta versão, iniciam um único ciclo novo.
   const shuffled = candidates.slice();

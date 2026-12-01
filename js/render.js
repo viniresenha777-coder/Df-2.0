@@ -739,7 +739,16 @@ function drawInterior() {
   // cômodos das casas: piso de azulejo no banheiro e na cozinha, nome do cômodo bem apagado no chão
   if (h.rooms) for (const r of h.rooms) {
     if (r.floor) { ctx.fillStyle = PAT[r.floor]; ctx.fillRect(r.x, r.y, r.w, r.h); }
-    txt(r.name.toUpperCase(), r.x + r.w / 2, r.y + r.h / 2 + 9, 26, "rgba(255,255,255,0.05)", "center", true);
+    if (r.tint) {
+      ctx.save();
+      ctx.fillStyle = r.tint; ctx.globalAlpha = 0.1;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.globalAlpha = 0.46;
+      ctx.fillRect(r.door.x, r.door.y + 6, r.door.w, 3);
+      ctx.fillRect(r.door.x, r.door.y + 12, r.door.w, 2);
+      txt(r.name.toUpperCase(), r.x + r.w / 2, r.y + r.h / 2 + 9, 21, r.tint, "center", true);
+      ctx.restore();
+    } else txt(r.name.toUpperCase(), r.x + r.w / 2, r.y + r.h / 2 + 9, 26, "rgba(255,255,255,0.05)", "center", true);
   }
   if (h.rug) {
     ctx.fillStyle = h.rug.c; ctx.globalAlpha = 0.75; ctx.fillRect(h.rug.x, h.rug.y, h.rug.w, h.rug.h);
@@ -799,7 +808,7 @@ function interiorWallBoxes(h) {
     { x: IWd - 40, y: 0, w: 40, h: IHd, c: outer, hgt: IWALL_H },
     { x: 0, y: IHd - 40, w: IWd, h: 40, c: outer, hgt: 10 },
   ];
-  for (const f of h.interior) if (f.kind === "wall") boxes.push({ x: f.x, y: f.y, w: f.w, h: f.h, c: IWALL_COL, hgt: IWALL_H, inner: true });
+  for (const f of h.interior) if (f.kind === "wall") boxes.push({ x: f.x, y: f.y, w: f.w, h: f.h, c: h.landmark ? f.color : IWALL_COL, hgt: IWALL_H, inner: true });
   return boxes;
 }
 // pass: "back" = paredes cuja base fica atrás (acima) do personagem — desenhadas antes dele;
@@ -1169,6 +1178,14 @@ function drawFurnitureBase(f) {
     ctx.strokeStyle = "#2a3018"; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
     ctx.fillStyle = "#3a4420"; ctx.fillRect(x + 8, y, 6, h); ctx.fillRect(x + w - 14, y, 6, h);
     txt("MIL", x + w / 2, y + h / 2 + 4, 11, "#e0d8a0", "center", true);
+  } else if (n === "Cama de cela") {
+    ctx.fillStyle = "#393b3a"; rr(x, y, w, h, 4); ctx.fill();
+    ctx.fillStyle = "#a19680"; rr(x + 5, y + 6, w - 10, h - 12, 3); ctx.fill();
+    ctx.fillStyle = "#c3bba5"; rr(x + 8, y + 10, w - 16, 15, 3); ctx.fill();
+    ctx.fillStyle = f.color; ctx.fillRect(x + 6, y + 30, w - 12, h - 38);
+    ctx.fillStyle = "#9b8a72"; ctx.fillRect(x + 6, y + 30, w - 12, 4);
+    ctx.fillStyle = "#777a75";
+    for (const bar of [y + 2, y + h - 6]) ctx.fillRect(x, bar, w, 4);
   } else if (n === "Beliche") {
     ctx.fillStyle = "#3a3a36"; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = f.color; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);

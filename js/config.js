@@ -101,7 +101,7 @@ const REGIONS = [
   { name: "Vermelho-escura", diff: "Difícil+",     desc: "demônios · precisa de implantes",         color: "#9a2424", hp: 4.8, dmg: 1.75, spawn: 1.35, loot: [10, 26, 34, 23, 7] },
   { name: "Preta",          diff: "Muito difícil", desc: "abominações · implantes e coletes bons",  color: "#2a2a2e", hp: 6,   dmg: 2,   spawn: 1.4,  loot: [5, 20, 35, 28, 12] },
   { name: "Roxa",           diff: "Extrema",       desc: "o pior da cidade · vá preparado",         color: "#7a3ac8", hp: 7.5, dmg: 2.25, spawn: 1.5,  loot: [2, 14, 34, 34, 16] },
-  { name: "Cinza",          diff: "Zona Morta",    desc: `só a partir do nível ${GRAY_LEVEL}`,      color: "#8a8a8a", hp: 9,   dmg: 2.55, spawn: 1.55, loot: [0, 10, 30, 38, 22] }
+  { name: "Cinza",          diff: "Zona Morta",    desc: `só a partir do nível ${GRAY_LEVEL}`,      color: "#8a8a8a", hp: 6.75, dmg: 2.55, spawn: 1.55, loot: [0, 10, 30, 38, 22] }
 ];
 const REGION_ROWS = 3;                       // cada faixa de cor tem 3 níveis de zona
 const MAX_ZONE = REGIONS.length * REGION_ROWS - 1;
@@ -228,7 +228,7 @@ const ZSKIN = ["#7a9c55", "#8aa06a", "#93a07a", "#6f8a5a", "#9aa58a", "#88957a"]
 // ---------- Prédios ----------
 // enter = chance de dar para entrar · zchance = chance de ter zumbis lá dentro
 const BTYPES = {
-  casa:       { name: "Casa", enter: 0.6, roof: "pitched", floor: "wood", zchance: 0.35, n: [3, 6],
+  casa:       { name: "Casa", enter: 0.6, roof: "pitched", floor: "wood", zchance: 0.55, n: [3, 6],
                 colors: ["#7b5e57", "#5f6f7a", "#8a7a52", "#6a5a6e", "#6b7f5e", "#8b6a4f", "#7a6a5a"],
                 furn: ["Armário", "Geladeira", "Cama", "Estante", "Cômoda", "Sofá", "Mesa", "Prateleira de parede", "Armário de cozinha", "Criado-mudo", "Guarda-roupa"],
                 decor: ["Planta", "Poltrona", "TV", "Cadeira", "Cadeira", "Caixas"] },
@@ -251,15 +251,12 @@ const BTYPES = {
                 sign: "POLÍCIA", signColor: "#6aa8ff", furn: ["Armário de armas", "Armário de armas", "Arquivo", "Mesa", "Caixa de munição", "Prateleira de ferramentas"],
                 decor: ["Cadeira", "Cadeira", "Bebedouro", "Caixas"] },
   // ---- pontos especiais (1 por região, ver LANDMARKS): grandes, com vários andares e o melhor saque ----
-  hospital:   { name: "Hospital", enter: 1, roof: "flat", floor: "tile", zchance: 1, n: [5, 7], colors: ["#b3b6ae"], landmark: true, floors: [3, 4], scale: [1.9, 1.7],
-                sign: "HOSPITAL", signColor: "#e04a4a", cross: "#e04a4a", furn: ["Maca", "Maca", "Armário médico", "Armário médico", "Prateleira de remédios", "Mesa", "Armário de suprimentos", "Estoque de suprimentos"],
-                decor: ["Cadeira", "Planta", "Carrinho", "Bebedouro"] },
-  prisao:     { name: "Prisão", enter: 1, roof: "flat", floor: "concrete", zchance: 1, n: [5, 7], colors: ["#5a5a55"], landmark: true, floors: [2, 3], scale: [2, 1.8],
-                sign: "PRISÃO", signColor: "#e0a040", furn: ["Cela", "Cela", "Cela", "Armário de evidências", "Armário de armas", "Caixa de munição", "Arquivo", "Mesa", "Armário"],
-                decor: ["Cadeira", "Caixas", "Bebedouro"] },
-  bunker:     { name: "Bunker", enter: 1, roof: "flat", floor: "concrete", zchance: 1, n: [4, 6], colors: ["#4a4f45"], landmark: true, floors: [2, 4], scale: [1.7, 1.6], under: true,
-                sign: "BUNKER", signColor: "#9ad06a", furn: ["Caixa militar", "Caixa militar", "Armário de armas", "Caixa de munição", "Estoque de suprimentos", "Armário médico", "Bancada", "Beliche"],
-                decor: ["Caixas", "Caixas", "Cadeira"] },
+  hospital:   { name: "Hospital", enter: 1, roof: "flat", floor: "tile", zchance: 1, colors: ["#b3b6ae"], landmark: true, floors: [4, 4], scale: [1.9, 1.7],
+                sign: "HOSPITAL", signColor: "#e04a4a", cross: "#e04a4a" },
+  prisao:     { name: "Prisão", enter: 1, roof: "flat", floor: "concrete", zchance: 1, colors: ["#5a5a55"], landmark: true, floors: [4, 4], scale: [2, 1.8],
+                sign: "PRISÃO", signColor: "#e0a040" },
+  bunker:     { name: "Bunker", enter: 1, roof: "flat", floor: "concrete", zchance: 1, colors: ["#4a4f45"], landmark: true, floors: [4, 4], scale: [1.7, 1.6], under: true,
+                sign: "BUNKER", signColor: "#9ad06a" },
   guarita:    { name: "Guarita", enter: 0, roof: "flat", floor: "concrete", zchance: 0, n: [0, 0], colors: ["#6a6a62"], furn: [] },
   seguro:     { name: "Posto seguro", enter: 1, roof: "flat", floor: "concrete", zchance: 0, n: [0, 0], colors: ["#3d5a46"], furn: [] }
 };
@@ -293,6 +290,7 @@ const FURN = {
   // pontos especiais
   "Cela": { w: 110, h: 70, color: "#6a6a66" },          "Armário de evidências": { w: 80, h: 40, color: "#4a5060" },
   "Caixa militar": { w: 70, h: 40, color: "#4e5a2e" },   "Estoque de suprimentos": { w: 110, h: 40, color: "#6a6f5a" },
+  "Cama de cela": { w: 46, h: 88, color: "#786b57" },
   "Beliche": { w: 50, h: 90, color: "#4a5a3a" }
 };
 
@@ -319,7 +317,7 @@ const TABLES = {
   boss:        { cash: [1, CASH_MIN, CASH_MAX], food: [0.6, 1, 2], water: [0.6, 1, 2], med: [0.8, 1, 2], ammo: [1, 2, 3], weapon: 0.35 },
 };
 // quais pontos especiais existem em cada região (índice em REGIONS) — 1 de cada
-const LANDMARKS = { 0: ["hospital"], 3: ["bunker"], 4: ["hospital", "bunker"], 5: ["prisao", "bunker"], 6: ["prisao", "bunker", "hospital"], 7: ["bunker"] };
+const LANDMARKS = { 0: ["hospital"], 3: ["bunker"], 4: ["hospital", "bunker"], 5: ["prisao", "bunker"], 6: ["prisao", "bunker", "hospital"], 7: ["bunker"], 8: ["hospital"] };
 // chance de o lugar não ter NADA (o resto continua igual quando tem algo)
 const EMPTY_CHANCE = { trash: 0.45, dumpster: 0.35, body: 0.25, corpse: 0.3, car: 0.3, crate: 0.25, chest: 0.1, airdrop: 0, boss: 0, furniture: 0.35 };
 const IMPLANT_CHANCE = { airdrop: 0.25, corpse: 0.02, boss: 1, chest: 0.06, trash: 0.01, dumpster: 0.015, crate: 0.03, car: 0.05,

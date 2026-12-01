@@ -38,7 +38,11 @@ function makeMap(seed) {
     LANDMARKS[tier].forEach((t, i) => {
       let cell = opts[i];
       while (cell && cell.op != null) cell = opts[substitute++];
-      if (cell) cell.landmark = t;
+      if (cell) {
+        cell.landmark = t;
+        // Identifica checkpoints anteriores à troca do estacionamento pelo hospital.
+        if (cell.tier === 8 && t === "hospital") cell.layout = "hospital-cinza";
+      }
     });
   }
   MAP = { cells, seed, bossCycle: null };
@@ -163,12 +167,22 @@ function makeArea(cell) {
   genStreets(wd, R);
   genBodies(wd, R);
   if (typeof genScenery === "function") genScenery(wd); else wd.models = [];   // cenário 3D (models.js)
+  let savedLoot = wd.lootList, savedBuildings = wd.buildings;
+  if (cell.layout === "hospital-cinza") {
+    installGrayHospital(wd);
+    if (!cell._legacyHospitalLoot) {
+      savedLoot = wd.lootList;
+      savedBuildings = wd.buildings;
+    }
+    cell._legacyHospitalLoot = false;
+  }
   // Reaplica saques ao reconstruir a área, inclusive novos cadáveres
   // decorativos. Índices antigos permanecem iguais; os novos são anexados.
   if (Array.isArray(cell._savedLoot)) {
-    wd.lootList.forEach((loot, i) => {
+    const visibleLoot = new Set(wd.lootList);
+    savedLoot.forEach((loot, i) => {
       const openedAt = cell._savedLoot[i];
-      if (openedAt === true || Number.isFinite(openedAt)) {
+      if (visibleLoot.has(loot) && (openedAt === true || Number.isFinite(openedAt))) {
         loot.opened = true;
         loot.openedAt = openedAt === true ? game.time : openedAt;
       }
@@ -177,12 +191,26 @@ function makeArea(cell) {
   }
   // saque de dentro das casas salvo no checkpoint: cada prédio guarda o seu, aplicado quando o andar é gerado
   if (cell._savedIn && typeof cell._savedIn === "object") {
-    for (const k in cell._savedIn) { const b = wd.buildings[+k]; if (b && Array.isArray(cell._savedIn[k])) b._savedIn = cell._savedIn[k].map((t) => (typeof t === "string" ? t : "")); }
+    const visibleBuildings = new Set(wd.buildings);
+    for (const k in cell._savedIn) { const b = savedBuildings[+k]; if (visibleBuildings.has(b) && Array.isArray(cell._savedIn[k])) b._savedIn = cell._savedIn[k].map((t) => (typeof t === "string" ? t : "")); }
     cell._savedIn = null;
   }
   wd.mini = buildMinimap(wd);
   world = prev || wd;
   return wd;
+}
+
+function installGrayHospital(wd) {
+  const block = wd.blocks[1];
+  const inBlock = o => blockAt(o.x + (o.w || 0) / 2, o.y + (o.h || 0) / 2, wd) === block;
+  for (const o of wd.obstacles.filter(inBlock)) wd.obs.remove(o);
+  for (const o of wd.lootList.filter(inBlock)) wd.loot.remove(o);
+  for (const b of wd.buildings.filter(inBlock)) if (b.enter) wd.loot.remove(b.door);
+  for (const key of ["obstacles", "lootList", "buildings", "cars", "lamps", "trees", "props", "paths", "fences", "spaces", "bodies", "models"]) {
+    wd[key] = wd[key].filter(o => !inBlock(o));
+  }
+  const inner = { x: block.x + SIDEWALK, y: block.y + SIDEWALK, w: block.w - SIDEWALK * 2, h: block.h - SIDEWALK * 2 };
+  genLandmark(wd, block, inner, "hospital", mulberry(wd.cell.seed + 62791));
 }
 
 // ---------- Ajudantes de geração ----------
@@ -235,7 +263,7 @@ function genBlock(wd, blk, R) {
     blk.kind = "outpost"; blk.ground = "plaza"; wd.opBlock = blk;
     genOutpost(wd, blk, inner, OUTPOSTS[wd.cell.op], R); return;
   }
-  if (wd.cell.landmark && blk.i === 1) { genLandmark(wd, blk, inner, wd.cell.landmark, R); return; }
+  if (wd.cell.landmark && wd.cell.layout !== "hospital-cinza" && blk.i === 1) { genLandmark(wd, blk, inner, wd.cell.landmark, R); return; }
   const roll = R(), special = 0.05 + zone * 0.012;
   if (zone === 0) blk.kind = R() < 0.6 ? "res" : "com";
   else if (roll < 0.09) blk.kind = "park";

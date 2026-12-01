@@ -405,6 +405,8 @@ function weaponNoise(w, x, y, silence = 0) {
   if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) return false;
   if (Math.random() >= w.aggroChance) return false;
   const radius = w.aggroRadius * (1 - Math.max(0, Math.min(0.9, (Number(silence) || 0) / 100)));
+  const house = game.inside;
+  if (house?.landmark && radius >= 260) house.levels[house.level].lastLoudShot = game.time;
   const now = performance.now();
   for (const z of Zs()) {
     if (z.hp <= 0 || Math.hypot(z.x - x, z.y - y) > radius) continue;

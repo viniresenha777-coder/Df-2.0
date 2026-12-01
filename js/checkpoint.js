@@ -46,7 +46,7 @@ function runSnapshot() {
     g: { money: game.money, clock: game.clock, kills: game.kills, best: game.best, time: game.time },
     map: typeof MAP !== "undefined" && MAP ? {
       cells: allCells().map((cell) => ({
-        cx: cell.cx, cy: cell.cy, layout: cell.layout,
+        cx: cell.cx, cy: cell.cy, layout: cell._legacyHospitalLoot ? undefined : cell.layout,
         ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.reindeer || cell.bossRespawnAt || cell.cleared) ? {
           bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, reindeer: cell.reindeer,
           bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
@@ -166,7 +166,9 @@ function restoreRun() {
         cell.leftAt = Number.isFinite(previous.leftAt) ? previous.leftAt : -1e9;
         cell.visited = !!previous.visited;
         // Os pontos de saque são indexados pela ordem da planta de cada área.
-        if (previous.layout === cell.layout) {
+        const legacyHospitalLoot = cell.layout === "hospital-cinza" && previous.layout == null;
+        if (previous.layout === cell.layout || legacyHospitalLoot) {
+          cell._legacyHospitalLoot = legacyHospitalLoot;
           cell._savedLoot = Array.isArray(previous.loot) ? previous.loot.slice() : null;
           cell._savedIn = previous.ins && typeof previous.ins === "object" ? previous.ins : null;
         }

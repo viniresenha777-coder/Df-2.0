@@ -505,7 +505,10 @@ function update(dt) {
     world.corpses = world.corpses.filter((c) => (c.life -= dt) > 0);
   }
 
-  if (!fmWorld.isFollower()) updateZombies(dt, k);
+  if (!fmWorld.isFollower()) {
+    updateZombies(dt, k);
+    landmarkReinforcementsTick(dt);
+  }
   else fmWorld.localZombieThreats(dt);
   zombies = zombies.filter((z) => z.hp > 0);
   if (game.inside) game.inside.zombies = game.inside.zombies.filter((z) => z.hp > 0);
