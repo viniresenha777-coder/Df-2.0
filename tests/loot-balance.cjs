@@ -113,13 +113,53 @@ test('implantes usam bônus próprios, sem multiplicar pelo bônus de arma ou de
 
 test('bônus de arma não toma a faixa reservada ao colete no saque comum', () => {
   const { context: ctx } = fixture();
-  ctx.Math.random = () => 0.05;
+  ctx.Math.random = () => 0.04;
   const roll = () => ctx.rollRegularLoot(0, 1, 'hospital')[0].type;
   assert.notEqual(roll(), 'vest');
   ctx.player.fx.armorFind = 100;
   assert.equal(roll(), 'vest');
   ctx.player.fx.hunter = 3000;
   assert.equal(roll(), 'vest');
+});
+
+test('armas e coletes usam 65% da chance anterior nos saques comuns, inclusive com bônus', () => {
+  const { context: ctx } = fixture();
+  ctx.regionOf = zone => zone;
+  for (const [zone, building, vip, hunter, armorFind] of [
+    [0, undefined, false, 0, 0],
+    [0, 'hospital', true, 100, 100],
+    [8, 'bunker', true, 200, 100],
+    [8, 'prisao', false, 0, 0],
+  ]) {
+    ctx.vipActive = () => vip;
+    Object.assign(ctx.player.fx, { hunter, armorFind });
+    const base = 0.0371 + (building ? 0.0028 : 0);
+    const multiplier = 0.65 * (vip ? 1.6 : 1) * (zone === 8 ? 1.23 : 1);
+    const vest = base * 0.85 * (1 + armorFind / 100) * multiplier;
+    const equipment = vest + base * 0.8 * (1 + hunter / 100) * multiplier;
+    const result = roll => {
+      // A Cinza sorteia componentes e blueprints antes do equipamento.
+      let earlierRolls = zone === 8 ? 2 : 0;
+      ctx.Math.random = () => earlierRolls-- > 0 ? 0.99 : roll;
+      return ctx.rollRegularLoot(zone, 1, building)[0].type;
+    };
+    assert.equal(result(vest - 1e-8), 'vest');
+    assert.equal(result(vest + 1e-8), 'weapon');
+    assert.equal(result(equipment - 1e-8), 'weapon');
+    assert.equal(result(equipment + 1e-8), 'water');
+  }
+});
+
+test('a chance extra após 25 buscas sem armas também cai 35%', () => {
+  const { context: ctx } = fixture();
+  for (const [roll, drops] of [[0.0025 * 0.65 - 1e-8, true], [0.0025 * 0.65 + 1e-8, false]]) {
+    ctx.save.stats.weaponLootMisses = 25;
+    ctx.Math.random = () => roll;
+    const found = [{ type: 'water' }];
+    ctx.applyWeaponLootStreak({ table: 'furniture', zone: 0 }, found);
+    assert.equal(found[0].type, drops ? 'weapon' : 'water');
+    assert.equal(ctx.save.stats.weaponLootMisses, drops ? 0 : 26);
+  }
 });
 
 test('um spot não pode ser aberto de novo e Natal mantém a recompensa própria', () => {

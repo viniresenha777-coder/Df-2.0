@@ -190,6 +190,7 @@ function blueprintDrop(table, zone) {
 }
 // Metade da chance base usa a tabela completa; a outra metade favorece armas comuns e incomuns.
 const COMMON_EQUIPMENT_BASE = 0.0371;
+const REGULAR_EQUIPMENT_CHANCE_MULTIPLIER = 0.65;
 const EQUIPMENT_LOOT_BUILDINGS = new Set(["bunker", "hospital", "prisao"]);
 const EQUIPMENT_LOOT_BUILDING_BONUS = 0.0028;
 const WEAPON_LOOT_STREAK_START = 25;
@@ -223,7 +224,7 @@ function rollRegularLoot(zone, lootChance, buildingType) {
   // Compensa os sorteios de implante que têm prioridade na Cinza para
   // aproximar a média final de equipamentos de 120% da média da Roxa.
   const regionEquipmentMultiplier = regionOf(zone) === 8 ? 1.23 : 1;
-  const equipmentRoll = Math.random() * lootChance / (vip * regionEquipmentMultiplier);
+  const equipmentRoll = Math.random() * lootChance / (vip * regionEquipmentMultiplier * REGULAR_EQUIPMENT_CHANCE_MULTIPLIER);
   if (equipmentRoll < vestWeight) return [lootVest(zone)];
   const weaponRoll = equipmentRoll - vestWeight;
   if (weaponRoll < ordinaryWeaponWeight / 2) {
@@ -479,7 +480,7 @@ function applyWeaponLootStreak(spot, found) {
   }
   const limit = WEAPON_LOOT_STREAK_START + WEAPON_LOOT_STREAK_CAP - 1;
   const misses = Math.min(limit, Math.max(0, save.stats.weaponLootMisses | 0));
-  const bonus = Math.max(0, misses - WEAPON_LOOT_STREAK_START + 1) * WEAPON_LOOT_STREAK_STEP;
+  const bonus = Math.max(0, misses - WEAPON_LOOT_STREAK_START + 1) * WEAPON_LOOT_STREAK_STEP * REGULAR_EQUIPMENT_CHANCE_MULTIPLIER;
   const replaceable = found.every(item => ["cash", "food", "water", "med", "ammo", "anti"].includes(item.type));
   if (bonus && replaceable && Math.random() < bonus) {
     found.splice(0, found.length, lootEntry("weapon", REGULAR_LOOT, "comum", lootSpotZone(spot), 1));
