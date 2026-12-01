@@ -837,6 +837,12 @@ function fmMergeAmmoStack(source, target) {
   source.qty -= moved;
   source.tokenQty = (source.tokenQty || 0) - tokenQty;
 }
+function fmVaultPageStart() { return (game.vpage || 0) * 40; }
+function fmVaultPageEmpty(slots) {
+  const start = fmVaultPageStart();
+  const index = slots.indexOf(null, start);
+  return index < start + 40 ? index : -1;
+}
 function fmStashStoreAmmo({ t: id, n }, at) {
   const qty = Math.min(AMMO_STACK, n, player.reserve[id] || 0);
   if (qty <= 0) return;
@@ -845,12 +851,12 @@ function fmStashStoreAmmo({ t: id, n }, at) {
   const slots = fmVaultLayout();
   if (fmSameAmmoStack(source, slots[at])) fmMergeAmmoStack(source, slots[at]);
   if (source.qty && slots[at] !== null) {
-    for (const stack of slots) {
+    for (const stack of slots.slice(fmVaultPageStart(), fmVaultPageStart() + 40)) {
       if (source.qty && fmSameAmmoStack(source, stack)) fmMergeAmmoStack(source, stack);
     }
   }
   if (source.qty) {
-    const place = slots[at] === null ? at : slots.indexOf(null);
+    const place = slots[at] === null ? at : fmVaultPageEmpty(slots);
     if (place >= 0) {
       const item = { ...source };
       slots[place] = item;
@@ -883,7 +889,7 @@ function fmStashStore(at) {
   if (z.type === "weapon" || z.type === "mat") {
     obj = z.item;
     if (z.type === "mat")
-      merge = save.vault.find(
+      merge = fmVaultLayout().slice(fmVaultPageStart(), fmVaultPageStart() + 40).find(
         (v) =>
           v &&
           v.kind === "mat" &&
@@ -923,9 +929,9 @@ function fmStashStore(at) {
     return;
   }
   const slots = merge ? null : fmVaultLayout();
-  const place = slots ? (Number.isInteger(at) && slots[at] === null ? at : slots.indexOf(null)) : -1;
+  const place = slots ? (Number.isInteger(at) && slots[at] === null ? at : fmVaultPageEmpty(slots)) : -1;
   if (slots && place < 0) {
-    toast("Baú cheio. Libere mais uma fileira.");
+    toast("Página do baú cheia ou bloqueada.");
     return;
   }
   if (z.type === "weapon" || z.type === "mat") {
