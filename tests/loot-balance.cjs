@@ -17,7 +17,7 @@ function fixture() {
     random() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32; }
   }), MATS: {}, WDEF: { gold: { rar: 4 }, epic: { rar: 3 } },
   TABLES: { furniture: { water: [1, 1, 2], weapon: 0.1 } }, MAT_CHANCE: {}, EMPTY_CHANCE: { furniture: 0.35 },
-  REGULAR_LOOT: { water: [1, 1, 2], mat: 0, weapon: 0.003 },
+  REGULAR_LOOT: { water: [1, 1, 2], mat: 0, weapon: 0.038 },
   VESTS: [{ price: 10 }], player: { fx: { lootSpots: 0, scavenger: 0, hunter: 0, armorFind: 0, implantLoot: 0, miscFind: 0 }, flags: {} },
   vipActive: () => false, diffOf: () => 0, regionOf: () => 0, dropImplantIds: () => [],
   randomWeaponDrop: () => 'gold', newInst: id => ({ id }), pick: list => list[0],
@@ -98,7 +98,7 @@ test('implantes usam bônus próprios, sem multiplicar pelo bônus de arma ou de
   ctx.dropImplantIds = () => ['t2_ironskin'];
   ctx.randomImplant = () => ({ id: 't2_ironskin' });
   ctx.rollRarity = () => 4;
-  ctx.Math.random = () => 0.01;
+  ctx.Math.random = () => 0.1;
   const roll = () => ctx.lootImplantDrop(ctx.REGULAR_LOOT, 0, 2, 0);
   assert.equal(roll(), null);
   ctx.player.fx.hunter = 100;
@@ -113,7 +113,7 @@ test('implantes usam bônus próprios, sem multiplicar pelo bônus de arma ou de
 
 test('bônus de arma não toma a faixa reservada ao colete no saque comum', () => {
   const { context: ctx } = fixture();
-  ctx.Math.random = () => 0.006;
+  ctx.Math.random = () => 0.15;
   const roll = () => ctx.rollRegularLoot(0, 1, 'hospital')[0].type;
   assert.notEqual(roll(), 'vest');
   ctx.player.fx.armorFind = 100;
