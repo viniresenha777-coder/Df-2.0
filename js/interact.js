@@ -167,13 +167,13 @@ function lootImplantDrop(t, zone, k, boost) {
   return im ? { type: "implant", im } : null;
 }
 // Componentes dos implantes X/Err X: só da região Vermelha (4) para cima.
-// Lugares com arma: 1,5% · airdrop: 25% · tabela cheia de chefe: 40% de um componente.
+// Lugares com arma: 7,5% · airdrop: 25% · tabela cheia de chefe: 40% de um componente.
 const IMP_PARTS = ["placa_circuito", "interface_implante", "bateria_implante", "sucata_rara"];
 function miscLootMult() { return 1 + (player.fx.miscFind + (player.fx.miscBlueprintFind || 0)) / 100; }
 function implantPartsDrop(table, t, zone) {
   if (regionOf(zone) < 4) return [];
   const out = [], f = miscLootMult();
-  const pc = table === "boss" ? 0.4 : table === "airdrop" ? 0.25 : t.weapon ? 0.015 : 0;
+  const pc = table === "boss" ? 0.4 : table === "airdrop" ? 0.25 : t.weapon ? 0.075 : 0;
   if (pc && Math.random() < pc * f) out.push({ type: "mat", id: pick(IMP_PARTS), amt: 1 });
   return out;
 }
@@ -189,10 +189,10 @@ function blueprintDrop(table, zone) {
   return [];
 }
 // Metade da chance base usa a tabela completa; a outra metade favorece armas comuns e incomuns.
-const COMMON_EQUIPMENT_CHANCE = 0.04;
-const COMMON_EQUIPMENT_WEAPON_SHARE = 0.9;
+const COMMON_WEAPON_CHANCE = 0.106;
+const COMMON_VEST_CHANCE = 0.134;
 const WEAPON_LOOT_BUILDINGS = new Set(["bunker", "hospital", "prisao"]);
-const WEAPON_LOOT_BUILDING_BONUS = 0.50;
+const WEAPON_LOOT_BUILDING_BONUS = 0.008;
 const WEAPON_LOOT_STREAK_START = 25;
 const WEAPON_LOOT_STREAK_STEP = 0.0025;
 const WEAPON_LOOT_STREAK_CAP = 32;
@@ -216,11 +216,11 @@ function rollRegularLoot(zone, lootChance, buildingType) {
   const bonuses = [...implantPartsDrop(table, t, zone), ...blueprintDrop(table, zone)];
   if (bonuses.length) return [pick(bonuses)];
   if (imd) return [imd];
-  const ordinaryWeaponWeight = COMMON_EQUIPMENT_WEAPON_SHARE * Math.max(0, 1 + player.fx.hunter / 100);
+  const ordinaryWeaponWeight = COMMON_WEAPON_CHANCE * Math.max(0, 1 + player.fx.hunter / 100);
   const extraWeaponWeight = WEAPON_LOOT_BUILDINGS.has(buildingType)
-    ? ordinaryWeaponWeight * WEAPON_LOOT_BUILDING_BONUS : 0;
-  const vestWeight = (1 - COMMON_EQUIPMENT_WEAPON_SHARE) * Math.max(0, 1 + player.fx.armorFind / 100);
-  const equipmentRoll = Math.random() * lootChance / (COMMON_EQUIPMENT_CHANCE * vip);
+    ? WEAPON_LOOT_BUILDING_BONUS * Math.max(0, 1 + player.fx.hunter / 100) : 0;
+  const vestWeight = COMMON_VEST_CHANCE * Math.max(0, 1 + player.fx.armorFind / 100);
+  const equipmentRoll = Math.random() * lootChance / vip;
   if (equipmentRoll < vestWeight) return [lootVest(zone)];
   const weaponRoll = equipmentRoll - vestWeight;
   if (weaponRoll < ordinaryWeaponWeight / 2) {
