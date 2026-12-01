@@ -123,7 +123,7 @@ function updateHazards(dt) {
   game.smoke = game.smoke.filter((s) => (s.t -= dt) > 0);
 }
 function losClear(x0, y0, x1, y1) {
-  if (game.inside) return true;
+  if (game.inside) return interiorSegmentClear(game.inside.interior, x0, y0, x1, y1, 0, true);
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 20);
   for (let i = 1; i < n; i++) {
     const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
@@ -442,6 +442,100 @@ function idleProps(x, y) {
   return { state: "idle", tx: x, ty: y, wt: 0, rest: 0, wspeed: 0.3 + Math.random() * 0.15, lose: 0, alertT: 0, seen: false, blind: 0 };
 }
 function moveZ(z, ang, step) { z.x += Math.cos(ang) * step; z.y += Math.sin(ang) * step; }
+
+// O caminho é compartilhado pelos zumbis do mesmo andar e tamanho.
+const INTERIOR_NAV_STEP = 20;
+const interiorNavigation = new WeakMap();
+function interiorSegmentClear(obstacles, x, y, tx, ty, radius, wallsOnly = false) {
+  const dx = tx - x, dy = ty - y;
+  const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 6));
+  const left = Math.min(x, tx) - radius, right = Math.max(x, tx) + radius;
+  const top = Math.min(y, ty) - radius, bottom = Math.max(y, ty) + radius;
+  for (const o of obstacles) {
+    if ((wallsOnly && o.kind !== "wall") || right < o.x || left > o.x + o.w || bottom < o.y || top > o.y + o.h) continue;
+    for (let i = 0; i <= steps; i++) {
+      const px = x + dx * i / steps, py = y + dy * i / steps;
+      const ox = px - clamp(px, o.x, o.x + o.w), oy = py - clamp(py, o.y, o.y + o.h);
+      if (ox * ox + oy * oy <= radius * radius) return false;
+    }
+  }
+  return true;
+}
+function interiorNavGrid(house, radius) {
+  const obstacles = house.interior;
+  let cached = interiorNavigation.get(obstacles);
+  if (!cached || cached.length !== obstacles.length) {
+    cached = { length: obstacles.length, sizes: new Map() };
+    interiorNavigation.set(obstacles, cached);
+  }
+  if (cached.sizes.has(radius)) return cached.sizes.get(radius);
+  const cols = Math.floor((house.iw - 112) / INTERIOR_NAV_STEP) + 1;
+  const rows = Math.floor((house.ih - 112) / INTERIOR_NAV_STEP) + 1;
+  const nodes = Array.from({ length: cols * rows }, (_, i) => {
+    const x = 56 + (i % cols) * INTERIOR_NAV_STEP, y = 56 + Math.floor(i / cols) * INTERIOR_NAV_STEP;
+    return interiorSegmentClear(obstacles, x, y, x, y, radius) ? { x, y, neighbors: [] } : null;
+  });
+  nodes.forEach((node, i) => {
+    if (!node) return;
+    for (const neighbor of [i % cols + 1 < cols ? i + 1 : -1, i + cols]) {
+      const other = nodes[neighbor];
+      if (!other || !interiorSegmentClear(obstacles, node.x, node.y, other.x, other.y, radius)) continue;
+      node.neighbors.push(neighbor);
+      other.neighbors.push(i);
+    }
+  });
+  const grid = { nodes, cols, rows, obstacles, flows: {} };
+  cached.sizes.set(radius, grid);
+  return grid;
+}
+function nearbyInteriorNode(grid, x, y, radius, flow) {
+  const col = Math.round((x - 56) / INTERIOR_NAV_STEP), row = Math.round((y - 56) / INTERIOR_NAV_STEP);
+  let best = -1, distance = Infinity;
+  for (let iy = Math.max(0, row - 2); iy <= Math.min(grid.rows - 1, row + 2); iy++) {
+    for (let ix = Math.max(0, col - 2); ix <= Math.min(grid.cols - 1, col + 2); ix++) {
+      const index = iy * grid.cols + ix, node = grid.nodes[index];
+      if (!node || (flow && flow[index] < 0)) continue;
+      const d = (node.x - x) ** 2 + (node.y - y) ** 2;
+      if (d >= distance || !interiorSegmentClear(grid.obstacles, x, y, node.x, node.y, radius)) continue;
+      best = index;
+      distance = d;
+    }
+  }
+  return best;
+}
+function interiorFlow(grid, state, goal) {
+  const cached = grid.flows[state];
+  if (cached?.goal === goal) return cached.next;
+  const next = new Int32Array(grid.nodes.length).fill(-1);
+  const queue = [goal];
+  next[goal] = goal;
+  for (let i = 0; i < queue.length; i++) {
+    for (const neighbor of grid.nodes[queue[i]].neighbors) {
+      if (next[neighbor] >= 0) continue;
+      next[neighbor] = queue[i];
+      queue.push(neighbor);
+    }
+  }
+  grid.flows[state] = { goal, next };
+  return next;
+}
+function interiorZombieTarget(z, x, y) {
+  const house = game.inside, radius = Math.max(0, z.r - 0.15);
+  if (interiorSegmentClear(house.interior, z.x, z.y, x, y, radius)) return { x, y };
+  const grid = interiorNavGrid(house, Math.ceil(z.r));
+  const goal = nearbyInteriorNode(grid, x, y, 0);
+  if (goal < 0) return null;
+  const flow = interiorFlow(grid, z.state, goal);
+  let index = nearbyInteriorNode(grid, z.x, z.y, radius, flow);
+  if (index < 0) return null;
+  // Encurta a marcha por pontos que o corpo alcança em linha reta.
+  for (let hop = 0; hop < 4 && flow[index] !== index; hop++) {
+    const next = grid.nodes[flow[index]];
+    if (!interiorSegmentClear(grid.obstacles, z.x, z.y, next.x, next.y, radius)) break;
+    index = flow[index];
+  }
+  return grid.nodes[index];
+}
 function wander(z, k, dt) {
   z.wt -= dt;
   if (z.wt <= 0 || Math.hypot(z.tx - z.x, z.ty - z.y) < 8) {
@@ -991,6 +1085,7 @@ function updateZombies(dt, k) {
     const dx = player.x - z.x, dy = player.y - z.y, d = Math.hypot(dx, dy) || 1;
     if (adm.freeze) continue;
     const zt = ZTYPES[z.type];
+    const closeLineClear = !game.inside || d >= Math.max(115, zReach(z)) || losClear(z.x, z.y, player.x, player.y);
     // pancada no chão da abominação (área)
     if (zt.slam && z.state === "chase") {
       z.slamCd -= dt * ZOMBIE_ATTACK_RATE;
@@ -999,11 +1094,11 @@ function updateZombies(dt, k) {
         if (z.slamT <= 0) {
           game.flashes.push({ x: z.x, y: z.y, r: 130, t: 220 }); game.shake = Math.min(14, game.shake + 7);
           for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; game.parts.push({ x: z.x + Math.cos(a) * 30, y: z.y + Math.sin(a) * 30, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, life: 400, max: 400, color: "#6a5a4a", size: 4, fr: 0.85 }); }
-          if (d < 115) damagePlayer(z.dmg * 1.2);
+          if (d < 115 && closeLineClear) damagePlayer(z.dmg * 1.2);
         }
         continue;
       }
-      if (d < 95 && z.slamCd <= 0) { z.slamT = 500; z.slamCd = 3200; continue; }
+      if (d < 95 && closeLineClear && z.slamCd <= 0) { z.slamT = 500; z.slamCd = 3200; continue; }
     }
     // chefe anuncia quando te vê
     if (z.boss && z.state === "chase" && !z.announced) {
@@ -1026,7 +1121,7 @@ function updateZombies(dt, k) {
       if (z.chargeT > 0) {
         z.chargeT -= dt;
         moveZ(z, z.chargeAng, z.speed * chg.m * k); pushOut(z, z.r);
-        if (d < z.r + player.r + 4 && z.hitCd <= 0) { damagePlayer(z.dmg * 1.3); addInfection(z, 1.3); z.hitCd = z.hitDelay; z.chargeT = 0; game.shake = Math.min(14, game.shake + 5); }
+        if (d < z.r + player.r + 4 && closeLineClear && z.hitCd <= 0) { damagePlayer(z.dmg * 1.3); addInfection(z, 1.3); z.hitCd = z.hitDelay; z.chargeT = 0; game.shake = Math.min(14, game.shake + 5); }
         z.hitCd -= dt * ZOMBIE_ATTACK_RATE;
         continue;
       }
@@ -1055,8 +1150,10 @@ function updateZombies(dt, k) {
     let step = 0;
     if (z.state === "chase") {
       let ang = Math.atan2(dy, dx);
-      if (z.detourT > 0) { z.detourT -= dt; ang += z.detourDir * 1.2; }
+      if (!game.inside && z.detourT > 0) { z.detourT -= dt; ang += z.detourDir * 1.2; }
       step = z.speed * k * chill;
+      const retreating = z.recoilT > 0;
+      const dodging = z.dodgeT > 0;
       // cão recua depois de morder
       if (z.recoilT > 0) { z.recoilT -= dt; ang += Math.PI; step = z.speed * 0.6 * k; }
       // infectado desvia quando você mira nele
@@ -1075,19 +1172,28 @@ function updateZombies(dt, k) {
         }
       }
       // já ao alcance ou no meio do golpe: fica parado na distância do ataque, sem entrar no personagem
-      if (step > 0 && (z.atkT > 0 || d < zReach(z) - 6)) step = 0;
+      if (step > 0 && (z.atkT > 0 || (closeLineClear && d < zReach(z) - 6))) step = 0;
+      let target = null;
+      if (game.inside && step > 0 && !retreating && !dodging) {
+        target = interiorZombieTarget(z, player.x, player.y);
+        if (target) {
+          ang = Math.atan2(target.y - z.y, target.x - z.x);
+          step = Math.min(step, Math.hypot(target.x - z.x, target.y - z.y));
+        } else step = 0;
+      }
       if (step !== 0) moveZ(z, ang, step);
       const touch = z.r + player.r + 8;
-      if (d < touch) { z.x -= (dx / d) * (touch - d) * 0.5; z.y -= (dy / d) * (touch - d) * 0.5; }
-      z.angle = Math.atan2(dy, dx);
-      z.lose = d > 560 ? z.lose + dt : 0;
+      if (d < touch && closeLineClear) { z.x -= (dx / d) * (touch - d) * 0.5; z.y -= (dy / d) * (touch - d) * 0.5; }
+      z.angle = target && step > 0 ? ang : Math.atan2(dy, dx);
+      z.lose = d > 560 && !target ? z.lose + dt : 0;
       if (z.lose > 6000) { z.state = "idle"; z.wt = 0; }
       if (Math.random() < dt / 5000) sfx.groan(clamp(1 - d / 700, 0, 1), z);
     } else if (z.state === "alert") {
-      const nd = Math.hypot(z.noiseX - z.x, z.noiseY - z.y);
-      if (nd > 12) {
-        let ang = Math.atan2(z.noiseY - z.y, z.noiseX - z.x);
-        if (z.detourT > 0) { z.detourT -= dt; ang += z.detourDir * 1.2; }
+      const target = game.inside ? interiorZombieTarget(z, z.noiseX, z.noiseY) : { x: z.noiseX, y: z.noiseY };
+      const nd = target ? Math.hypot(target.x - z.x, target.y - z.y) : 0;
+      if (nd > (game.inside ? 0.1 : 12)) {
+        let ang = Math.atan2(target.y - z.y, target.x - z.x);
+        if (!game.inside && z.detourT > 0) { z.detourT -= dt; ang += z.detourDir * 1.2; }
         step = Math.min(nd, z.speed * 0.6 * k * chill); z.angle = ang; moveZ(z, ang, step);
       }
     } else step = wander(z, k, dt);
@@ -1095,7 +1201,7 @@ function updateZombies(dt, k) {
     if (game.inside) { z.x = clamp(z.x, 56, IW() - 56); z.y = clamp(z.y, 56, IH() - 56); }
     else { z.x = clamp(z.x, z.r, WORLD_W - z.r); z.y = clamp(z.y, z.r, WORLD_H - z.r); }
     // preso atrás de uma parede? tenta contornar
-    if ((z.state === "chase" || z.state === "alert") && step > 0) {
+    if (!game.inside && (z.state === "chase" || z.state === "alert") && step > 0) {
       if (Math.hypot(z.x - ox, z.y - oy) < step * 0.35) {
         z.stuckT += dt;
         if (z.stuckT > 250 && z.detourT <= 0) { z.detourT = 700 + Math.random() * 500; z.detourDir = Math.random() < 0.5 ? -1 : 1; z.stuckT = 0; }
@@ -1104,7 +1210,7 @@ function updateZombies(dt, k) {
     z.anim += Math.abs(step) * 0.12;
     z.hitCd -= dt * ZOMBIE_ATTACK_RATE * chill;
     // Colosso: você empurra os infectados comuns; correndo, derruba (e corta o cuspe)
-    if (player.flags.jugger && !z.boss && d < z.r + player.r + 4) {
+    if (player.flags.jugger && !z.boss && d < z.r + player.r + 4 && closeLineClear) {
       z.x -= (dx / d) * 3; z.y -= (dy / d) * 3;
       if (player.sprinting) { z.stun = 700; z.spitCd = Math.max(z.spitCd || 0, 1500); z.hitCd = Math.max(z.hitCd, 400); continue; }
     }
@@ -1120,7 +1226,8 @@ function updateZombies(dt, k) {
       z.angle = Math.atan2(dy, dx);
       if (!z.atkHit && z.atkT <= ZATK_MS * (1 - ZATK_HIT)) {
         z.atkHit = true;
-        if (Math.hypot(player.x - z.x, player.y - z.y) < reach + 10) {
+        if (Math.hypot(player.x - z.x, player.y - z.y) < reach + 10 &&
+            (!game.inside || losClear(z.x, z.y, player.x, player.y))) {
           damagePlayer(z.dmg); addInfection(z); z.lunge = 160;
           if (z.type === "dog") z.recoilT = 400;
         }
