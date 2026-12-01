@@ -13,7 +13,7 @@ let fmCheckpointBusy = false;
 let fmCheckpointAttempt = performance.now();
 
 function fmProtectionBlocked(state, now) { return !!(state.trans || state.restoring || state.reconnectPending || state.restoreFailed || now < (state.reconnectUntil || 0)); }
-function fmProtectionStart(state, now) { if (!state.reconnectPending) return false; state.reconnectPending = false; state.reconnectAt = now; state.reconnectUntil = now + 5000; return true; }
+function fmProtectionStart(state, now) { if (!state.reconnectPending) return false; state.reconnectPending = false; if (!Number.isFinite(state.reconnectAt)) state.reconnectAt = now; state.reconnectUntil = now + 5000; return true; }
 function fmProtectionCancel(state) { state.reconnectUntil = 0; }
 function fmDamageEntry(state, now, before, damage, source, location) { return { hora: new Date().toISOString(), inimigo: typeof source === "string" ? source : String(source?.bossId || source?.type || "desconhecido"), vidaAnterior: before, dano: damage, localizacao: location, msDesdeReconexao: Number.isFinite(state.reconnectAt) ? Math.max(0, Math.round(now-state.reconnectAt)) : null }; }
 function fmDamageBlocked() { return fmProtectionBlocked(game, performance.now()); }
