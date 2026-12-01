@@ -810,8 +810,16 @@ function drawInventory() {
   const vestOn = save.vestShow !== false;
   slotBox(606, 186, 58, 58, vestCanShow ? null : "Colete", { area: "vestslot", type: "vest", item: wornVest ? { i: save.vest } : null });
   if (vestCanShow) {
-    txt(vestOn ? "◉ Colete visível" : "○ Colete oculto", 635, 258, 10, vestOn ? "#ffd96a" : "#8f8a72", "center", true);
-    regClick(596, 246, 78, 18, () => { save.vestShow = !vestOn; persist(); toast(vestOn ? "Colete escondido no personagem" : "Colete aparecendo no personagem"); });
+    ctx.save();
+    ctx.fillStyle = "#242219"; ctx.strokeStyle = "#8f7540"; ctx.lineWidth = 1;
+    rr(591, 246, 88, 18, 4); ctx.fill(); ctx.stroke();
+    txt(vestOn ? "Ocultar colete" : "Exibir colete", 635, 259, 10, "#ffd96a", "center", true);
+    ctx.restore();
+    regClick(591, 246, 88, 18, () => {
+      save.vestShow = !vestOn;
+      persist();
+      toast(vestOn ? "Colete escondido no personagem" : "Colete aparecendo no personagem");
+    });
   }
   equippedClothingSlot(606, 268, "boots");
   equippedClothingSlot(674, 104, "pack");                     // mochila: clique abre a troca pelo Baú da Base
