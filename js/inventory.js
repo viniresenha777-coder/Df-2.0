@@ -162,9 +162,9 @@ function cycleVest() {
   recalcImplants(); persist();
   toast(save.vest >= 0 ? `Colete: ${vestDefinition(save.vest).name}` : "Sem colete");
 }
-function recordChampionshipLoot() {
+function recordChampionshipLoot(entry) {
   const spot = game.foundSpot;
-  if (!spot || !spot.table || spot.bossEncounter || game.foundDrop ||
+  if (entry.type === "cash" || entry.type === "credit" || !spot?.table || game.foundDrop ||
       spot.campeonatoLootAt === spot.openedAt) return;
   spot.campeonatoLootAt = spot.openedAt;
   stat("campeonatoLoot");
@@ -182,7 +182,7 @@ function acceptFound() {
     const got = addAmmo(e.ammo, e.amt);
     if (got < e.amt) {
       e.amt -= got;
-      if (got > 0) { recordChampionshipLoot(); checkpoint("munição coletada"); }
+      if (got > 0) { recordChampionshipLoot(e); checkpoint("munição coletada"); }
       toast(got ? `Pegou ${got} balas · a mochila encheu (${AMMO_STACK.toLocaleString("pt-BR")} por espaço)` : `Mochila cheia: munição ocupa 1 espaço a cada ${AMMO_STACK.toLocaleString("pt-BR")} balas`);
       sfx.empty();
       return false;
@@ -202,7 +202,7 @@ function acceptFound() {
   else if (e.type === "credit") { save.credits += e.amt; sfx.level(); }
   sfx.pickup();
   stat("itemsTaken");
-  recordChampionshipLoot();
+  recordChampionshipLoot(e);
   if (e.type === "weapon") { registerWeapon(e.inst.id); if (WDEF[e.inst.id].rar >= 4) stat("legendaries"); }
   const encounter = game.foundSpot?.bossEncounter;
   if (encounter) save.bossLootClaims[encounter]?.shift();
@@ -235,7 +235,7 @@ function useFound() {
     player.infect = Math.max(0, player.infect - 60); player.infWarned = false; toast(`Antibiótico · infecção ${Math.round(player.infect)}%`);
   }
   sfx.pickup(); stat("itemsTaken");
-  recordChampionshipLoot();
+  recordChampionshipLoot(e);
   e.amt--;
   if (e.amt <= 0) { game.found.shift(); if (!game.found.length) finishFound(); }
   checkpoint("saque consumido");
