@@ -35,5 +35,7 @@
   border-radius:0;
 }
 #adm-campeonato:has(iframe[src^="/campeonato.html"]) > button {
-  margin:.35rem .6rem;
+  margin:6px 10px;
+  padding:7px 12px;
+  font:600 14px/1.2 system-ui,sans-serif;
 }
