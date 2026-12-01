@@ -93,7 +93,7 @@ function carExplode(c) {
   }
   game.killSrc = null;
   const pd = Math.hypot(player.x - cx, player.y - cy);
-  if (pd < r) damagePlayer(20 + 70 * (1 - pd / r));
+  if (pd < r) damagePlayer(20 + 70 * (1 - pd / r), false, "explosao_carro");
   for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, s = rand(1, 8); game.parts.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(300, 800), max: 800, color: pick(["#ffd96a", "#ff8a3a", "#e05a2a", "#3a3a3a"]), size: rand(2, 6), fr: 0.88 }); }
   game.flashes.push({ x: cx, y: cy, r: 300, t: 260 });
   game.hazards.push({ x: cx, y: cy, r: 55, t: 7000, max: 7000, dps: 12, kind: "fire", inside: null });
@@ -107,15 +107,14 @@ function carExplode(c) {
 }
 
 // ---------- Poças e nuvens (veneno, ácido, gás, fogo) ----------
-function addHazard(x, y, r, t, dps, kind) { game.hazards.push({ x, y, r, t, max: t, dps, kind, inside: game.inside || null }); if (game.hazards.length > 60) game.hazards.shift(); }
+function addHazard(x, y, r, t, dps, kind, source = null) { game.hazards.push({ x, y, r, t, max: t, dps, kind, source: source && (source.bossId || source.type), inside: game.inside || null }); if (game.hazards.length > 60) game.hazards.shift(); }
 function updateHazards(dt) {
   const sec = dt / 1000;
   for (const h of game.hazards) {
     h.t -= dt;
     if (h.inside !== (game.inside || null)) continue;
     if (Math.hypot(player.x - h.x, player.y - h.y) < h.r) {
-      if (!adm.god) player.hp -= damageAfterVest(h.dps * sec, h.kind !== "fire", true);
-      game.hurtT = Math.max(game.hurtT, 120);
+      if (!fmDamageBlocked() && !adm.god && player.hp > 0 && fmApplyPlayerDamage(damageAfterVest(h.dps * sec, h.kind !== "fire", true), h.source || h.kind)) game.hurtT = Math.max(game.hurtT, 120);
     }
     if (h.kind === "fire") for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - h.x, z.y - h.y) < h.r + z.r) { z.burn = 1500; z.burnDps = Math.max(z.burnDps || 0, 25); }
   }
@@ -306,6 +305,8 @@ function fireThunder(x, y, angle, damage, weapon) {
   }
 }
 function attack() {
+  if (game.trans || game.restoring || game.restoreFailed || game.reconnectPending) return;
+  fmProtectionCancel(game); // disparo ou golpe efetivo cancela a carência
   const w = curW(), it = curInst(), st = wStat(it);
   if (w.passOnly) return firePassWeapon(w, it, st, player.passBurst?.single && !!w.burst);
   player.cooldown = st.delay * ((w.infinite || w.spinup) ? 1 + 2 * (1 - player.spin) : 1) / Math.max(0.3, 1 + player.fx.atkSpeed / 100);
@@ -802,13 +803,13 @@ function killZombie(z, passWeapon) {
   if (game.killSrc === "car") stat("carKills");
   if (player.fx.killHeal) player.hp = Math.min(player.maxHp, player.hp + player.fx.killHeal);
   const zt0 = ZTYPES[z.type];
-  if (zt0.gas && !z.boss) { addHazard(z.x, z.y, 70, 4500, 6 + diffOf(z.zone) * 3, "gas"); }
+  if (zt0.gas && !z.boss) { addHazard(z.x, z.y, 70, 4500, 6 + diffOf(z.zone) * 3, "gas", z); }
   if (zt0.acidDeath && !z.boss) {
-    addHazard(z.x, z.y, 60, 3000, toxicAcidDps(z.zone), "acid");
+    addHazard(z.x, z.y, 60, 3000, toxicAcidDps(z.zone), "acid", z);
     acidSplash(z.x, z.y);
-    if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * 0.65, true);
+    if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * 0.65, true, z);
   }
-  if (z.bossId === "matriarca" || z.bossId === "pestilento") addHazard(z.x, z.y, 120, 8000, 15 + diffOf(z.zone) * 5, "acid");
+  if (z.bossId === "matriarca" || z.bossId === "pestilento") addHazard(z.x, z.y, 120, 8000, 15 + diffOf(z.zone) * 5, "acid", z);
   missionProgress("kill", 1); missionProgress("killcat", 1, curW().cat); missionProgress("killtype", 1, z.type);
   sfx.kill(z); // morte com distância, panorâmica e abafamento
   bloodSpray(z.x, z.y, Math.random() * 6.283, 14);
@@ -876,11 +877,11 @@ function damageAfterVest(raw, acid = false, hazard = false) {
   const covered = wearVest(raw * ownProtection);
   return raw * (covered * armored + (1 - covered) * unarmored);
 }
-function damagePlayer(dmg, acid = false) {
-  if (adm.god || performance.now() < (player.defyUntil || 0)) return;
+function damagePlayer(dmg, acid = false, source = "desconhecido") {
+  if (fmDamageBlocked() || player.hp <= 0 || adm.god || performance.now() < (player.defyUntil || 0)) return;
   // Teto por ataque evita morte instantânea mesmo na Zona Morta.
   const d = Math.min(damageAfterVest(dmg, acid), Math.max(6, player.maxHp * 0.28));
-  player.hp -= d;
+  if (!fmApplyPlayerDamage(d, source)) return;
   game.hurtT = 350; game.shake = Math.min(12, game.shake + 3 + d * 0.15);
   sfx.hurt();
   bloodSpray(player.x, player.y, Math.random() * 6.283, 4);
@@ -952,14 +953,14 @@ function ghostBullet(b, list, dt, k) {
 }
 function spit(z) {
   const a = Math.atan2(player.y - z.y, player.x - z.x);
-  game.spits.push({ x: z.x + Math.cos(a) * 14, y: z.y + Math.sin(a) * 14, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, life: 1400, dmg: z.dmg * 1.1 });
+  game.spits.push({ x: z.x + Math.cos(a) * 14, y: z.y + Math.sin(a) * 14, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, life: 1400, dmg: z.dmg * 1.1, source: z.bossId || z.type });
   sfx.spit();
 }
 function updateSpits(dt, k) {
   for (const s of game.spits) {
     s.x += s.vx * k; s.y += s.vy * k; s.life -= dt;
     if (blocked(s.x, s.y)) { s.life = 0; acidSplash(s.x, s.y); continue; }
-    if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg, true); addInfection(null, 0.6); acidSplash(s.x, s.y); }
+    if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg, true, s.source || "cuspe_acido"); addInfection(null, 0.6); acidSplash(s.x, s.y); }
   }
   game.spits = game.spits.filter((s) => s.life > 0);
 }
@@ -976,7 +977,7 @@ function reaperStrike(z, previous, remaining) {
   const blade = t => -1.8 + 2.55 * clamp((t - 0.32) / 0.41, 0, 1);
   if (angle < blade(start) - 0.22 || angle > blade(end) + 0.22) return;
   z.reaperHit = z.swingId;
-  damagePlayer(z.dmg * 1.6);
+  damagePlayer(z.dmg * 1.6, false, z);
   game.shake = 10;
 }
 function reaperAttack(z, dt) {
@@ -1017,14 +1018,14 @@ function bossAbility(z, d, dt, k) {
     if (id === "carrasco") { // giro com a serra
       z.angle += 0.5 * k; moveZ(z, Math.atan2(player.y - z.y, player.x - z.x), z.speed * 1.2 * k); pushOut(z, z.r);
       z.spinTick = (z.spinTick || 0) - dt * ZOMBIE_ATTACK_RATE;
-      if (z.spinTick <= 0) { z.spinTick = 250; if (d < 100) damagePlayer(z.dmg * 0.45); }
+      if (z.spinTick <= 0) { z.spinTick = 250; if (d < 100) damagePlayer(z.dmg * 0.45, false, z); }
       return true;
     }
     if (z.abilT <= 0) {
       // O golpe só causa dano no fim da animação, à frente do animal ou do pirulito.
       if (isHolidayEnemy(z)) holidayStrike(z);
-      if (id === "acougueiro" && d < 105 && Math.abs(angDiff(z.angle, Math.atan2(player.y - z.y, player.x - z.x))) < 1.1) { damagePlayer(z.dmg * 1.5); game.shake = 10; }
-      if (id === "capataz") { game.flashes.push({ x: z.x, y: z.y, r: 120, t: 200 }); if (d < 110) damagePlayer(z.dmg); game.shake = 8; }
+      if (id === "acougueiro" && d < 105 && Math.abs(angDiff(z.angle, Math.atan2(player.y - z.y, player.x - z.x))) < 1.1) { damagePlayer(z.dmg * 1.5, false, z); game.shake = 10; }
+      if (id === "capataz") { game.flashes.push({ x: z.x, y: z.y, r: 120, t: 200 }); if (d < 110) damagePlayer(z.dmg, false, z); game.shake = 8; }
 
     }
     return true;
@@ -1051,7 +1052,7 @@ function bossAbility(z, d, dt, k) {
     case "acougueiro": if (d < 90) { z.abilT = 450; z.abil = 2400; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true; } break;
     case "matriarca": if (minions() < 8) { summon("walker", 2); z.abil = 6000; } break;
     case "capataz": if (d < 100) { z.abilT = 600; z.abil = 4500; return true; } break;
-    case "pestilento": addHazard(z.x, z.y, 34, 6000, 8 + reg * 4, "poison"); z.abil = 900; break;
+    case "pestilento": addHazard(z.x, z.y, 34, 6000, 8 + reg * 4, "poison", z); z.abil = 900; break;
     case "carrasco": if (d < 150) { z.abilT = 1400; z.abil = 5500; return true; } break;
     case "necromante": if (minions() < 9) { summon(reg >= 3.3 ? "infected" : "walker", 3); game.flashes.push({ x: z.x, y: z.y, r: 90, t: 200 }); z.abil = 7000; } break;
     case "alfa": if (minions() < 6) { summon("dog", 3); z.abil = 10000; toast("O Alfa uivou: cães a caminho!"); } break;
@@ -1068,7 +1069,7 @@ function holidayStrike(z) {
   const dx = player.x - z.x, dy = player.y - z.y;
   if (Math.hypot(dx, dy) >= range || Math.abs(angDiff(z.angle, Math.atan2(dy, dx))) >= 1.1 ||
       !losClear(z.x, z.y, player.x, player.y)) return;
-  damagePlayer(z.dmg);
+  damagePlayer(z.dmg, false, z);
   game.shake = Math.min(14, game.shake + (santa ? 7 : 5));
   game.flashes.push({ x: player.x, y: player.y, r: 40, t: 180 });
 }
@@ -1133,7 +1134,7 @@ function updateZombies(dt, k) {
         if (z.slamT <= 0) {
           game.flashes.push({ x: z.x, y: z.y, r: 130, t: 220 }); game.shake = Math.min(14, game.shake + 7);
           for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; game.parts.push({ x: z.x + Math.cos(a) * 30, y: z.y + Math.sin(a) * 30, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, life: 400, max: 400, color: "#6a5a4a", size: 4, fr: 0.85 }); }
-          if (d < 115 && closeLineClear) damagePlayer(z.dmg * 1.2);
+          if (d < 115 && closeLineClear) damagePlayer(z.dmg * 1.2, false, z);
         }
         continue;
       }
@@ -1160,7 +1161,7 @@ function updateZombies(dt, k) {
       if (z.chargeT > 0) {
         z.chargeT -= dt;
         moveZ(z, z.chargeAng, z.speed * chg.m * k); pushOut(z, z.r);
-        if (d < z.r + player.r + 4 && closeLineClear && z.hitCd <= 0) { damagePlayer(z.dmg * 1.3); addInfection(z, 1.3); z.hitCd = z.hitDelay; z.chargeT = 0; game.shake = Math.min(14, game.shake + 5); }
+        if (d < z.r + player.r + 4 && closeLineClear && z.hitCd <= 0) { damagePlayer(z.dmg * 1.3, false, z); addInfection(z, 1.3); z.hitCd = z.hitDelay; z.chargeT = 0; game.shake = Math.min(14, game.shake + 5); }
         z.hitCd -= dt * ZOMBIE_ATTACK_RATE;
         continue;
       }
@@ -1172,7 +1173,7 @@ function updateZombies(dt, k) {
     // tóxico deixa rastro de veneno
     if (zt.puddle && z.state === "chase") {
       z.puddleCd = (z.puddleCd || 0) - dt * ZOMBIE_ATTACK_RATE;
-      if (z.puddleCd <= 0) { addHazard(z.x, z.y, 24, 4000, 4 + diffOf(z.zone) * 2, "poison"); z.puddleCd = 1400; }
+      if (z.puddleCd <= 0) { addHazard(z.x, z.y, 24, 4000, 4 + diffOf(z.zone) * 2, "poison", z); z.puddleCd = 1400; }
     }
     if (!game.inside && d > 1400) continue; // longe demais: parado
     if (z.alertT > 0) z.alertT -= dt;
@@ -1267,7 +1268,7 @@ function updateZombies(dt, k) {
         z.atkHit = true;
         if (Math.hypot(player.x - z.x, player.y - z.y) < reach + 10 &&
             (!game.inside || losClear(z.x, z.y, player.x, player.y))) {
-          damagePlayer(z.dmg); addInfection(z); z.lunge = 160;
+          damagePlayer(z.dmg, false, z); addInfection(z); z.lunge = 160;
           if (z.type === "dog") z.recoilT = 400;
         }
       }
