@@ -336,7 +336,7 @@ function update(dt) {
     player.thirst = 100;
   }
   if (game.over || game.trans || game.hub) game.openWait = null;
-  if (game.quitting) return;
+  if (game.quitting || game.restoreFailed || game.restoring) return;
   if (game.over || game.shop || game.menu || game.found || game.paused || game.trans || game.hub) { player.glockBurstLeft = 0; player.passBurst = null; }
   if (game.updateSaving) return;
   if (game.trans) return;
@@ -345,6 +345,8 @@ function update(dt) {
     if (!game.trans && !game.hub && !fmWorld.isFollower()) wanderDuringPause(dt);
     return;
   }
+  if (game.reconnectPending && document.visibilityState !== "visible") return;
+  if (!game.hub) fmProtectionStart(game, performance.now());
   const k = dt / 16.67, sec = dt / 1000;
   game.time += dt;
   if (game.openWait && (game.openWait.t -= dt) <= 0) { const kind = game.openWait.kind; game.openWait = null; openWaitDone(kind); }
@@ -514,6 +516,7 @@ function update(dt) {
   if (game.inside) game.inside.zombies = game.inside.zombies.filter((z) => z.hp > 0);
   if (adm.god) player.hp = player.maxHp;
   if (player.hp <= 0 && Math.random() * 100 < player.fx.deathDefy) {       // Desafia-Morte
+    game.lastFatalHit = null;
     player.hp = Math.max(1, player.maxHp * 0.1); player.defyUntil = performance.now() + 1200;
     game.banner = { text: "Golpe fatal evitado!", sub: "O implante Desafia-Morte te segurou em pé", t: 1800, gold: true };
   }
@@ -630,6 +633,9 @@ resetGame();
 loadSprites();
 ensureDaily();
 restoreRun(); // volta do último checkpoint, se houver
+// A carência começa no primeiro quadro jogável, não durante a leitura do save.
+if (save.run && !game.restoreFailed) { game.reconnectPending = true; mouse.down = false; }
+
 fmBugs.start(); // botão "Reportar bug" (F8) e entrega das recompensas
 fmPagamento.start(); // entrega dos créditos comprados (Pix/cartão)
 fmGifts.start(); // correio: entrega presentes do ADM quando o jogo está pronto
@@ -658,12 +664,12 @@ function loop(now) {
   fmEventoBug.tick();
   syncBossSchedule();
   fmWorld.tick(); // relógio global e snapshots dos zumbis, inclusive durante pausas
-  floorPursuitTick(now); // perseguidores atravessam a escada após 2 segundos
+  if (!game.trans && !game.restoring && !game.reconnectPending && !game.restoreFailed) floorPursuitTick(now); // perseguidores atravessam a escada após 2 segundos
   groundDropsTick(now); // o prazo dos itens continua correndo mesmo com menus abertos
   fmGifts.expire(now);
   update(dt);
   missionAutoTick(now);
-  if (!game.trans) checkpointTick(dt);
+  if (!game.trans && !game.restoring && !game.restoreFailed) checkpointTick(dt);
   draw();
   
 
