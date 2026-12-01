@@ -9,15 +9,15 @@
 //  E também guarda o nome do jogador (tela de criação).
 // =====================================================================
 const ECON = [
-  { cash: 1,    bounty: 0, reward: 1,    travel: 300 },   // Azul
-  { cash: 1.35, bounty: 0, reward: 1.3,  travel: 450 },   // Verde
-  { cash: 1.8,  bounty: 0, reward: 1.7,  travel: 650 },   // Amarela
-  { cash: 2.4,  bounty: 0, reward: 2.2,  travel: 900 },   // Laranja
-  { cash: 3.2,  bounty: 0, reward: 2.9,  travel: 1300 },  // Vermelha
-  { cash: 4.2,  bounty: 0, reward: 3.7,  travel: 1800 },  // Vermelho-escura
-  { cash: 5.4,  bounty: 0, reward: 4.7,  travel: 2400 },  // Preta
-  { cash: 7,    bounty: 0, reward: 6,    travel: 3200 },  // Roxa
-  { cash: 9,    bounty: 0, reward: 7.5,  travel: 4200 }   // Cinza (Zona Morta)
+  { cash: 1,    bounty: 0, reward: 1,    travel: 1200 },  // Azul
+  { cash: 1.35, bounty: 0, reward: 1.3,  travel: 2000 },  // Verde
+  { cash: 1.8,  bounty: 0, reward: 1.7,  travel: 3400 },  // Amarela
+  { cash: 2.4,  bounty: 0, reward: 2.2,  travel: 5000 },  // Laranja
+  { cash: 3.2,  bounty: 0, reward: 2.9,  travel: 8000 },  // Vermelha
+  { cash: 4.2,  bounty: 0, reward: 3.7,  travel: 12000 }, // Vermelho-escura
+  { cash: 5.4,  bounty: 0, reward: 4.7,  travel: 17000 }, // Preta
+  { cash: 7,    bounty: 0, reward: 6,    travel: 22000 }, // Roxa
+  { cash: 9,    bounty: 0, reward: 7.5,  travel: 28000 }  // Cinza (Zona Morta)
 ];
 function econ(zone) { return ECON[regionOf(zone == null ? game.area : zone)] || ECON[0]; }
 // dinheiro achado no saque, já com a região, o implante Ganância e o VIP

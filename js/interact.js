@@ -148,7 +148,9 @@ function lootEntry(cat, t, table, zone) {
   if (cat === "cash") return { type: "cash", amt: lootCash(lootAmt(t.cash), zone) };
   if (cat === "ammo") return lootAmmo(lootAmt(t.ammo), zone);
   if (cat === "mat") {
-    const r = Math.random(), id = table === "chest" && r < 0.06 ? "nucleo" : r < 0.5 ? "sucata" : r < 0.78 ? "pecas" : "eletronicos";
+    const r = Math.random();
+    const rareCoreChance = table === "comum" ? (regionOf(zone) >= 4 ? 0.002 : 0) : table === "chest" ? 0.06 : 0;
+    const id = r < rareCoreChance ? "nucleo" : r < 0.5 ? "sucata" : r < 0.78 ? "pecas" : "eletronicos";
     return { type: "mat", id, amt: id === "nucleo" ? 1 : 1 + Math.floor(Math.random() * 2) };
   }
   if (cat === "implant") { const im = randomImplant(); return im ? { type: "implant", im } : { type: "cash", amt: lootCash(lootAmt([1, CASH_MIN, CASH_MAX]), zone) }; }
@@ -196,10 +198,12 @@ function rollLoot(table, zone) {
   }
   const ec = EMPTY_CHANCE[table] != null ? EMPTY_CHANCE[table] : EMPTY_CHANCE.furniture;
   if (Math.random() < ec * (game.inside && game.inside.landmark ? 0.45 : 1) * Math.max(0, 1 - player.fx.lootSpots / 100)) return [];
-  const t = TABLES[table] || {}, sc = 1 + player.fx.scavenger / 100, vip = vipActive() ? 1.6 : 1, pool = [];
+  return rollRegularLoot(zone);
+}
+function rollRegularLoot(zone) {
+  const table = "comum", t = REGULAR_LOOT, sc = 1 + player.fx.scavenger / 100, vip = vipActive() ? 1.6 : 1, pool = [];
   for (const k of ["cash", "food", "water", "med", "ammo", "anti"]) if (t[k]) pool.push([k, t[k][0] * (k === "cash" ? 1 : sc) * vip]);
-  const mc = MAT_CHANCE[table] != null ? MAT_CHANCE[table] : 0.06;
-  if (mc && table !== "body") pool.push(["mat", mc * sc * miscLootMult()]);
+  pool.push(["mat", t.mat * sc * miscLootMult()]);
   // arma e implante têm chance própria (antes, móveis com poucos tipos de item davam implante demais)
   const special = [];
   if (t.weapon && Math.random() < 2 * t.weapon * (1 + player.fx.hunter / 100) * vip * (1 + diffOf(zone) * 0.3)) special.push(lootEntry("weapon", t, table, zone));
@@ -838,11 +842,13 @@ function leaveHouseNow() {
 }
 
 // ---------- Viagem rápida entre postos ----------
+const TRAVEL_COST_PER_BLOCK = 800;
 function opCell(id) { const o = OUTPOSTS[id]; return cellAt(o.cx, o.cy); }
 function travelCost(id) {
-  const c = world.cell, o = OUTPOSTS[id];
-  const oc = cellAt(o.cx, o.cy);
-  return (oc ? ECON[oc.tier].travel : 300) + (Math.abs(o.cx - c.cx) + Math.abs(o.cy - c.cy)) * 200;
+  const origin = world.cell, destination = OUTPOSTS[id];
+  const cell = opCell(id);
+  const distance = Math.abs(destination.cx - origin.cx) + Math.abs(destination.cy - origin.cy);
+  return (ECON[cell?.tier] ?? ECON[0]).travel + distance * TRAVEL_COST_PER_BLOCK;
 }
 function travelTo(id) {
   const cell = opCell(id);
@@ -902,11 +908,9 @@ function restoreInteriorLoot(L, candidates, raw, now) {
   L.lootStartedAt = at;
   return true;
 }
-function interiorBasicLoot(f, zone) {
+function interiorBasicLoot(zone) {
   // Garantia apenas de suprimentos comuns; não rerrola armas, implantes ou blueprints.
-  const t = TABLES[f.table] || {};
-  const pool = ["cash", "food", "water", "med", "ammo", "anti"].filter(k => t[k] && t[k][0] > 0);
-  return pool.length ? [lootEntry(pick(pool), t, f.table, zone)] : [{ type: "mat", id: "sucata", amt: 1 }];
+  return [lootEntry(pick(["cash", "food", "water", "med", "ammo", "anti"]), REGULAR_LOOT, "comum", zone)];
 }
 function refreshInteriorLoot(h, lvl) {
   if (!h || h.safe) return;
@@ -935,7 +939,7 @@ function refreshInteriorLoot(h, lvl) {
   for (const f of shuffled) {
     if (real >= minimum) break;
     if (!f.searchable || f.preparedLoot.length) continue;
-    f.preparedLoot = interiorBasicLoot(f, h.row);
+    f.preparedLoot = interiorBasicLoot(h.row);
     real++;
   }
   L.lootStartedAt = now;

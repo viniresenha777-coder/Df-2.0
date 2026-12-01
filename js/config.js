@@ -298,50 +298,23 @@ const FURN = {
 // dinheiro achado: sempre entre CASH_MIN e CASH_MAX (antes da região, do implante Ganância e do VIP)
 const CASH_MIN = 150, CASH_MAX = 540;
 // [chance, mínimo, máximo]; ammo = caixas de munição; weapon = chance de achar uma arma que você ainda não tem
+// Pesos do saque comum, calibrados pela média das tabelas anteriores por objeto.
+// A região continua definindo a qualidade, os tipos elegíveis e o valor do dinheiro.
+const REGULAR_LOOT = {
+  cash: [0.28, CASH_MIN, CASH_MAX],
+  food: [0.126, 1, 2],
+  water: [0.108, 1, 2],
+  med: [0.132, 1, 2],
+  ammo: [0.199, 1, 2],
+  anti: [0.03, 1, 1],
+  mat: 0.125,
+  // A chance separada de equipamento vale agora para todos os pontos comuns.
+  weapon: 0.003
+};
+
 const TABLES = {
-  corpse:      { cash: [0.5, CASH_MIN, CASH_MAX], food: [0.06, 1, 1], water: [0.06, 1, 1], med: [0.04, 1, 1], ammo: [0.25, 1, 1], weapon: 0.01 },
-  body:        { cash: [0.6, CASH_MIN, CASH_MAX], food: [0.35, 1, 1], water: [0.35, 1, 1], med: [0.15, 1, 1], ammo: [0.45, 1, 1], weapon: 0.02 },
   airdrop:     { cash: [1, CASH_MIN, CASH_MAX], food: [0.7, 1, 3], water: [0.7, 1, 3], med: [0.8, 1, 2], anti: [0.4, 1, 2], ammo: [1, 2, 4], weapon: 0.9 },
   boss:        { cash: [1, CASH_MIN, CASH_MAX], food: [0.6, 1, 2], water: [0.6, 1, 2], med: [0.8, 1, 2], ammo: [1, 2, 3], weapon: 0.35 },
-  chest:       { cash: [0.7, CASH_MIN, CASH_MAX], food: [0.35, 1, 1], water: [0.35, 1, 1], med: [0.15, 1, 1], anti: [0.08, 1, 1], ammo: [0.5, 1, 2], weapon: 0.04 },
-  trash:       { cash: [0.25, CASH_MIN, CASH_MAX], food: [0.1, 1, 1], water: [0.08, 1, 1], med: [0.02, 1, 1], ammo: [0.12, 1, 1] },
-  dumpster:    { cash: [0.35, CASH_MIN, CASH_MAX], food: [0.18, 1, 1], water: [0.14, 1, 1], med: [0.04, 1, 1], ammo: [0.16, 1, 1] },
-  crate:       { cash: [0.3, CASH_MIN, CASH_MAX], food: [0.2, 1, 1], water: [0.15, 1, 1], ammo: [0.45, 1, 2], weapon: 0.02 },
-  car:         { cash: [0.4, CASH_MIN, CASH_MAX], food: [0.12, 1, 1], water: [0.15, 1, 1], med: [0.1, 1, 1], ammo: [0.35, 1, 1], weapon: 0.03 },
-  "Armário":   { cash: [0.2, CASH_MIN, CASH_MAX], food: [0.25, 1, 1], water: [0.15, 1, 1], med: [0.08, 1, 1], ammo: [0.15, 1, 1] },
-  "Geladeira": { food: [0.5, 1, 1], water: [0.45, 1, 2] },
-  "Armário do banheiro": { cash: [0.08, CASH_MIN, CASH_MAX], med: [0.35, 1, 1], anti: [0.03, 1, 1] },
-  "Cama":      { cash: [0.25, CASH_MIN, CASH_MAX], med: [0.12, 1, 1], ammo: [0.1, 1, 1], weapon: 0.02 },
-  "Estante":   { cash: [0.3, CASH_MIN, CASH_MAX], ammo: [0.2, 1, 1], weapon: 0.03 },
-  "Cômoda":    { cash: [0.3, CASH_MIN, CASH_MAX], med: [0.1, 1, 1], food: [0.1, 1, 1], ammo: [0.15, 1, 1] },
-  "Sofá":      { cash: [0.35, CASH_MIN, CASH_MAX], food: [0.05, 1, 1] },
-  "Prateleira": { food: [0.55, 1, 2], water: [0.45, 1, 2] },
-  "Freezer":   { food: [0.4, 1, 1], water: [0.6, 1, 2] },
-  "Caixa registradora": { cash: [0.9, CASH_MIN, CASH_MAX] },
-  "Prateleira de remédios": { med: [0.55, 1, 2], water: [0.1, 1, 1], anti: [0.2, 1, 1] },
-  "Balcão":    { cash: [0.5, CASH_MIN, CASH_MAX], med: [0.15, 1, 1], ammo: [0.1, 1, 1] },
-  "Armário de armas": { cash: [0.15, CASH_MIN, CASH_MAX], ammo: [0.7, 1, 3], weapon: 0.06 },
-  "Arquivo":   { cash: [0.45, CASH_MIN, CASH_MAX] },
-  "Mesa":      { cash: [0.35, CASH_MIN, CASH_MAX], food: [0.1, 1, 1], ammo: [0.08, 1, 1] },
-  "Vitrine":   { ammo: [0.4, 1, 2], weapon: 0.1 },
-  "Caixa de munição": { ammo: [0.85, 1, 3] },
-  "Maca":      { med: [0.35, 1, 1], anti: [0.1, 1, 1] },
-  "Armário médico": { med: [0.6, 1, 2], anti: [0.25, 1, 1] },
-  "Bancada":   { cash: [0.3, CASH_MIN, CASH_MAX], ammo: [0.2, 1, 1], weapon: 0.03 },
-  // novos: chances iguais ou menores que as dos móveis antigos parecidos, sem arma
-  "Prateleira de parede": { cash: [0.15, CASH_MIN, CASH_MAX], food: [0.2, 1, 1], water: [0.15, 1, 1], med: [0.05, 1, 1] },
-  "Armário de cozinha": { food: [0.35, 1, 1], water: [0.3, 1, 1] },
-  "Criado-mudo": { cash: [0.25, CASH_MIN, CASH_MAX], med: [0.08, 1, 1], ammo: [0.08, 1, 1] },
-  "Guarda-roupa": { cash: [0.2, CASH_MIN, CASH_MAX], med: [0.05, 1, 1], ammo: [0.08, 1, 1] },
-  "Estoque":   { food: [0.4, 1, 1], water: [0.35, 1, 1] },
-  "Prateleira de ferramentas": { cash: [0.15, CASH_MIN, CASH_MAX], ammo: [0.25, 1, 1] },
-  "Armário de suprimentos": { med: [0.35, 1, 1], water: [0.15, 1, 1], anti: [0.2, 1, 1] },
-  // pontos especiais: melhores que os móveis comuns (a raridade das armas segue a cor da região)
-  "Cela":      { cash: [0.25, CASH_MIN, CASH_MAX], food: [0.2, 1, 1], med: [0.08, 1, 1], ammo: [0.2, 1, 1], weapon: 0.03 },
-  "Armário de evidências": { cash: [0.4, CASH_MIN, CASH_MAX], ammo: [0.5, 1, 2], weapon: 0.08 },
-  "Caixa militar": { ammo: [0.8, 2, 3], med: [0.3, 1, 2], anti: [0.1, 1, 1], weapon: 0.1 },
-  "Estoque de suprimentos": { food: [0.6, 1, 2], water: [0.6, 1, 2], med: [0.3, 1, 1], anti: [0.1, 1, 1] },
-  "Beliche":   { cash: [0.3, CASH_MIN, CASH_MAX], med: [0.15, 1, 1], ammo: [0.25, 1, 1], weapon: 0.04 }
 };
 // quais pontos especiais existem em cada região (índice em REGIONS) — 1 de cada
 const LANDMARKS = { 0: ["hospital"], 3: ["bunker"], 4: ["hospital", "bunker"], 5: ["prisao", "bunker"], 6: ["prisao", "bunker", "hospital"], 7: ["bunker"] };
