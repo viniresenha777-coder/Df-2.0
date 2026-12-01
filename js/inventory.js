@@ -174,7 +174,8 @@ function fmEventDropValid(spot) {
   if (!spot) return true;
   const boss = typeof BOSSES !== "undefined" ? BOSSES[spot.bossId] : null;
   if (!boss?.bug && !boss?.natal && !spot.bug) return true;
-  if ((boss?.bug || spot.bug) && typeof fmBugActive === "function" && !fmBugActive()) return false;
+  if ((boss?.bug || spot.bug) && !(typeof fmBugMissionsActive === "function" ? fmBugMissionsActive()
+    : typeof fmBugActive === "function" && fmBugActive())) return false;
   if (boss?.natal && typeof fmNatalActive === "function" && !fmNatalActive()) return false;
   return !spot.bossEncounter || typeof bossLootEncounterValid !== "function" || bossLootEncounterValid(spot.bossEncounter);
 }
@@ -1569,9 +1570,21 @@ function drawSkins() {
 // =====================================================================
 function craftWeapons() { return allMyWeapons().filter((it) => !WDEF[it.id].fists && !WDEF[it.id].passOnly); }
 function craftVests() { return VESTS.map((v, i) => i).filter(i => !VESTS[i].passOnly && save.vestsOwned[i]); }
+function craftRecipeAvailable(recipe) {
+  return !!recipe && (!recipe.bugTier || typeof fmBugMissionsEnabled !== "function" || fmBugMissionsEnabled());
+}
+// Conserva os índices originais: uma receita retirada pelo administrador nunca
+// transforma um Enter/clique pendente em fabricação de outro item.
+function craftRecipeIndexes() { return RECIPES.map((_, i) => i).filter(i => craftRecipeAvailable(RECIPES[i])); }
 function craftKey(k) {
   if (k === "tab") { game.ctab = ((game.ctab || 0) + 1) % 3; game.ccur = 0; game.cstat = 0; return; }
-  const len = game.ctab === 0 ? RECIPES.length : game.ctab === 1 ? craftWeapons().length : craftVests().length;
+  if (game.ctab === 0 && ["w", "arrowup", "s", "arrowdown"].includes(k)) {
+    const indexes = craftRecipeIndexes(), selected = indexes.indexOf(game.ccur);
+    const direction = k === "w" || k === "arrowup" ? -1 : 1;
+    game.ccur = indexes[selected < 0 ? 0 : Math.max(0, Math.min(indexes.length - 1, selected + direction))] ?? 0;
+    return;
+  }
+  const len = game.ctab === 0 ? craftRecipeIndexes().length : game.ctab === 1 ? craftWeapons().length : craftVests().length;
   if (k === "w" || k === "arrowup") game.ccur = Math.max(0, game.ccur - 1);
   else if (k === "s" || k === "arrowdown") game.ccur = Math.max(0, Math.min(len - 1, game.ccur + 1));
   else if (k === "enter") { if (game.ctab === 0) craftRecipe(); else if (game.ctab === 1) upgradeWeapon(); else upgradeVest(); }
@@ -1590,6 +1603,7 @@ function recipeName(r) { return r.implant ? IMP[r.implant].name : r.vest != null
 function craftRecipe(currency = "money") {
   const r = RECIPES[game.ccur], withCredits = currency === "credits";
   if (!r || (withCredits && !r.credits)) return;
+  if (!craftRecipeAvailable(r)) { toast("As missões do evento estão desativadas. Esta receita está indisponível."); return; }
   const cost = withCredits ? r.credits : craftMoney(r.money);
   if (player.level < r.level) { toast(`Precisa do nível ${r.level}`); return; }
   if (r.needVest != null && !save.vestsOwned[r.needVest]) { toast(`Precisa ter a ${VESTS[r.needVest].name} (ela é usada como base)`); return; }
@@ -1734,15 +1748,16 @@ function drawCraft() {
   const px = 600, pw = 320;
   ctx.fillStyle = "rgba(10,14,9,0.32)"; rr(px - 10, 122, pw + 20, 400, 8); ctx.fill();   // painel translúcido (sem fundo preto)
   if (game.ctab === 0) {
-    const RV = 7, roff = Math.max(0, Math.min(RECIPES.length - RV, game.ccur - 3));   // 7 receitas por vez, rola com W/S
-    if (RECIPES.length > RV) txt(`${game.ccur + 1} / ${RECIPES.length}`, 300, 520, 11, "#a9a58f", "center");
-    RECIPES.forEach((r, i) => {
+    const indexes = craftRecipeIndexes(), selected = indexes.indexOf(game.ccur);
+    const RV = 7, roff = Math.max(0, Math.min(indexes.length - RV, Math.max(0, selected) - 3));   // 7 receitas por vez, rola com W/S
+    if (indexes.length > RV) txt(selected < 0 ? "Escolha uma receita" : `${selected + 1} / ${indexes.length}`, 300, 520, 11, "#a9a58f", "center");
+    indexes.forEach((index, i) => {
       if (i < roff || i >= roff + RV) return;
-      const y = 120 + (i - roff) * 56, sel = game.ccur === i, cost = craftMoney(r.money);
+      const r = RECIPES[index], y = 120 + (i - roff) * 56, sel = game.ccur === index, cost = craftMoney(r.money);
       const canPay = game.money >= cost || (r.credits && save.credits >= r.credits);
       const ok = player.level >= r.level && canPay && hasMats(r.mats) && hasImps(r.needImp) && (r.needVest == null || save.vestsOwned[r.needVest]);
       rowBox(40, y, 520, 52, sel, ok ? "#6fae4f" : null);
-      rowClick(40, y, 520, 52, sel, () => { game.ccur = i; }, craftRecipe);
+      rowClick(40, y, 520, 52, sel, () => { game.ccur = index; }, craftRecipe);
       itemSpot(96, y + 26, 56, 24);
       if (r.implant) drawEntryIcon({ type: "implant", im: { id: r.implant } }, 96, y + 26, 0.62);
       else if (r.vest != null) drawVestIcon(r.vest, 96, y + 26, 0.7); else drawWeaponSide(WDEF[r.id], 96, y + 26, 0.36);
@@ -1753,6 +1768,13 @@ function drawCraft() {
       txt(`nível ${r.level}`, 548, y + 40, 11, player.level >= r.level ? "#6fae4f" : "#e05a4a", "right", true);
     });
     const r = RECIPES[game.ccur];
+    if (!craftRecipeAvailable(r)) {
+      txt("Receita indisponível", px, 180, 18, "#ffd96a", "left", true, pw);
+      txt("As missões do evento estão desativadas.", px, 212, 13, "#e5e0c8", "left", false, pw);
+      txt("Escolha outra receita na lista.", px, 237, 13, "#a9a58f", "left", false, pw);
+      hint("W/S escolhe · Tab troca de aba · E ou Esc fecha");
+      return;
+    }
     if (r.implant) {
       if (r.bugTier) drawBugImplantRecipe(r, px, pw);
       else {

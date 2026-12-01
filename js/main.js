@@ -631,7 +631,7 @@ fmBugs.start(); // botão "Reportar bug" (F8) e entrega das recompensas
 fmPagamento.start(); // entrega dos créditos comprados (Pix/cartão)
 fmGifts.start(); // correio: entrega presentes do ADM quando o jogo está pronto
 fmWorld.start(); // consulta relógio oficial do servidor Supabase
-fmEventoBug.start(); // consulta a janela de 48 horas compartilhada por todos
+fmEventoBug.start(); // carrega calendário, missão e bônus compartilhados por todos
 if (save.name) fmSocial.start(); // publica posição somente após autenticação e nome definitivo
 if (save.name) fmChat.start();   // chat global
 // rodando pelo servidor local instalado: avisa que o jogo está aberto (o servidor fecha sozinho quando você sai)

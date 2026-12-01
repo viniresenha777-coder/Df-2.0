@@ -31,6 +31,11 @@ function menuKey(k) {
   // Bloqueia fechar a Clínica sem resolver a confirmação de venda/descarte.
   if (game.menu === "clinic" && game.implantConfirm) { clinicConfirmKey(k); return; }
   if (game.menu === "admin") { if (!canUseAdmin()) { game.menu = null; game.input = null; return; } adminKey(k); return; }
+  if (game.menu === "evento_bug" && ["escape", "e", "b"].includes(k)) {
+    game.menu = game.admBugPreview && canUseAdmin() ? "admin" : null;
+    game.admBugPreview = false;
+    return;
+  }
   if (game.menu === "name") { nameKey(k); return; }
   if (game.menu === "friends") { friendsKey(k); return; }
   if (game.menu === "inspectPlayer") { if (k === "escape") closePlayerInspection(); return; }
@@ -82,11 +87,14 @@ function inputKey(k) {
     else withdraw(a);
     return;
   }
-  if (k === "backspace") { inp.text = inp.text.slice(0, -1); return; }
+  if (k === "backspace") { inp.text = inp.replace ? "" : inp.text.slice(0, -1); inp.replace = false; return; }
+  if (k === "delete" && inp.mode === "admText") { inp.text = ""; inp.replace = false; return; }
   if (inp.mode === "admText") {
     const raw = game.rawKey || "";
-    if (raw.length === 1 && /[\p{L}\p{N} _.-]/u.test(raw) && inp.text.length < 40)
+    if (raw.length === 1 && (inp.accept || /[\p{L}\p{N} _.-]/u).test(raw) && (inp.replace || inp.text.length < (inp.maxLength || 40))) {
+      if (inp.replace) { inp.text = ""; inp.replace = false; }
       inp.text += raw;
+    }
   } else if (inp.mode === "adm" && k === "-" && !inp.text) inp.text = "-";
   else if (/^[0-9]$/.test(k) && inp.text.length < 9) inp.text += k;
 }
@@ -1150,7 +1158,11 @@ function toggleAdmin() {
   game.admGift = game.admGift || { name: "", type: "dinheiro", qty: 1000, itemIndex: 0, busy: false };
 }
 function admAsk(label, fn) { if (!canUseAdmin()) return; game.input = { mode: "adm", text: "", label, fn }; }
-function admAskText(label, fn) { if (!canUseAdmin()) return; game.input = { mode: "admText", text: "", label, fn }; }
+function admAskText(label, fn, options = {}) {
+  if (!canUseAdmin()) return;
+  game.input = { mode: "admText", text: options.value ?? "", label, fn, replace: options.value != null,
+    maxLength: options.maxLength || 40, accept: options.accept, hint: options.hint };
+}
 const ADM_GIFT_TYPES = ["dinheiro", "vip", "creditos", "arma", "implante", "colete", "roupa", "mochila", "material", "municao", "suprimento"];
 const ADM_GIFT_LABEL = { dinheiro: "Dinheiro", vip: "VIP temporário", creditos: "Créditos", arma: "Arma", implante: "Implante",
   colete: "Colete", roupa: "Roupa", mochila: "Mochila", material: "Material", municao: "Munição", suprimento: "Suprimento (comida, água, remédio)" };
@@ -1471,8 +1483,9 @@ function admRows() {
 }
 function adminKey(k) {
   if (!canUseAdmin()) { game.menu = null; game.input = null; return; }
+  if (k === "escape" && ADM_TABS[game.at] === "Evento Bug" && game.admBugTheme) { game.admBugTheme = null; game.ac = 0; return; }
   if (k === "escape" || k === "f2") { game.menu = null; return; }
-  if (k === "tab") { game.at = (game.at + 1) % ADM_TABS.length; game.ac = 0; return; }
+  if (k === "tab") { game.at = (game.at + 1) % ADM_TABS.length; game.ac = 0; game.admBugTheme = null; return; }
   const rows = admRows();
   game.ac = Math.max(0, Math.min(rows.length - 1, game.ac));
   const r = rows[game.ac];
@@ -2252,26 +2265,28 @@ function drawAdmin() {
     ctx.fillStyle = game.at === i ? "rgba(212,175,55,0.16)" : "rgba(0,0,0,0)";
     ctx.fillRect(x, 55, w, 34);
     txt(t, x + w / 2, 78, 14, game.at === i ? "#ffd96a" : "#a9a58f", "center", true, w - 5);
-    regClick(x, 55, w, 34, () => { game.at = i; game.ac = 0; game.input = null; });
+    regClick(x, 55, w, 34, () => { game.at = i; game.ac = 0; game.input = null; game.admBugTheme = null; });
   });
   ctx.fillStyle = "#3d3b30"; ctx.fillRect(40, 90, 880, 1);
   const vis = 14, off = Math.max(0, Math.min(rows.length - vis, game.ac - 6));
   rows.slice(off, off + vis).forEach((r, j) => {
     const y = 100 + j * 28, sel = off + j === game.ac, on = r.on ? r.on() : null;
     rowBox(60, y, 840, 25, sel);
-    txt(r.label, 74, y + 17, 14, "#e5e0c8", "left", false, 560);
-    txt(r.val(), 886, y + 17, 14, on === true ? "#6fae4f" : "#ffd96a", "right", true);
+    txt(r.label, 74, y + 17, 14, "#e5e0c8", "left", false, r.labelWidth || 560);
+    txt(r.val(), 886, y + 17, 14, on === true ? "#6fae4f" : "#ffd96a", "right", true, r.valueWidth);
     regClick(60, y, 840, 25, () => { game.ac = off + j; r.act(1,"enter"); });
   });
   if (rows.length > vis) txt(`${game.ac + 1}/${rows.length} · use W/S para rolar`, W / 2, 506, 12, "#a9a58f", "center");
   if (game.at === 3) drawGiftHistory(100 + Math.min(vis, rows.length) * 28);
-  hint("CLIQUE nas abas e opções · W/S seleciona · A/D muda valor · Enter confirma · F2/Esc fecha");
+  hint(ADM_TABS[game.at] === "Evento Bug" ? (game.admBugTheme ? "CLIQUE ou Enter para editar · W/S rola · Esc volta · cada alteração é salva"
+    : "CLIQUE ou Enter para editar · cada alteração é salva e aplicada para todos · F2/Esc fecha")
+    : "CLIQUE nas abas e opções · W/S seleciona · A/D muda valor · Enter confirma · F2/Esc fecha");
   if (game.msgT > 0) txt(game.msg, W / 2, 536, 16, "#ffd96a", "center", true);
   if (game.input && (game.input.mode === "adm" || game.input.mode === "admText")) {
     ctx.fillStyle = "rgba(0,0,0,0.96)"; rr(220, 200, 520, 170, 10); ctx.fill();
     ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 2; ctx.stroke();
-    txt(game.input.label, W / 2, 240, 20, "#e5e0c8", "center", true);
+    txt(game.input.label, W / 2, 240, 20, "#e5e0c8", "center", true, 490);
     txt(`${game.input.text || ""}${Math.floor(performance.now() / 500) % 2 ? "|" : ""}`, W / 2, 300, game.input.mode === "admText" ? 23 : 36, "#e5e0c8", "center", true, 490);
-    txt(game.input.mode === "admText" ? "Digite o texto solicitado · Enter confirma · Esc cancela" : "Digite um número · Enter confirma · Esc cancela", W / 2, 345, 14, "#a9a58f", "center");
+    txt(game.input.hint || (game.input.mode === "admText" ? "Digite o texto solicitado · Enter confirma · Esc cancela" : "Digite um número · Enter confirma · Esc cancela"), W / 2, 345, 14, "#a9a58f", "center", false, 490);
   }
 }

@@ -209,7 +209,8 @@ function explode(x, y, r, dmg) {
 }
 function isHolidayEnemy(z) { return z.bossId === "santa_natal" || z.type === "alce_natal" || !!BOSSES[z.bossId]?.bug; }
 function holidayEnemyActive(z) {
-  if (BOSSES[z.bossId]?.bug) return typeof fmBugActive === "function" && fmBugActive();
+  if (BOSSES[z.bossId]?.bug) return typeof fmBugMissionsActive === "function" ? fmBugMissionsActive()
+    : typeof fmBugActive === "function" && fmBugActive();
   if (z.bossId === "santa_natal" || z.type === "alce_natal")
     return typeof fmNatalActive === "function" ? fmNatalActive() : EVENTO_NATAL.ativo;
   return true;

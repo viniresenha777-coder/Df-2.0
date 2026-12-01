@@ -2,18 +2,23 @@
 
 ## Operação
 
-O evento reúne os três temas durante **48 horas globais**. O prazo vem da agenda compartilhada em `public.fm_evento_bug`, consultada pelo jogo a cada 15 segundos. Início e fim já conhecidos são aplicados pelo relógio comum sem depender da próxima consulta. Entrar no jogo não reinicia a contagem.
+O evento reúne os três temas com duração global **inicial de 48 horas**, editável de 1 minuto a 30 dias. Calendário, nomes, percentuais e a opção de missão vêm de `public.fm_evento_bug`. O jogo recebe alterações pelo Realtime e também consulta a configuração a cada 15 segundos. Início e fim já conhecidos são aplicados pelo relógio comum sem depender da próxima consulta. Entrar no jogo não reinicia a contagem.
 
 No painel de administrador (**F2 → Evento Bug**):
 
-1. Use **Ver bônus, chefes e implante** para conferir a tela pública.
-2. Escolha **Iniciar Evento Bug agora** ou **Agendar início**.
-3. Para agendar, informe `DD/MM/AAAA HH:mm`, no horário de Brasília.
-4. O encerramento é calculado automaticamente, exatamente 48 horas depois. **Encerrar evento** permite antecipar o fim.
+1. Clique em **Início** ou **Encerramento** para digitar `DD/MM/AAAA HH:mm`, no horário de Brasília. Os caracteres `/` e `:` são aceitos.
+2. Clique em **Duração global** para informar horas; frações são convertidas para minutos. Alterar início ou duração recalcula o encerramento. Alterar encerramento recalcula a duração.
+3. Use **Estado do evento** para ligar ou desligar. Sem uma agenda futura válida, ligar oferece iniciar agora; com uma agenda válida, usa o período configurado.
+4. **Nome do evento** altera o título. **Editar bônus** abre cada tema, com seu nome, seis percentuais e os nomes exibidos de cada atributo. Armas e coletes têm percentuais independentes.
+5. **Tem missão?** alterna entre **SIM** e **NÃO**. A opção controla os quatro chefes novos, seus materiais e as duas receitas do Ovo do Pesadelo.
+6. **Zerar todos os bônus do evento** grava os 18 percentuais como zero. Cada tema também tem seu próprio botão para zerar.
+7. **Ver como aparece no jogo** abre a tela pública; Esc retorna ao painel.
+
+Cada edição é salva e aplicada após confirmação do servidor. Jogadores conectados recebem a mudança automaticamente, sem precisar entrar novamente; a consulta periódica cobre falhas do canal Realtime. Os campos começam preenchidos: digitar substitui o valor, Enter salva e Esc cancela. Percentuais aceitam vírgula ou ponto e até duas casas decimais. A revisão enviada ao servidor impede sobrescrever silenciosamente a alteração de outro administrador.
 
 A migração cria uma agenda inativa, sem data. Ela não inicia o evento. Antes da primeira edição, o Natal existente continua após o carregamento bem-sucedido da agenda. Depois da primeira abertura do Bug, o Natal segue a mesma janela dos demais temas e não é reativado entre futuras edições. Sem uma primeira agenda válida, os bônus sazonais ficam suspensos; uma falha posterior de rede conserva o prazo conhecido, sem estendê-lo.
 
-## Bônus
+## Bônus iniciais, editáveis no painel
 
 | Atributo | Natal | Halloween | Páscoa | Total durante o Bug |
 |---|---:|---:|---:|---:|
@@ -24,7 +29,15 @@ A migração cria uma agenda inativa, sem data. Ela não inicia o evento. Antes 
 | Lugares com saque | +30% | +20% | +30% | +80% |
 | Redução do dano recebido | +10% | — | +10% | +20% |
 
-Os bônus entram no recálculo de atributos uma única vez. Os limites e outras regras existentes de combate e saque continuam a ser aplicados. O Natal antigo não é somado uma segunda vez.
+Os bônus entram no recálculo de atributos uma única vez. **0% é um valor real**, sem restauração automática do padrão, inclusive para o Natal legado antes da primeira edição do Bug. Zerar remove apenas os bônus sazonais; atributos de profissão, equipamentos e implantes continuam seguindo suas próprias regras.
+
+Nomes e rótulos são apresentação; os atributos internos continuam sendo experiência, armas, coletes, dinheiro, lugares com saque e redução de dano. Os limites e outras regras existentes de combate e saque continuam a ser aplicados. O Natal antigo não é somado uma segunda vez. Limites de configuração por tema: 0–1000% para experiência/armas/coletes/dinheiro, 0–100% para lugares com saque e 0–95% para redução de dano.
+
+### Tem missão?
+
+Com **SIM**, os quatro chefes e seus drops aparecem durante a janela ativa, e as receitas ficam disponíveis. Com **NÃO**, a seção do implante/chefes/receita é ocultada, os quatro chefes e seus corpos saem do mapa e novos saques/fabricações são bloqueados. Uma ação atrasada de combate ou de rede também não entrega recompensa.
+
+Os bônus sazonais são independentes dessa opção. Itens já recebidos e efeitos de implantes já possuídos permanecem. O conteúdo próprio do Natal legado mantém as regras existentes.
 
 ## Chefes e drops
 
@@ -33,7 +46,7 @@ Os bônus entram no recálculo de atributos uma única vez. Os limites e outras 
 | Páscoa | Wendigo da Páscoa; Hollowhop | Pumpkin Head | 25% |
 | Halloween | Happy Halloween; Caixão Assombrado | Horror Cup | 25% |
 
-Há um exemplar de cada tipo por cor, em células separadas dos chefes normais e natalinos: **36 chefes adicionais** no mapa de nove regiões. Eles acompanham o ciclo global existente de 20 minutos; a ativação ou o término do evento também atualiza o mapa imediatamente.
+Com a missão habilitada e o evento ativo, há um exemplar de cada tipo por cor, em células separadas dos chefes normais e natalinos: **36 chefes adicionais** no mapa de nove regiões. Eles acompanham o ciclo global existente de 20 minutos; a ativação, o término e a mudança de **Tem missão?** também atualizam o mapa imediatamente.
 
 Cada corpo elegível oferece um sorteio fixo de 25% para **uma unidade** do material. Nos outros 75%, oferece uma arma ou um colete da região. VIP, sorte e bônus de loot não aumentam a chance dos materiais do evento. O resultado preparado fica reservado no save do jogador para aquele encontro; reconectar ou reencontrar o mesmo corpo não oferece outro sorteio. O implante é fabricado, não cai diretamente dos chefes.
 
@@ -72,7 +85,7 @@ Categoria **Especial**, cor vermelha. A versão inicial tem metade de todos os a
 | Pumpkin Head da mesma faixa | 5 |
 | Moedas | 2.000.000 |
 
-O custo é o mesmo nas duas versões, antes dos descontos normais da oficina. A receita continua disponível depois do evento para quem guardou os materiais.
+O custo é o mesmo nas duas versões, antes dos descontos normais da oficina. Com **Tem missão? = SIM**, a receita continua disponível depois do evento para quem guardou os materiais. Com **NÃO**, as duas receitas ficam ocultas e não consomem recursos nem por clique/Enter pendente.
 
 Só é permitido **um Ovo do Pesadelo equipado por vez**, incluindo cópias da mesma versão. Instalação, presets, recálculo, carregamento e salvamento validam essa família. Ao corrigir um save inconsistente, o jogo conserva os exemplares excedentes na bolsa, baú ou fila de recuperação persistida. O banco também rejeita saves com mais de um Ovo instalado, sem remover os itens guardados.
 
@@ -90,18 +103,37 @@ Os ícones dos materiais têm identificação I/II e nomes distintos para evitar
 ## Validação
 
 ```sh
-node --test tests/evento-bug-calendar.cjs tests/evento-bug-bosses.cjs tests/evento-bug-implants.cjs tests/loot-balance.cjs tests/boss-armor.cjs
+node --test tests/evento-bug-calendar.cjs tests/evento-bug-config.cjs tests/evento-bug-missions.cjs tests/evento-bug-bosses.cjs tests/evento-bug-implants.cjs tests/loot-balance.cjs tests/boss-armor.cjs
 ```
 
 Os testes novos cobrem fronteiras de início/fim, soma única dos bônus, falha de consulta, agendamento de outra edição, 36 spawns, dificuldade regional, chance de 25%, sorteio reservado, expiração, golpes, sincronização, seleção de quadros, probabilidades dos novos atributos, receitas, incompatibilidade e preservação dos itens em saves.
 
-Resultado: **32 testes novos aprovados**. Na suíte anterior, os mesmos 44 casos foram executados no commit-base `4ac2273c3d65801c014be3137684cc516c92a9a0` e nesta alteração: **26 aprovados e 18 falhas preexistentes** nas duas versões, com nomes e causas idênticos. Essas falhas incluem mocks incompletos e expectativas antigas; os casos interrompidos não oferecem cobertura completa. Não foram alterados os testes antigos para ocultar essas falhas.
+Na implantação inicial, **32 testes novos foram aprovados**. Na suíte anterior, os mesmos 44 casos foram executados no commit-base `4ac2273c3d65801c014be3137684cc516c92a9a0` e na implantação inicial: **26 aprovados e 18 falhas preexistentes** nas duas versões, com nomes e causas idênticos. Essas falhas incluem mocks incompletos e expectativas antigas; os casos interrompidos não oferecem cobertura completa. Não foram alterados os testes antigos para ocultar essas falhas.
 
 A tela do evento, as duas receitas, os controles administrativos, o modal de agenda, os ícones e os quatro chefes foram renderizados com as funções reais em Canvas e inspecionados visualmente. O bundle compilado passou pela inicialização e pelo primeiro quadro em VM com DOM/Canvas e serviços isolados, sem erros de referência ou console. Não houve sessão completa de jogo em navegador durante essa validação.
 
-Migração: `supabase/migrations/20261201074953_evento_bug_48h.sql`. O servidor foi verificado com a agenda inativa, sete casos de compatibilidade de slots, permissões de leitura/validação, RLS contra atualização sem administrador e rejeição de duração diferente de 48 horas. Os testes de escrita da agenda foram transacionais e revertidos.
+Migração inicial: `supabase/migrations/20261201074953_evento_bug_48h.sql`. O servidor foi verificado com a agenda inativa, sete casos de compatibilidade de slots, permissões de leitura/validação, RLS contra atualização sem administrador e a duração fixa então vigente. Os testes de escrita da agenda foram transacionais e revertidos.
 
-## Arquivos alterados ou adicionados
+A atualização `supabase/migrations/20261201082634_evento_bug_configuravel.sql` permite os controles descritos acima. As duas migrações completas passaram por PostgreSQL isolado: **17 cenários**, incluindo permissões, zeros, decimais, revisão concorrente, calendário, Natal legado e compatibilidade. `tests/evento-bug-settings.sql` contém **23 verificações somente de leitura** para conferir o servidor após a aplicação. A atualização não inicia o evento nem modifica os percentuais atuais por conta própria.
+
+Os testes de configuração usam o recálculo real de atributos e cobrem atualizações remotas, falha de gravação, resposta antiga em voo, valores zero, nomes, teclado e missão desativada.
+
+Resultado da atualização dos controles: **73 testes aprovados** no comando acima (58 de evento e 15 de saque/armadura). Dez telas reais de Canvas foram inspecionadas, incluindo percentuais zerados, missão desativada, nomes longos e entradas de data/decimal. O bundle recompilado inicializou e desenhou o primeiro quadro sem erros em VM com serviços isolados.
+
+### Arquivos da atualização dos controles
+
+São 15 arquivos em relação à implantação inicial:
+
+| Grupo | Arquivos |
+|---|---|
+| Configuração e painel | `js/evento_bug.js`, `js/menus.js`, `js/main.js` |
+| Missão no jogo | `js/world.js`, `js/combat.js`, `js/interact.js`, `js/inventory.js` |
+| Pacote publicado | `index.html`, `js/jogo.min.js` |
+| Banco de dados | `supabase/migrations/20261201082634_evento_bug_configuravel.sql` |
+| Testes | `tests/evento-bug-calendar.cjs`, `tests/evento-bug-config.cjs`, `tests/evento-bug-missions.cjs`, `tests/evento-bug-settings.sql` |
+| Documentação | `EVENTO-BUG.md` |
+
+## Arquivos da implantação inicial
 
 Total: **38 arquivos** em relação ao commit-base.
 

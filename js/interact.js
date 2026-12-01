@@ -282,7 +282,8 @@ function upgrades(n) { const up = {}; for (let i = 0; i < n; i++) { const s = pi
 const SANTA_GORRO_CHANCE = 0.35;
 const BUG_BOSS_MATERIAL_CHANCE = 0.25;
 function bugBossLoot(id, zone) {
-  if (typeof fmBugActive !== "function" || !fmBugActive()) return [];
+  if (!(typeof fmBugMissionsActive === "function" ? fmBugMissionsActive()
+    : typeof fmBugActive === "function" && fmBugActive())) return [];
   // Uma única chance fixa por encontro elegível, independente de VIP/implantes.
   if (Math.random() < BUG_BOSS_MATERIAL_CHANCE)
     return [{ type: "mat", id: fmBugDropId(id, zone), amt: 1 }];
@@ -419,7 +420,8 @@ function spotLootPrepared(spot, interior = null) {
       SAFE_KINDS.includes(spot.kind) ||
       spot.kind === "door" || spot.kind === "decor" || spot.kind === "exit") return [];
   const bugBoss = spot.table === "boss" && BOSSES[spot.bossId]?.bug;
-  if (bugBoss && (!spot.bossEncounter || typeof fmBugActive !== "function" || !fmBugActive())) return [];
+  if (bugBoss && (!spot.bossEncounter || !(typeof fmBugMissionsActive === "function" ? fmBugMissionsActive()
+    : typeof fmBugActive === "function" && fmBugActive()))) return [];
   if ((spot.table === "natal" || spot.table === "alce_natal" || BOSSES[spot.bossId]?.natal) &&
       typeof fmNatalActive === "function" && !fmNatalActive()) return [];
   if (spot.bossEncounter) {

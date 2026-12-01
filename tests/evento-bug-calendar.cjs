@@ -17,10 +17,11 @@ function client(initial = null) {
       return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: state.row, error: state.error }) }) }) };
     },
     async rpc(name, args) {
-      assert.equal(name, 'fm_evento_bug_configurar');
+      assert.equal(name, 'fm_evento_bug_editar');
       state.rpcCalls.push(args);
       if (state.error) return { data: null, error: state.error };
-      state.row = args.p_ativo ? row(Date.parse(args.p_inicio)) : { ...state.row, ativo: false };
+      const changes = args.p_alteracoes;
+      state.row = changes.inicio ? { ...row(Date.parse(changes.inicio)), ...changes } : { ...state.row, ...changes };
       return { data: state.row, error: null };
     }
   };

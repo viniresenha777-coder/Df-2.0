@@ -48,7 +48,8 @@ function bossNow() { return typeof fmWorld !== "undefined" && fmWorld.nowMs ? fm
 function bossEventActive(id, now = bossNow()) {
   const boss = BOSSES[id];
   if (!boss) return false;
-  if (boss.bug) return typeof fmBugActive === "function" && fmBugActive(now);
+  if (boss.bug) return typeof fmBugMissionsActive === "function" ? fmBugMissionsActive(now)
+    : typeof fmBugActive === "function" && fmBugActive(now);
   if (boss.natal) return typeof fmNatalActive === "function" ? fmNatalActive(now) : EVENTO_NATAL.ativo;
   return true;
 }
@@ -56,9 +57,10 @@ function syncBossSchedule(now = bossNow()) {
   if (!MAP) return;
   const cycle = Math.floor(now / BOSS_CYCLE_MS);
   const natalActive = bossEventActive("santa_natal", now);
-  const bugActive = typeof fmBugActive === "function" && fmBugActive(now);
+  const bugActive = typeof fmBugMissionsActive === "function" ? fmBugMissionsActive(now)
+    : typeof fmBugActive === "function" && fmBugActive(now);
   const scheduleKey = `${cycle}:${Number(natalActive)}:${Number(bugActive)}`;
-  // Início e término do evento valem imediatamente, mesmo no meio de um ciclo.
+  // Início, término e alteração de "Tem missão?" valem mesmo no meio de um ciclo.
   if (MAP.bossScheduleKey === scheduleKey) return;
   const cells = allCells(), assigned = new Map(), home = OUTPOSTS[0];
   const freeByTier = REGIONS.map((_, tier) => cells.filter(c => c.tier === tier && c.op == null));
