@@ -946,7 +946,7 @@ function fmStashStore(at) {
   else { fmStashSave(); toast(message); }
 }
 function fmStashWithdraw(index) {
-  if (game.fieldShelter && fieldShelterActive()) return;
+  if (fieldShelterActive() && (game.updateSaving || !fieldShelterClear(game.inside))) return;
   index = Number.isInteger(index) ? index : game.vcur | 0;
   const slots = fmVaultLayout(), stored = slots[index];
   if (!stored) {
@@ -1006,6 +1006,10 @@ function fmStashWithdraw(index) {
     player.reserve[obj.id] = (player.reserve[obj.id] || 0) + obj.qty;
     player.tokenAmmo[obj.id] = (player.tokenAmmo[obj.id] || 0) + Math.min(obj.qty, obj.tokenQty || 0);
   } else if (obj.kind === "implant") {
+    if (player.bag.length >= BAG_MAX) {
+      toast("Mochila de implantes cheia.");
+      return;
+    }
     const im = { ...obj };
     delete im.kind;
     player.bag.push(im);
@@ -1045,8 +1049,9 @@ function fmStashWithdraw(index) {
   save.vault.splice(save.vault.indexOf(stored), 1);
   game.vside = 1;
   game.vcur = index;
-  fmStashSave();
-  toast("Retirado: " + name);
+  const message = "Retirado: " + name;
+  if (fieldShelterActive()) fieldShelterCheckpoint("retirada do baú pelo abrigo", message);
+  else { fmStashSave(); toast(message); }
 }
 function vaultMove() {
   if (game.vside === 1) fmStashWithdraw(game.vcur);
@@ -1062,7 +1067,6 @@ function stashKey(key) {
     return;
   }
   if (key === "tab") {
-    if (game.fieldShelter && fieldShelterActive()) return;
     game.vside = game.vside === 0 ? 1 : 0;
     return;
   }
@@ -1157,7 +1161,7 @@ function fmStashCellAt(x, y) {
 }
 function fmStashMouseDown(x, y) {
   const source = fmStashCellAt(x, y);
-  if (!source?.entry?.item || (source.side === 1 && game.fieldShelter && fieldShelterActive())) return false;
+  if (!source?.entry?.item) return false;
   game.fmStashDrag = { source, x0: x, y0: y, moved: false };
   return true;
 }
@@ -1166,7 +1170,7 @@ function fmStashMouseMove(x, y) {
   if (drag && !drag.moved && Math.hypot(x - drag.x0, y - drag.y0) > 5) drag.moved = true;
 }
 function fmStashDropAllowed(source, side, index) {
-  if (game.fieldShelter && fieldShelterActive()) return source.side === 0 && side === 1;
+  if (fieldShelterActive()) return source.side !== side;
   return source.side !== side || (side === 1 && source.index !== index);
 }
 function fmStashMouseUp(x, y) {
@@ -1210,7 +1214,6 @@ function fmDrawStashDrag({ entry, w, h }) {
 }
 function fmStashSelect(side, index) {
   const cur = game.fmVaultSelection;
-  if (game.fieldShelter && fieldShelterActive() && side === 1 && cur?.side !== 0) return;
   if (side === 1 && index >= fmVaultCapacity()) {
     toast("Essa fileira ainda está bloqueada.");
     return;
@@ -1218,7 +1221,7 @@ function fmStashSelect(side, index) {
   if (side === 0 && index >= fmStashInventoryCapacity()) return;
   const slots = side === 1 ? fmVaultLayout() : null;
   const valid = side === 0 ? fmStashEntries()[index] : slots[index];
-  if (cur?.side === 1 && side === 1 && cur.idx !== index && slots[cur.idx]) {
+  if (!fieldShelterActive() && cur?.side === 1 && side === 1 && cur.idx !== index && slots[cur.idx]) {
     const source = slots[cur.idx];
     if (fmSameAmmoStack(source, slots[index])) {
       if (slots[index].qty >= AMMO_STACK) {
@@ -1278,7 +1281,7 @@ function drawItemTooltip(title) {
   txt(title, x + 9, y + 20, 12, "#f7d98b", "left", true, w - 18);
 }
 function drawStash() {
-  const depositsOnly = fieldShelterActive();
+  const atShelter = fieldShelterActive();
   const vault = fmVaultLayout(),
     cap = fmVaultCapacity(),
     rows = fmVaultRows(),
@@ -1288,7 +1291,7 @@ function drawStash() {
   const dragged = game.fmStashDrag?.moved ? game.fmStashDrag.source : null;
   const inventoryCapacity = fmStashInventoryCapacity();
   const excess = Math.max(0, list.length - inventoryCapacity);
-  menuFrame("BAÚ DA BASE", depositsOnly ? "Abrigo de Campo · Arraste do inventário para guardar" : "Arraste para mover, trocar ou transferir · Clique para selecionar");
+  menuFrame("BAÚ DA BASE", atShelter ? "Abrigo de Campo · Selecione ou arraste para guardar e retirar" : "Arraste para mover, trocar ou transferir · Clique para selecionar");
   ctx.fillStyle = "rgba(10,11,9,.72)";
   rr(99, 110, 766, 307, 6);
   ctx.fill();
@@ -1298,7 +1301,7 @@ function drawStash() {
   txt("ARMAZENAMENTO", 110, 82, 17, "#b9362d", "left", true);
   txt("Página " + (game.vpage + 1) + " / 10", 848, 82, 13, "#ffe2a2", "right", true);
   const price = rows < 25 ? 10000 : 50000;
-  if (!depositsOnly && rows < 50) btn(385, 82, 260, 26, "Liberar +8 slots · $" + price.toLocaleString("pt-BR"), fmVaultBuy, true);
+  if (!atShelter && rows < 50) btn(385, 82, 260, 26, "Liberar +8 slots · $" + price.toLocaleString("pt-BR"), fmVaultBuy, true);
   else if (rows === 50) txt("400 espaços liberados", 468, 99, 13, "#9fe6a1", "center", true);
   txt("Ocupação " + save.vault.length + "/" + cap, 120, 103, 11, "#c6bca7", "left", true);
   btn(38, 250, 44, 38, "◀", () => {
@@ -1346,7 +1349,7 @@ function drawStash() {
     }
     if (disabled) {
       txt(
-        !depositsOnly && rowIndex === rows ? "LIBERAR: $" + price.toLocaleString("pt-BR") : "FILEIRA BLOQUEADA",
+        !atShelter && rowIndex === rows ? "LIBERAR: $" + price.toLocaleString("pt-BR") : "FILEIRA BLOQUEADA",
         485,
         y + 30,
         12,
@@ -1429,7 +1432,7 @@ function drawStash() {
     },
     true,
   );
-  if (!depositsOnly) btn(
+  btn(
     815,
     553,
     116,

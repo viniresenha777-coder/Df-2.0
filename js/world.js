@@ -665,6 +665,8 @@ function gotoCell(cell, pos) {
   world = cell.w;
   cell.visited = true;
   game.inside = null;
+  game.fieldSeal = null;
+  game.fieldShelter = null;
   const p = typeof pos === "function" ? pos(world) : pos;
   player.x = p.x; player.y = p.y;
   if (!walkable(player.x, player.y, player.r)) {

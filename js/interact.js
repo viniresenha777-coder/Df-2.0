@@ -619,7 +619,7 @@ function stairs(h, lvl, dir, iw, ih) {
                       : up ? `subir para o ${to}º andar` : to === 0 ? "descer para o térreo" : `descer para o ${to}º andar`;
   return { x: up ? iw - 170 : 64, y: Math.round(ih / 2 - 31), w: 104, h: 62, kind: "stairs", dir, name: "Escada", label, opened: false, items: [] };
 }
-function makeLevel(h, lvl) {
+function makeLevel(h, lvl, cleared = false) {
   const sc = buildingScale(h), iw = Math.round(W * sc[0]), ih = Math.round(H * sc[1]), floors = buildingFloors(h);
   h.iw = iw; h.ih = ih;
   const list = [];
@@ -629,7 +629,7 @@ function makeLevel(h, lvl) {
   // O estado de saque é restaurado por refreshInteriorLoot após montar o andar.
   const L = { iw, ih, interior: list, zombies: [], corpses: [], decals: [], rug: h.rug, rooms: h.rooms };
   const chance = h.def.zchance * (lvl > 0 && !h.landmark ? 0.8 : 1);
-  if (Math.random() < chance) {
+  if (!cleared && Math.random() < chance) {
     const area = Math.sqrt((iw * ih) / (W * H));
     const base = h.landmark ? 2 + Math.floor(Math.random() * (2 + h.row / 5)) : 1 + Math.floor(Math.random() * Math.min(4, 1 + h.row / 3));
     const n = Math.round(base * area * (h.landmark ? 1 + lvl * 0.15 : 1));
@@ -741,6 +741,7 @@ function changeFloor(dir) {
   if (game.escort) { game.escort.x = player.x + 20; game.escort.y = player.y + 20; }
   sfx.door();
   toast(`${h.name} · ${floorName(h, nl)}${nl === buildingFloors(h) - 1 ? " (último)" : ""}`);
+  checkpoint("troca de andar");
 }
 
 function makeBaseInterior() {
@@ -764,6 +765,32 @@ function interiorSpot(list, iw, ih) {
   return { x: W / 2, y: 140 };
 }
 function doorFront(b) { return { x: b.door.x + b.door.w / 2, y: b.facing === "up" ? b.y - 26 : b.y + b.h + 26 }; }
+
+function restoreInteriorPosition(interior) {
+  const h = Number.isInteger(interior.outpost) ? world.outposts[interior.outpost] :
+    world.buildings.find(b => b.enter && !b.safe && b.type === interior.type &&
+      b.x === interior.buildingX && b.y === interior.buildingY);
+  if (!h || !Number.isInteger(interior.floor) || interior.floor < 0 || interior.floor >= buildingFloors(h)) return;
+  const sealed = interior.sealed === true && h.type === "casa" && !h.safe;
+  const floor = interior.floor;
+  h.levels ??= [];
+  if (sealed) {
+    for (let i = 0; i < buildingFloors(h); i++) h.levels[i] = makeLevel(h, i, true);
+  } else {
+    h.levels[0] ??= h.safe ?
+      { iw: W, ih: H, interior: makeBaseInterior(), zombies: [], corpses: [], decals: [], rug: null } : makeLevel(h, 0);
+    h.levels[floor] ??= makeLevel(h, floor);
+    placeSurvivor(h);
+  }
+  mountLevel(h, floor);
+  game.exitPos = { x: player.x, y: player.y };
+  game.inside = h;
+  game.hub = !!h.safe;
+  game.fieldShelter = sealed ? h : null;
+  refreshInteriorLoot(h, floor);
+  player.x = Number.isFinite(interior.x) ? clamp(interior.x, 56, h.iw - 56) : h.iw / 2;
+  player.y = Number.isFinite(interior.y) ? clamp(interior.y, 56, h.ih - 56) : h.ih - 120;
+}
 
 function enterHouse(h) {
   scatterDoorChasers(h);

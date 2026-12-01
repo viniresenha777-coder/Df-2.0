@@ -1489,7 +1489,8 @@ function menuFrame(title, sub, bg) { uiFrame(title, sub, bg); }
 function rowBox(x, y, w, h, sel, accent) { uiRow(x, y, w, h, sel, accent); }
 function hint(t) { txt(t, W / 2, H - 24, 13, "#a9a58f", "center"); }
 function menuToast() {
-  if (game.msgT > 0) txt(game.msg, W / 2, H - 50, 17, "#ffd96a", "center", true, W - 80);
+  if (game.msgT > 0) txt(game.msg, W / 2, game.menu === "fieldShelter" ? H * .835 : H - 50,
+    17, "#ffd96a", "center", true, W - 80);
 }
 
 function drawMenu() {
@@ -1523,17 +1524,33 @@ function drawMenu() {
 // com campo de valor (clique no campo, digite, Enter ou "depositar"/"sacar"). Créditos e VIP embaixo.
 const BANK_BG = new Image(); BANK_BG.src = "img/fm_exterior.webp?v=20261116-interior2";
 const BANK_ART = new Image(); BANK_ART.src = "img/bank_art.webp?v=20261121-banco01";
+const FIELD_SHELTER_ART = new Image(); FIELD_SHELTER_ART.src = "img/abrigo-de-campo.png";
 function bankMoney(v) { return "$" + Math.max(0, Math.floor(v || 0)).toLocaleString("pt-BR"); }
 function drawFieldShelter() {
-  menuFrame("ABRIGO DE CAMPO", "Depósitos no banco e no Baú da Base");
-  btn(300, 218, 360, 44, "Depositar dinheiro", () => { game.input = null; game.menu = "bank"; }, true);
-  btn(300, 281, 360, 44, "Guardar itens", () => {
-    game.vcur = 0; game.vpage = 0; game.vside = 0;
-    game.fmVaultSelection = null; game.fmStashDrag = null;
-    game.menu = "stash";
-  }, true);
-  btn(300, 360, 360, 32, "Voltar ao abrigo", () => { game.menu = null; });
-  hint("A vedação dura até você sair da casa");
+  const hasArt = FIELD_SHELTER_ART.complete && FIELD_SHELTER_ART.naturalWidth > 0;
+  if (hasArt) ctx.drawImage(FIELD_SHELTER_ART, 0, 0, W, H);
+  else menuFrame("ABRIGO DE CAMPO", "Depósitos no banco e no Baú da Base");
+  const buttons = [
+    [332, 94, "Depositar dinheiro", () => { game.input = null; game.menu = "bank"; }],
+    [447, 93, "Guardar itens", () => {
+      game.vcur = 0; game.vpage = 0; game.vside = 0;
+      game.fmVaultSelection = null; game.fmStashDrag = null;
+      game.menu = "stash";
+    }],
+    [562, 96, "Reparar colete", () => { if (!game.updateSaving) repairVest(); }],
+    [679, 84, "Voltar ao abrigo", () => { game.menu = null; }]
+  ];
+  for (const [top, height, label, action] of buttons) {
+    const x = W * 470 / 1584, y = H * top / 993, w = W * 652 / 1584, h = H * height / 993;
+    if (!hasArt) { btn(x, y, w, h, label, action, true); continue; }
+    if (mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h) {
+      ctx.fillStyle = "rgba(255,235,167,.1)";
+      ctx.fillRect(x + 12, y + 4, w - 24, h - 8);
+    }
+    regClick(x, y, w, h, action);
+  }
+  const cost = repairCost();
+  if (cost > 0) txt(`Conserto do colete equipado: ${bankMoney(cost)}`, W / 2, H * .795, 14, "#ffe3ac", "center", true);
 }
 function drawFieldShelterBank() {
   menuFrame("DEPÓSITO DE CAMPO", `Na mochila ${bankMoney(game.money)} · No banco ${bankMoney(save.bank)}`);

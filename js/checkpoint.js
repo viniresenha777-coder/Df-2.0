@@ -32,10 +32,14 @@ function storeWrite(str) {
 
 function runSnapshot() {
   rememberReindeerPositions();
-  const pos = game.inside ? game.exitPos : { x: player.x, y: player.y };
+  const house = game.inside;
+  const pos = house ? game.exitPos : player;
   const p = player;
   return {
     v: 1, mv: MAP_VERSION, cx: world.cell.cx, cy: world.cell.cy, x: Math.round(pos.x), y: Math.round(pos.y),
+    ...(house ? { interior: { buildingX: house.x, buildingY: house.y, type: house.type,
+      outpost: house.outpost ?? null, floor: house.level | 0, x: player.x, y: player.y,
+      sealed: fieldShelterActive() } } : {}),
     p: { hp: p.hp, hunger: p.hunger, thirst: p.thirst, stamina: p.stamina, food: p.food, foodQ: p.foodQ, water: p.water, med: p.med,
          anti: p.anti, infect: p.infect || 0, slots: p.slots, pack: p.pack, reserve: p.reserve, tokenAmmo: p.tokenAmmo, bag: p.bag, cur: p.cur },
     g: { money: game.money, clock: game.clock, kills: game.kills, best: game.best, time: game.time },
@@ -125,6 +129,7 @@ function recordDeath() {
   stat("deaths");
   const r = runSnapshot();
   r.respawn = true;
+  delete r.interior;
   // Recovery restores health; inventory quantities and loaded ammo stay unchanged.
   r.p.hp = player.maxHp;
   r.p.hunger = 100; r.p.thirst = 100; r.p.stamina = 100; r.p.infect = 0;
@@ -195,7 +200,12 @@ function restoreRun() {
     player.hp = Math.max(1, Math.min(player.maxHp, p.hp || player.maxHp));
     game.money = r.g.money | 0; game.clock = r.g.clock || game.clock; game.kills = r.g.kills | 0; game.best = r.g.best | 0; if (Number.isFinite(r.g.time)) game.time = Math.max(0, r.g.time);
     const c = cellAt(r.cx, r.cy);
-    if (sameMap && !r.respawn && c && !(c.tier === 8 && player.level < GRAY_LEVEL)) { game.restoring = true; gotoCell(c, { x: r.x, y: r.y }); game.restoring = false; }
+    if (sameMap && !r.respawn && c && !(c.tier === 8 && player.level < GRAY_LEVEL)) {
+      game.restoring = true;
+      gotoCell(c, { x: r.x, y: r.y });
+      if (r.interior) restoreInteriorPosition(r.interior);
+      game.restoring = false;
+    }
     game.snapCam = true;
     toast(r.respawn ? "Você voltou ao Refúgio com seus equipamentos e itens." : "Progresso carregado do último checkpoint");
     if (r.respawn) checkpoint("renascimento");
