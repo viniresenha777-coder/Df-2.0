@@ -417,13 +417,17 @@ function remotePlayerSheet(skin, pose, clothing) {
 function drawOnlinePlayer(p) {
   const S = PSHEET.size, cell = PSHEET.cell, w = WDEF[p.w] || WDEF.punhos;
   const base = weaponPose(w);
+  const layers = p.g && p.g.length ? p.g : [clothingLayer("boots", p.clothing), clothingLayer("pants", p.clothing), clothingLayer("jacket", p.clothing)].filter(Boolean);
   const skin = clamp(p.skin | 0, 0, SKINS.length - 1);
   // tronco girado: usa a variante se ela já carregou; senão, a pose normal virada para a mira
   let pose = base, row = sheetRow(Math.cos(p.angle || 0), Math.sin(p.angle || 0));
   if (p.ts && SPRITE_POSES[base + p.ts]) {
     ensureTwistSheet(base + p.ts);
-    const im = PSHEET.sheets[base + p.ts], mk = PSHEET.masks[base + p.ts];
-    if (im && im.complete && im.naturalWidth && mk && mk.complete && mk.naturalWidth) { pose = base + p.ts; if (p.sr != null) row = p.sr; }
+    const twist = base + p.ts;
+    if (dualReady(twist) && (!layers.includes(CORRUPTED_JACKET_LAYER) || gearImg(CORRUPTED_JACKET_LAYER, twist))) {
+      pose = twist;
+      if (p.sr != null) row = p.sr;
+    }
   }
   const sprite = remotePlayerSheet(skin, pose, p.clothing) || remotePlayerSheet(skin, base, p.clothing);
   if (!sprite) { ctx.save(); ctx.fillStyle = "#73ceff"; circle(p.x, p.y, 7); ctx.restore(); return; }
@@ -475,9 +479,8 @@ function drawOnlinePlayer(p) {
   if (info.bh) drawGun();                                   // de costas: arma atrás do corpo
   ctx.drawImage(sprite, col * cell, row * cell, cell, cell, o.x, o.y, S, S);
   // camadas (botas, calça, moletom, colete, capa, máscara) que o outro jogador está usando
-  const layers = p.g && p.g.length ? p.g : [clothingLayer("boots", p.clothing), clothingLayer("pants", p.clothing), clothingLayer("jacket", p.clothing)].filter(Boolean);
   for (const id of gearOrder(layers, row !== 3 && row !== 4 && row !== 5)) {
-    const layer = gearImg(id, pose) || (pose !== base ? gearImg(id, base) : null);
+    const layer = clothingSprite(id, pose, base);
     if (layer) ctx.drawImage(layer, col * cell, row * cell, cell, cell, o.x, o.y, S, S);
     if (layer && id === NATALINO_WEAR) {
       const lights = gearImg(NATALINO_LIGHTS, pose) || (pose !== base ? gearImg(NATALINO_LIGHTS, base) : null);

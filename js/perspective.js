@@ -453,6 +453,11 @@ function spriteTick(dt) {
 // passa de 90° para um dos lados, as pernas viram para a direção da mira e o tronco recomeça do meio.
 const DUAL_TW = [-90, -75, -60, -45, -30, -15, 0, 15, 30, 45, 60, 75, 90];   // graus na tela (+ = horário)
 function dualSuf(deg) { return deg === 0 ? "" : (deg > 0 ? "_tm" : "_tp") + Math.abs(deg); }
+const CORRUPTED_JACKET_LAYER = "cl_jacket_corrupted_conjunto";
+function clothingSprite(id, pose, basePose) {
+  if (id === "cl_pants_corrupted_conjunto" || id === "cl_boots_corrupted") return gearImg(id, basePose);
+  return gearImg(id, pose) || (pose !== basePose ? gearImg(id, basePose) : null);
+}
 function dualReady(key) {
   const im = PSHEET.sheets[key], mk = PSHEET.masks[key];
   return !!(im && im.complete && im.naturalWidth && mk && mk.complete && mk.naturalWidth && SPRITE_POSES[key]);
@@ -463,7 +468,7 @@ function torsoLayerMissing(key, waitForLayer = false) {
     if (/^cl_(boots|pants)/.test(id)) continue;      // pernas não giram: usam a camada normal
     const layer = gearImg(id, key);                   // pede a imagem (carrega sob demanda)
     const im = GEAR_IMG[id + "_" + key];
-    if ((im && im.bad) || (waitForLayer && !layer)) return true;
+    if ((im && im.bad) || (!layer && (waitForLayer || id === CORRUPTED_JACKET_LAYER))) return true;
   }
   return false;
 }
@@ -938,7 +943,7 @@ function drawPlayerSprite() {
   const jacket = clothingGet("jacket");
   for (const id of gearList) {
     // tronco torcido sem a camada dessa peça: usa a da pose normal (calça e botas batem, as pernas não giram)
-    const g = gearImg(id, pose) || (pose !== basePose ? gearImg(id, basePose) : null);
+    const g = clothingSprite(id, pose, basePose);
     if (!g) continue;
     drawSurvivorGearFrame(ctx, g, id, col * c, row * c, c, c, ox, oy, S, S);
     const glowId = id === NATALINO_WEAR ? NATALINO_LIGHTS : id === jacket?.layer && jacket.chestGlow;
