@@ -303,14 +303,14 @@ const CASH_MIN = 150, CASH_MAX = 540;
 // A região continua definindo a qualidade, os tipos elegíveis e o valor do dinheiro.
 const REGULAR_LOOT = {
   cash: [0.28, CASH_MIN, CASH_MAX],
-  food: [0.126, 1, 2],
+  food: [0.106, 1, 2],
   water: [0.108, 1, 2],
-  med: [0.132, 1, 2],
+  med: [0.092, 1, 2],
   ammo: [0.199, 1, 2],
-  anti: [0.03, 1, 1],
+  anti: [0.09, 1, 1],
   mat: 0.125,
   // A chance separada de equipamento vale agora para todos os pontos comuns.
-  weapon: 0.003
+  weapon: 0.038
 };
 
 const TABLES = {
