@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Prêmios do Campeonato · Fronteira Morta</title>
+  <link rel="stylesheet" href="/css/campeonato.css">
+  <script type="module" src="/campeonato/painel-premios.mjs"></script>
+</head>
+<body>
+  <main class="premios-painel">
+    <a href="/campeonato.html" id="premios-voltar">Voltar ao Campeonato</a>
+    <h1 id="premios-titulo">Painel ADM · Prêmios do Campeonato</h1>
+    <p id="premios-status" role="status"></p>
+    <form id="premios-login" hidden>
+      <label>Senha ADM da prévia <input name="senha" type="password" autocomplete="current-password" required></label>
+      <button>Entrar</button>
+    </form>
+    <div id="premios-lista"></div>
+  </main>
+</body>
+</html>

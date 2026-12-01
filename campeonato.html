@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Campeonato de Sobrevivência · Fronteira Morta</title>
+  <link rel="stylesheet" href="css/campeonato.css">
+  <script type="module" src="campeonato/previa.mjs"></script>
+</head>
+<body>
+  <main class="championship">
+    <header class="masthead">
+      <p class="game-name">Fronteira Morta</p>
+      <h1>Campeonato de Sobrevivência</h1>
+      <p class="season" id="temporada"></p>
+      <div class="switch" role="group" aria-label="Período do campeonato">
+        <button data-periodo="semanal" aria-pressed="false">Semanal</button>
+        <button data-periodo="mensal" aria-pressed="true">Mensal</button>
+      </div>
+    </header>
+    <div class="layout">
+      <nav class="panel sidebar" aria-label="Campeonato">
+        <h2>Objetivos</h2>
+        <button aria-current="page" id="ver-campeonato">Campeonato</button>
+        <button data-dialog="historico">Histórico</button>
+        <button data-dialog="conquistas">Minhas Conquistas</button>
+        <a href="/jogo" target="_blank" rel="noopener">Abrir jogo local</a>
+        <button id="simular-rival" hidden aria-pressed="false">Simular ultrapassagem</button>
+      </nav>
+      <section class="panel leaderboard" aria-labelledby="ranking">
+        <header class="ranking-header">
+          <div>
+            <h2 id="ranking">Ranking geral</h2>
+            <p id="periodo"></p>
+          </div>
+          <div class="countdown">
+            <span>Encerramento previsto</span>
+            <time id="encerramento">
+              <span><b></b><small>dias</small></span>
+              <span><b></b><small>horas</small></span>
+              <span><b></b><small>min</small></span>
+              <span><b></b><small>seg</small></span>
+            </time>
+          </div>
+        </header>
+        <div class="categories" role="group" aria-label="Categoria do ranking">
+          <button data-categoria="geral" aria-pressed="true">Geral</button>
+          <button data-categoria="zumbis" aria-pressed="false">Zumbis</button>
+          <button data-categoria="loot" aria-pressed="false">Loot</button>
+          <button data-categoria="missoes" aria-pressed="false">Missões</button>
+          <button data-categoria="bosses" aria-pressed="false">Bosses</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th scope="col">Posição</th><th scope="col">Jogador</th><th scope="col" data-coluna="zumbis">Zumbis</th><th scope="col" data-coluna="loot">Loot</th><th scope="col" data-coluna="missoes">Missões</th><th scope="col" data-coluna="bosses">Bosses</th><th scope="col" data-coluna="geral">Pontos</th></tr></thead>
+            <tbody><tr><td colspan="7" id="ranking-status">O campeonato aguarda ativação.</td></tr></tbody>
+          </table>
+        </div>
+        <p class="ranking-note">O Geral soma os pontos de Zumbis, Loot, Missões e Bosses.</p>
+      </section>
+      <aside class="summary">
+        <section class="panel">
+          <h2>Minha colocação</h2>
+          <p class="muted" id="minha-colocacao">Carregando placar local…</p>
+        </section>
+        <section class="panel">
+          <h2 id="recompensa-titulo">Recompensas</h2>
+          <ol id="recompensas"></ol>
+          <button data-dialog="regras">Ver regras e detalhes</button>
+        </section>
+      </aside>
+    </div>
+    <dialog id="detalhes" aria-labelledby="detalhes-titulo">
+      <form method="dialog">
+        <h2 id="detalhes-titulo"></h2>
+        <div id="detalhes-texto"></div>
+        <button>Fechar</button>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

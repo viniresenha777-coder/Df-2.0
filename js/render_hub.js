@@ -296,7 +296,7 @@ function drawHub() {
   ctx.fillStyle = "#17150f"; ctx.fillRect(0, 0, W, 38);
   ctx.fillStyle = "#3d3220"; ctx.fillRect(0, 37, W, 2);
   shadowTxt(h.name.toUpperCase(), 318, 26, 18, "#c8483a", "left", true, W - 801);
-  btn(W - 128, 6, 118, 26, "Sair (E)", () => leaveHouse());
+  btn(W - 128, 6, 118, 26, "Ranking", () => openChampionshipWindow());
   // Acesso à Loja de Créditos no canto superior esquerdo da base.
   // Imagem original do botão no mesmo ponto do cabeçalho (não criar novo link lateral).
   const cbx = 6, cby = 2, cbw = 144, cbh = 34;

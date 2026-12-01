@@ -1130,7 +1130,7 @@ function travelKey(k) {
 
 // ---------- Painel de administrador (F2) ----------
 const adm = { god: false, infAmmo: false, noReq: false, infStamina: false, freeze: false, dmg: 1, direct: false, shopAnywhere: false };
-const ADM_TABS = ["Geral", "Personagem", "Dinheiro e itens", "Presentes", "Implantes", "Armas e mochilas", "Banidos", "Bugs", "Dinheiro retido", "Recargas"];
+const ADM_TABS = ["Geral", "Personagem", "Dinheiro e itens", "Presentes", "Implantes", "Armas e mochilas", "Banidos", "Bugs", "Dinheiro retido", "Recargas", "Campeonato"];
 function canUseAdmin() {
   return typeof fmCloud !== "undefined" && fmCloud.isActive() && fmCloud.isAdmin();
 }
@@ -1286,6 +1286,10 @@ function admRows() {
   const B = (label, fn) => rows.push({ label, val: () => "Enter", act: (d, how) => { if (how === "enter") fn(); } });
   const N = (label, get, set, step, lo, hi) => rows.push({ label, val: () => String(Math.round(get() * 100) / 100),
     act: (d, how) => { if (how === "enter") admAsk(label, (v) => set(Math.max(lo, Math.min(hi, v)))); else set(Math.max(lo, Math.min(hi, get() + d * step))); } });
+  if (ADM_TABS[tab] === "Campeonato") {
+    B("Prêmios do Campeonato", () => openChampionshipWindow(true));
+    return rows;
+  }
   if (tab === 0) {
     B("Restaurar vida, energia, fome e sede", () => { player.hp = player.maxHp; player.stamina = 100; player.exhausted = false; player.hunger = 100; player.thirst = 100; toast("Status restaurados"); });
     T("Modo deus (não morre)", () => adm.god, (v) => { adm.god = v; });
