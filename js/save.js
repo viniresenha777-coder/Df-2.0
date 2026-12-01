@@ -145,6 +145,7 @@ function loadSave() {
     save.brightness = Number.isFinite(s.brightness) ? clamp(s.brightness, 0.55, 1.6) : 1;
     save.gfx = s.gfx === 0 || s.gfx === 1 ? s.gfx : 2;
     save.stats = s.stats && typeof s.stats === "object" ? s.stats : {};
+    save.deathLog = Array.isArray(s.deathLog) ? s.deathLog.filter(d => d && typeof d.hora === "string").slice(-50) : [];
     save.bossLootClaims = Object.fromEntries(Object.entries(s.bossLootClaims || {}).filter(([key, items]) =>
       BOSS_CLAIM_KEY.test(key) && Array.isArray(items)));
     save.story = s.story | 0; save.ach = s.ach && typeof s.ach === "object" ? s.ach : {};
@@ -197,6 +198,7 @@ function inboxUnread() { return (save.inbox || []).filter(m => !m.read).length; 
 function markInboxRead() { if (!save.inbox) return; save.inbox.forEach(x => { x.read = true; }); persist(); }
 
 function persist() {
+  if (typeof game !== "undefined" && game && game.restoreFailed) return;
   if (typeof fmNormalizeInstalledImplants === "function") fmNormalizeInstalledImplants();
   if (NATIVE) return;
   storeWrite(JSON.stringify(save)).catch((error) => {
