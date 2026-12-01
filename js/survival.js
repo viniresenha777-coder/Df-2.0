@@ -58,7 +58,7 @@ function drawProf() {
 const INFECTION_ENABLED = false;
 function addInfection(z, mult) {
   if (!INFECTION_ENABLED) { player.infect = 0; return; }
-  if (adm.god) return;
+  if (adm.god || fmDamageBlocked()) return;
   const base = (3 + regionOf(z ? z.zone : game.area) * 0.6) * (mult || 1);
   player.infect = Math.min(100, (player.infect || 0) + base * (1 + profVal("infect")));
   if (player.infect >= 100 && !player.infWarned) { player.infWarned = true; toast("Infecção grave! Use um antibiótico (I)"); }
@@ -66,7 +66,7 @@ function addInfection(z, mult) {
 function infectTick(sec) {
   if (!INFECTION_ENABLED) { player.infect = 0; player.infWarned = false; return; }
   if (adm.god) { player.infect = 0; return; }
-  if ((player.infect || 0) >= 100) player.hp -= 1.2 * sec; // infecção cheia: perde vida aos poucos
+  if ((player.infect || 0) >= 100) fmApplyPlayerDamage(1.2 * sec, "infeccao"); // infecção cheia: perde vida aos poucos
 }
 function useAnti() {
   if (!INFECTION_ENABLED) return;
