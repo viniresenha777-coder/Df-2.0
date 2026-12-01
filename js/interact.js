@@ -189,9 +189,9 @@ function blueprintDrop(table, zone) {
   return [];
 }
 // Metade da chance base usa a tabela completa; a outra metade favorece armas comuns e incomuns.
-const COMMON_EQUIPMENT_BASE = 0.106;
+const COMMON_EQUIPMENT_BASE = 0.0371;
 const EQUIPMENT_LOOT_BUILDINGS = new Set(["bunker", "hospital", "prisao"]);
-const EQUIPMENT_LOOT_BUILDING_BONUS = 0.008;
+const EQUIPMENT_LOOT_BUILDING_BONUS = 0.0028;
 const WEAPON_LOOT_STREAK_START = 25;
 const WEAPON_LOOT_STREAK_STEP = 0.0025;
 const WEAPON_LOOT_STREAK_CAP = 32;

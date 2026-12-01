@@ -113,7 +113,7 @@ test('implantes usam bônus próprios, sem multiplicar pelo bônus de arma ou de
 
 test('bônus de arma não toma a faixa reservada ao colete no saque comum', () => {
   const { context: ctx } = fixture();
-  ctx.Math.random = () => 0.15;
+  ctx.Math.random = () => 0.05;
   const roll = () => ctx.rollRegularLoot(0, 1, 'hospital')[0].type;
   assert.notEqual(roll(), 'vest');
   ctx.player.fx.armorFind = 100;
