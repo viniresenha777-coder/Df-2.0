@@ -180,7 +180,7 @@ dialog button { margin-top:1rem; }
   td:nth-child(2) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   td:first-child { padding-left:2.6cqw; }
   td:has(.ranking-emblem) { padding-left:1.25cqw; }
-  .ranking-emblem { position:relative; width:8.4cqw; height:2.5cqw; }
+  .ranking-emblem { position:relative; width:8.4cqw; height:min(2.5cqw,4.3cqh); }
   tbody tr { height:3.82cqh; }
   tbody tr:nth-child(-n+5) { height:4.58cqh; }
   tbody tr:first-child { height:5.24cqh; }
