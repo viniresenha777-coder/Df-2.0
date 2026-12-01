@@ -370,7 +370,7 @@ function survivorGear(equipment, suit) {
   const wear = kind => clothingLayer(kind, equipment);
   const cape = wear("cape"), mask = wear("mask");
   const pants = wear("pants") || (suit ? "cl_pants_cargo" : null);
-  return [wear("boots"), pants, wear("jacket"), suit, cape, mask && cape === "cape_hood" ? mask + "_capuz" : mask].filter(Boolean);
+  return [wear("boots"), pants, wear("jacket"), suit, cape, mask && mask !== HANNYA_ID && cape === "cape_hood" ? mask + "_capuz" : mask].filter(Boolean);
 }
 function playerGear() {
   // personagem único (Mixamo/Character Creator) só com a roupa dele: sem camadas de roupa/colete/mochila/acessório
@@ -810,12 +810,17 @@ function drawHeldWeapon(w, pose) {
 // ---------- Rastro dos olhos da máscara HOPE ----------
 // Andando com a máscara, cada olho deixa uma linha de brilho ciano para trás que some aos poucos.
 // Os pontos dos olhos (eL/eR) vêm do SPRITE_POSES (gerados no Blender junto com o resto da pose).
-const EYE_TRAIL = { L: [], R: [], life: 1400, lastSample: -Infinity };
+const EYE_TRAIL = { L: [], R: [], life: 1400, lastSample: -Infinity, mask: null };
 const EYE_TRAIL_STROKES = ["rgba(90,235,255,.68)", "rgba(90,235,255,.42)", "rgba(90,235,255,.18)"];
-function eyeTrailOn() { return typeof clothingLayer === "function" && clothingLayer("mask") === "mask_hope"; }
 function eyeTrailTick() {
   const now = game.time, T = EYE_TRAIL;
-  if (!eyeTrailOn()) { T.L.length = T.R.length = 0; T.lastSample = -Infinity; return; }
+  const mask = clothingLayer("mask");
+  if (T.mask !== mask) {
+    T.L.length = T.R.length = 0;
+    T.lastSample = -Infinity;
+    T.mask = mask;
+  }
+  if (mask !== "mask_hope" && mask !== HANNYA_ID) return;
   for (const a of [T.L, T.R]) while (a.length && (now < a[0].t || now - a[0].t > T.life)) a.shift();
   if (!player.moving || (now >= T.lastSample && now - T.lastSample < 100)) return;
   T.lastSample = now;
@@ -829,6 +834,7 @@ function eyeTrailTick() {
 function drawEyeTrails() {
   const T = EYE_TRAIL, now = game.time;
   if (T.L.length < 2 && T.R.length < 2) return;
+  const hannyaColor = T.mask === HANNYA_ID ? hannyaLightColor() : null;
   ctx.save(); ctx.lineCap = "round";
   for (let band = 2; band >= 0; band--) {
     let drawn = false;
@@ -839,7 +845,15 @@ function drawEyeTrails() {
       ctx.moveTo(a[i - 1].x, a[i - 1].y); ctx.lineTo(a[i].x, a[i].y);
       drawn = true;
     }
-    if (drawn) { ctx.strokeStyle = EYE_TRAIL_STROKES[band]; ctx.lineWidth = 2.4 - band * 0.55; ctx.stroke(); }
+    if (drawn) {
+      if (hannyaColor) {
+        ctx.strokeStyle = hannyaColor + ["ff", "be", "64"][band];
+        ctx.shadowColor = hannyaColor;
+        ctx.shadowBlur = 10 - 2 * band;
+      } else ctx.strokeStyle = EYE_TRAIL_STROKES[band];
+      ctx.lineWidth = (hannyaColor ? 3.65 : 2.4) - band * 0.55;
+      ctx.stroke();
+    }
   }
   ctx.restore();
 }
@@ -908,6 +922,14 @@ function drawPlayerSprite() {
     // tronco torcido sem a camada dessa peça: usa a da pose normal (calça e botas batem, as pernas não giram)
     const g = gearImg(id, pose) || (pose !== basePose ? gearImg(id, basePose) : null);
     if (g) ctx.drawImage(g, col * c, row * c, c, c, ox, oy, S, S);
+  }
+  if (clothingLayer("mask") === HANNYA_ID && row >= 2 && row <= 6 && info.eL && info.eR) {
+    const eyes = row === 2 ? ["eR"] : row === 6 ? ["eL"] : ["eL", "eR"];
+    eyes.forEach((key, index) => {
+      const eye = posePt(key, pose);
+      const direction = (row === 4 ? key === "eL" : row < 4) ? 1 : -1;
+      drawHannyaEyeFire(eye.x, eye.y, 2.85, index * 2, direction);
+    });
   }
   if (w3 && !info.bh) drawW3();
   else if (!w3 && !info.bh && drawHeldWeapon(w, pose)) {

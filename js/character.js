@@ -138,11 +138,11 @@ function installBlock(im) {
   return null;
 }
 function canSwapImplants() { return inSafe() || !!(player.flags && player.flags.hook); }
-function characterMaxHp(endurance, vigor, vest) {
+function characterMaxHp(endurance, vigor, vest, extraHp = 0) {
   const base = Number.isFinite(endurance) ? endurance : 25;
   const implantBonus = Math.max(-20, Math.min(35, vigor || 0));
   const vestBonus = Math.max(0, Math.min(25, vest?.hp || 0));
-  return Math.max(1, Math.min(PLAYER_HP_CAP, base + implantBonus + vestBonus));
+  return Math.max(1, Math.min(PLAYER_HP_CAP, base + implantBonus + vestBonus + extraHp));
 }
 function recalcImplants() {
   fmNormalizeInstalledImplants();
@@ -165,11 +165,14 @@ function recalcImplants() {
     all[k] = (all[k] || 0) + bonus;
     safe[k] = (safe[k] || 0) + bonus;
   }
+  const mask = typeof clothingGet === "function" ? clothingGet("mask") : null;
+  all.lootSpots += mask?.lootSpots || 0;
+  safe.lootSpots += mask?.lootSpots || 0;
   player.fxAll = all; player.fxSafe = safe; player.flags = flags; player.fx = all;
   const vest = save.vest >= 0 ? vestDefinition(save.vest) : null;
   // Endurance vale a mesma quantidade em HP. Colete e implantes acrescentam
   // pontos de vida até o limite absoluto de 200, sem bônus automático por nível.
-  player.maxHp = characterMaxHp(player.attrs.endurance, all.vigor, vest);
+  player.maxHp = characterMaxHp(player.attrs.endurance, all.vigor, vest, mask?.hpPoints);
   player.hp = Math.min(player.hp, player.maxHp);
   lastStandTick();
 }

@@ -6,6 +6,7 @@
 
 // ---------- Teclas dentro dos menus ----------
 function menuKey(k) {
+  if (game.menu === "hannyaTrail") { if (k === "escape" || k === "b") game.menu = "pack"; return; }
   if (game.menu === "market" && game.marketBusy) return;
   if (game.menu === "market" && market.seller) { if (k === "escape") market.seller = null; return; }
   if (game.menu === "pack" && INV.fmBagPicker) {
@@ -616,6 +617,7 @@ function openCreditShop() {
 function creditShopSelectSection(section) {
   game.creditSection = section;
   game.creditCur = 0;
+  if (section === "clothing" && !game.shop) refreshHannyaPrice();
 }
 function shopSections() {
   return CREDIT_SHOP_SECTIONS.filter(([id]) => id === "special" ? !game.shop : creditShopRows(id).length > 0);
@@ -657,7 +659,7 @@ function creditShopRows(section) {
     return game.shop ? [] : CLOTHING_ITEMS.filter(item => CREDIT_CLOTHING[item.id] > 0)
       .map(item => ({
         kind: "clothing", item, title: item.name, owned: clothingOwned(item.id),
-        equipped: save.clothing[item.kind] === item.id, price: CREDIT_CLOTHING[item.id], currency,
+        equipped: save.clothing[item.kind] === item.id, price: creditClothingPrice(item.id), currency,
       }));
   }
   const weapons = WLIST.filter(item => !item.fists && item.cat === section).flatMap(item => {
@@ -672,6 +674,7 @@ function creditShopRows(section) {
 }
 function creditShopCost(row) {
   if (row.owned) return row.equipped ? "Em uso" : "Já possui";
+  if (row.price == null) return "A consultar";
   if (row.price === 0) return "Grátis";
   return row.currency === "credits" ? row.price.toLocaleString("pt-BR") + " cr" : bankMoney(row.price);
 }
@@ -708,7 +711,7 @@ function creditShopConfirm() {
       creditShopBuy(row.id);
       break;
     case "clothing":
-      buyCreditClothing(row.item.id);
+      buyCreditClothing(row.item.id, row.price);
       break;
     case "weapon":
       if (game.shop) buyShopWeapon(row.item.id);
@@ -949,6 +952,8 @@ function creditShopDescription(row) {
       );
     case "clothing": {
       const item = row.item;
+      const bonuses = clothingBonusRows(item);
+      if (bonuses.length) return bonuses.map(([label]) => label).join(" · ");
       return item.kind === "pack"
         ? "+" + item.slots + " espaços · -" + item.speedPenalty + "% de velocidade · Nível " + item.level
         : item.setName + " · " + CLOTHING_LABELS[item.kind];
@@ -1048,6 +1053,8 @@ function drawCreditShopCatalog(section) {
       },
       true,
     );
+  } else if (selected.kind === "clothing" && selected.item.id === HANNYA_ID && !selected.owned) {
+    creditShopButton(631, 481, 282, 29, "Consultar preço", refreshHannyaPrice);
   } else if (selected.kind === "clothing") {
     creditShopButton(631, 481, 282, 29, "Abrir inventário", () => {
       game.menu = "pack";
@@ -1529,6 +1536,7 @@ function drawMenu() {
   else if (game.menu === "inspectPlayer") drawPlayerInspection();
   else if (game.menu === "messages") drawMessages();
   else if (game.menu === "pack") drawInventory();
+  else if (game.menu === "hannyaTrail") drawHannyaTrailPicker();
   else if (game.menu === "craft") drawCraft();
   else if (game.menu === "obj") drawObjectives();
   else if (game.menu === "library") drawLibrary();

@@ -23,10 +23,62 @@ for (const set of CLOTHING_SETS) {
 // versão das imagens do personagem (corpo, camadas, retrato, fotos): troca quando o personagem é renderizado de novo
 const CHAR_V = "?v=roger14";
 const W3D = (id, kind, layer, name, setName) => ({ id, kind, set: "3d", setName, name, layer, icon: `img/clothing/${layer}.png${CHAR_V}`, color: "#6a6658", accent: "#8a8672", texture: "canvas" });
+const HANNYA_ID = "mask_hannya";
+const HANNYA_TRAIL_COLORS = [
+  ["Ciano", "#5aebff"], ["Azul", "#538cff"], ["Índigo", "#7673ff"], ["Violeta", "#ad70ff"],
+  ["Roxo", "#cb65ed"], ["Rosa", "#ff77c7"], ["Magenta", "#ff51a1"], ["Vermelho", "#ff5358"],
+  ["Coral", "#ff7965"], ["Laranja", "#ff9b42"], ["Dourado", "#ffbf49"], ["Amarelo", "#ffee60"],
+  ["Lima", "#c1f05d"], ["Verde", "#60ea76"], ["Menta", "#60f3c2"], ["Branco", "#f4f6ff"],
+];
+function hannyaTrailColorIndex(value) {
+  return Number.isInteger(value) && HANNYA_TRAIL_COLORS[value] ? value : 0;
+}
+function hannyaLightColor() { return HANNYA_TRAIL_COLORS[hannyaTrailColorIndex(save.hannyaTrailColor)][1]; }
+function drawHannyaEyeFire(x, y, size, phase, direction) {
+  const color = hannyaLightColor();
+  const time = performance.now() / 105 + phase;
+  const bend = Math.sin(time) * .25;
+  const height = 1.8 + Math.sin(time * 1.37) * .25;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(direction * (Math.PI / 2 - .12));
+  ctx.scale(size, size * 1.45);
+  ctx.globalCompositeOperation = "lighter";
+  const halo = ctx.createRadialGradient(0, 0, .06, 0, 0, 1.23);
+  halo.addColorStop(0, color + "df");
+  halo.addColorStop(1, color + "00");
+  ctx.fillStyle = halo; circle(0, 0, 1.23);
+
+  const plume = ctx.createLinearGradient(0, .26, bend, -height);
+  plume.addColorStop(0, "#fff8ef");
+  plume.addColorStop(.23, color);
+  plume.addColorStop(.71, color + "ba");
+  plume.addColorStop(1, color + "25");
+  ctx.fillStyle = plume;
+  ctx.beginPath();
+  ctx.moveTo(-.32, .02);
+  ctx.bezierCurveTo(-.65, -.49, bend - .36, -1.04, bend + .03, -1.27);
+  ctx.quadraticCurveTo(bend + .22, -1.48, bend - .03, -height);
+  ctx.bezierCurveTo(bend + .6, -1.42, bend + .27, -1.2, bend + .57, -1.03);
+  ctx.bezierCurveTo(bend + .43, -.83, .76, -.55, .37, -.12);
+  ctx.quadraticCurveTo(0, .4, -.32, .02);
+  ctx.fill();
+  ctx.fillStyle = "#fff6df";
+  circle(0, 0, .17);
+  for (let i = 0; i < 2; i++) {
+    const life = (time * .17 + i * .49) % 1;
+    ctx.globalAlpha = (1 - life) * .8;
+    ctx.fillStyle = color;
+    circle(bend * life + Math.sin(time * .6 + i * 2) * life * .68, -.5 - life * 1.95, .055 + .06 * (1 - life));
+  }
+  ctx.restore();
+}
 // capa com capuz (manto medieval) vestida no Roger, com física de pano na caminhada
 // máscara HOPE // The Last Face (CC-BY, Atahan.Danaci): andando, os olhos deixam rastros de brilho (perspective.js)
 const IMPORTED_CLOTHING = [W3D("cape_hood", "cape", "cape_hood", "Capa com capuz", "Medieval"),
   W3D("mask_hope", "mask", "mask_hope", "Máscara HOPE", "The Last Face"),
+  { ...W3D(HANNYA_ID, "mask", HANNYA_ID, "Máscara Hannya Skull", "Hannya"),
+    hpPoints: 20, lootSpots: 10, pvpDamagePct: 10, pvpPointsPct: 5 },
   W3D("mask_vendetta", "mask", "mask_vendetta", "Máscara Vendetta", "Vendetta"),   // sem brilho nos olhos
   // moletom com capuz (CC-BY, harb-ayyad): encaixado à mão no Roger e preso ao esqueleto
   W3D("cl_moletom", "jacket", "cl_moletom", "Moletom com capuz", "Moletom"),
@@ -39,20 +91,56 @@ const IMPORTED_CLOTHING = [W3D("cape_hood", "cape", "cape_hood", "Capa com capuz
   // calça cargo masculina (CC-BY, Alexander Kurmanin): encaixada à mão no Roger e presa ao esqueleto
   W3D("cl_pants_cargo", "pants", "cl_pants_cargo", "Calça Cargo", "Cargo")];
 // Capa e máscaras: compradas na Loja de Créditos (o resto das roupas o personagem já tem desde o início)
-const CREDIT_CLOTHING = { cape_hood: 400, mask_vendetta: 400, mask_hope: 400 };   // ≈ R$ 20 cada (20 créditos por R$ 1)
+const CREDIT_CLOTHING = { cape_hood: 400, mask_vendetta: 400, mask_hope: 400, [HANNYA_ID]: 5000 };
+function creditClothingPrice(id, blackCard = game.hannyaBlackCard) {
+  if (id !== HANNYA_ID) return CREDIT_CLOTHING[id];
+  if (blackCard == null) return null;
+  return blackCard ? 2500 : vipActive() ? 3000 : CREDIT_CLOTHING[id];
+}
+async function refreshHannyaPrice() {
+  const current = game;
+  const account = fmCloud.userId();
+  current.hannyaBlackCard = null;
+  if (!account) { current.hannyaBlackCard = false; return true; }
+  try {
+    const { data, error } = await fmCloud.socialClient().rpc("fm_passe_situacao_compra");
+    if (error || !data?.passes) throw error || new Error("Passe indisponível");
+    if (game !== current || fmCloud.userId() !== account) return false;
+    current.hannyaBlackCard = data.passes.black?.adquirido === true;
+    return true;
+  } catch {
+    current.hannyaBlackCard = null;
+    return false;
+  }
+}
 function clothingOwned(id) {
   if (CLOTHING_BY_ID[id]?.kind === "pack") return !!save.clothesOwned?.[id] || save.clothing?.pack === id || fmStashStoredClothing(id);
-  return CREDIT_CLOTHING[id] ? save.clothesOwned?.[id] === true : save.clothesOwned?.[id] !== false;
+  return CREDIT_CLOTHING[id]
+    ? save.clothesOwned?.[id] === true : save.clothesOwned?.[id] !== false;
 }
-function buyCreditClothing(id) {
-  const item = CLOTHING_BY_ID[id], price = CREDIT_CLOTHING[id];
-  if (!item || !price) return;
+async function buyCreditClothing(id, quotedPrice) {
+  const item = CLOTHING_BY_ID[id], current = game;
+  if (!item || !atBase()) return;
   if (clothingOwned(id)) { toast("Você já tem " + item.name); return; }
-  if (!atBase()) { toast("Use a Loja de Créditos na base."); return; }
+  if (id === HANNYA_ID) {
+    if (current.hannyaBuying) return;
+    current.hannyaBuying = true;
+    const updated = await refreshHannyaPrice();
+    current.hannyaBuying = false;
+    if (game !== current || !atBase()) return;
+    if (!updated) { toast("Não foi possível confirmar o desconto do Passe. Tente novamente."); return; }
+    if (quotedPrice !== creditClothingPrice(id)) { toast("O preço da Hannya mudou. Confira e confirme novamente."); return; }
+  }
+  const price = creditClothingPrice(id);
+  if (!price) return;
   if (save.credits < price) { toast(`Precisa de ${price.toLocaleString("pt-BR")} créditos (compre em $ Compre Créditos)`); return; }
   save.credits -= price;
   save.clothesOwned = save.clothesOwned || {};
   save.clothesOwned[id] = true;
+  if (id === HANNYA_ID) {
+    if (await checkpoint("compra de Máscara Hannya Skull")) toast(item.name + " comprada! Equipe no inventário.");
+    return;
+  }
   persist();
   checkpoint("compra de roupa");
   toast(item.name + " comprada! Equipe no inventário.");
@@ -70,6 +158,15 @@ function clothingTintItem(kind, equipment) { const it = clothingGet(kind, equipm
 for (const item of IMPORTED_CLOTHING) {
   CLOTHING_ITEMS.push(item);
   CLOTHING_BY_ID[item.id] = item;
+}
+function clothingBonusRows(item) {
+  if (item?.id === HANNYA_ID) return [
+    [`+${item.hpPoints} pontos de vida máxima`, "#8bed92"],
+    [`+${item.lootSpots}% spots de saque`, "#8bed92"],
+    [`+${item.pvpDamagePct}% dano PvP (inativo)`, "#b6aea0"],
+    [`+${item.pvpPointsPct}% pontos PvP (inativo)`, "#b6aea0"],
+  ];
+  return [];
 }
 // ---------- Mochilas (slot "pack"): espaços extras no inventário e penalidade de velocidade ----------
 const fmBackpacks = [

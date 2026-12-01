@@ -110,13 +110,27 @@ function portraitView() {
   if (a >= 130 && a <= 230) return "back";
   return "side";
 }
+// Pontos dos olhos nos quadros da camada Hannya renderizada para o retrato.
+const HANNYA_PORTRAIT_EYES = [
+  [[109, 59], [123, 59]], [[116, 59], [129, 59]], [[122, 59], [136, 59]], [[128, 58]],
+  [[133, 57]], [[133, 57]], [[136, 58]], [],
+  [], [], [], [[103, 58]],
+  [[104, 58]], [[103, 58]], [[107, 58]], [[111, 59], [125, 59]],
+];
 // desenha o retrato centrado na caixa; devolve false se a imagem não existe (usa o desenho antigo).
 // Arrastar sobre ele gira o boneco; onClick (opcional) roda com um clique sem arrastar.
 function drawPortrait(cx, cy, maxW, maxH, onClick, minDragY = -Infinity) {
   const c = portraitCanvas();
   if (!c) return false;
   const b = PORTRAIT.box, k = Math.min(maxW / b.w, maxH / b.h), w = b.w * k, h = b.h * k;
-  ctx.drawImage(c, portraitFrame() * PORTRAIT.fw + b.x, b.y, b.w, b.h, cx - w / 2, cy - h / 2, w, h);
+  const frame = portraitFrame(), left = cx - w / 2, y = cy - h / 2;
+  ctx.drawImage(c, frame * PORTRAIT.fw + b.x, b.y, b.w, b.h, left, y, w, h);
+  if (clothingLayer("mask") === HANNYA_ID && portraitReady(PORTRAIT.gear[HANNYA_ID])) {
+    HANNYA_PORTRAIT_EYES[frame]?.forEach(([ex, ey], i, eyes) => {
+      const direction = (eyes.length === 2 ? i === 1 : frame < 8) ? 1 : -1;
+      drawHannyaEyeFire(left + (ex - b.x) * k, y + (ey - b.y) * k, 6.8 * k, i * 2, direction);
+    });
+  }
   const top = Math.max(cy - h / 2, minDragY);
   PSPIN.hit = { x: cx - maxW / 2, y: top, w: maxW, h: cy + h / 2 - top, onClick, t: performance.now() };
   return true;
@@ -319,6 +333,7 @@ function invClick(z) {
   }
   if (z.type === "clothing") {
     if (z.area === "clothes-slot" && z.kind === "pack") fmSetBagPicker(true);
+    else if (z.area === "clothes-slot" && z.item?.id === HANNYA_ID) game.menu = "hannyaTrail";
     else if (z.area === "clothes-slot") unequipClothing(z.kind);
     else equipClothing(z.item);
     return;
@@ -326,6 +341,23 @@ function invClick(z) {
   if (z.type === "vest") { if (z.area === "vestslot") unequipVest(); else equipVest(z.item.i); return; }
   if (z.type === "supply") { toast(`Arraste ${SUPPLY[z.item.id].name.toLowerCase()} até o personagem para usar`); return; }
   if (z.type === "implant") { if (z.area === "installed") moveImplant(z.item, "bag"); else moveImplant(z.item, "installed"); }
+}
+
+function drawHannyaTrailPicker() {
+  menuFrame("Luz da Máscara Hannya Skull", "Escolha a cor das chamas e do rastro.");
+  const current = hannyaTrailColorIndex(save.hannyaTrailColor);
+  HANNYA_TRAIL_COLORS.forEach(([name, color], index) => {
+    const x = 213 + (index % 4) * 138;
+    const y = 128 + Math.floor(index / 4) * 62;
+    btn(x, y, 120, 47, name, () => {
+      save.hannyaTrailColor = index;
+      checkpoint("cor da Máscara Hannya Skull");
+    }, current === index);
+    ctx.fillStyle = color;
+    rr(x + 16, y + 36, 88, 4, 2); ctx.fill();
+  });
+  btn(213, 398, 180, 35, "Retirar máscara", () => { unequipClothing("mask"); game.menu = "pack"; });
+  btn(579, 398, 168, 35, "Voltar ao inventário", () => { game.menu = "pack"; });
 }
 
 function equipClothing(item) {
@@ -344,6 +376,7 @@ function equipClothing(item) {
     save.passBackpackEquipped = exemplar;
   }
   save.clothing[item.kind] = item.id;
+  if (item.kind === "mask") recalcImplants();
   persist();
   toast(item.name + " equipada");
 }
@@ -354,7 +387,9 @@ function unequipClothing(kind) {
     if (!save.passBackpackEquipped) save.clothesOwned[save.clothing.pack] = true;
     save.passBackpackEquipped = null;
   }
-  save.clothing[kind] = null; persist();
+  save.clothing[kind] = null;
+  if (kind === "mask") recalcImplants();
+  persist();
   toast(CLOTHING_LABELS[kind] + " retirada");
 }
 function equippedClothingSlot(x, y, kind) {
@@ -954,6 +989,7 @@ function fmBalãoDetalhes(it) {
       const condition = vestDurDisplay(key, dur);
       add(`Durabilidade: ${condition.text}`, condition.color);
     } else if (kind === "clothing") {
+      for (const [label, color] of clothingBonusRows(obj)) add(label, color);
       add("Tipo: " + (obj.kind === "pack" ? "mochila" : "roupa"), "#8bc9f5");
       if (obj.kind === "pack") {
         add("+" + obj.slots + " espaços de inventário", "#8bed92");
@@ -963,7 +999,7 @@ function fmBalãoDetalhes(it) {
         add(save.clothing.pack === obj.id && save.passBackpackEquipped === (obj.passInstance ?? null) ? "Clique para retirar" : "Clique para equipar", "#8bed92");
       } else {
         add("Peça: " + (CLOTHING_LABELS[obj.kind] || obj.kind || "equipamento"), "#e4dfd1");
-        add("Clique para equipar", "#8bed92");
+        add(obj.id === HANNYA_ID && save.clothing.mask === HANNYA_ID ? "Clique para escolher a cor do rastro" : "Clique para equipar", "#8bed92");
       }
     } else if (kind === "implant") {
       add("Tipo: implante", "#8bc9f5");

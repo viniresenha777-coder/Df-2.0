@@ -272,6 +272,7 @@ function inspectionEquipment(data,clothes,vest) {
         [`Tipo: ${CLOTHING_LABELS[key]}`,"#8bc9f5"],
         ...(rarity?[[rarity===SPECIAL_RARITY?"Classificação: Especial":`Raridade: ${rarity.name}`,rarity.color]]:[]),
         ...(item.setName?[[`Coleção: ${item.setName}`]]:[]),
+        ...clothingBonusRows(item),
         ...(item.slots?[[`Espaços de inventário: +${item.slots}`,"#8bed92"],
           [`Velocidade: ${sgn(-item.speedPenalty)}%`,item.speedPenalty>0?"#ff8383":"#8bed92"],[`Nível mínimo: ${item.level}`,"#d6c58b"]]:[]),
       ]});

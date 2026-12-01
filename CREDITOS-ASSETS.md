@@ -129,3 +129,10 @@ Modelos fornecidos pelo criador do jogo, convertidos em sprites transparentes. A
 [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Hollowhop, Happy Halloween e caixão usam movimentos procedurais sobre as malhas estáticas. Wendingo aproveita o rig e a animação Idle original com ajustes de pose. Do pacote de caixões foi selecionado o modelo marrom central com cruz. O repositório inclui os renders derivados usados no jogo; os arquivos-fonte dos modelos não são redistribuídos.
 
 O ícone **Pumpkin Head** deriva da imagem enviada pelo criador do jogo, com remoção do fundo e exportação PNG transparente. **Horror Cup pertence ao Halloween; Pumpkin Head pertence à Páscoa**, conforme a regra do evento.
+
+### Máscara Hannya Skull
+
+Sprites e retrato renderizados e ajustados para o personagem a partir de
+[Hannya mask skull](https://sketchfab.com/3d-models/hannya-mask-skull-efbce7b42cc14f389cb8b209eba0b6eb),
+por [Doink](https://sketchfab.com/Doinkoloink), sob licença
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
