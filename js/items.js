@@ -896,9 +896,19 @@ function vestArt(i) {
 }
 function drawVestIcon(i, cx, cy, s) {
   i = save.giftVests[i]?.id ?? i;
+  const v = VESTS[i];
   const art = vestArt(i);
-  if (art) { const d = 84 * s; ctx.imageSmoothingQuality = "high"; ctx.drawImage(art, cx - d / 2, cy - d / 2, d, d); return; }
-  const v = VESTS[i], c = v.color, dk = shade(c, -0.4), lt = shade(c, 0.25);
+  if (art) {
+    const d = 84 * s;
+    ctx.imageSmoothingQuality = "high";
+    if (v.wear === "cl_colete_natal") {
+      // A miniatura original inclui a armadura das pernas.
+      ctx.drawImage(art, art.naturalWidth * .28, 0, art.naturalWidth * .44, art.naturalHeight * .45,
+        cx - d / 2, cy - d / 2, d, d);
+    } else ctx.drawImage(art, cx - d / 2, cy - d / 2, d, d);
+    return;
+  }
+  const c = v.color, dk = shade(c, -0.4), lt = shade(c, 0.25);
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
   poly([[-22, -26], [-10, -26], [-6, -18], [6, -18], [10, -26], [22, -26], [26, -14], [24, 26], [-24, 26], [-26, -14]], c);
   poly([[-6, -18], [6, -18], [4, -8], [-4, -8]], dk);

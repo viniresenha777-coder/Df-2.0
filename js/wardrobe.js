@@ -84,9 +84,11 @@ const IMPORTED_CLOTHING = [W3D("cape_hood", "cape", "cape_hood", "Capa com capuz
   W3D("cl_moletom", "jacket", "cl_moletom", "Moletom com capuz", "Moletom"),
   W3D("cl_pants_cargo_futurista", "pants", "cl_pants_cargo_futurista", "Calça Cargo Futurista", "Cargo"),
   W3D("cl_boots_tenis_brancos", "boots", "cl_boots_tenis_brancos", "Tênis Brancos", "Calçados"),
+  W3D("cl_boots_corrupted", "boots", "cl_boots_corrupted", "Tênis Corrupted", "Corrupted"),
   W3D("cl_boots_sapatos_couro", "boots", "cl_boots_sapatos_couro", "Sapatos de Couro", "Calçados"),
-  W3D("cl_jacket_corrupted", "jacket", "cl_jacket_corrupted", "Moletom Corrupted", "Corrupted"),
-  W3D("cl_pants_corrupted", "pants", "cl_pants_corrupted", "Calça Corrupted", "Corrupted"),
+  { ...W3D("cl_jacket_corrupted", "jacket", "cl_jacket_corrupted_conjunto", "Blusa Corrupted", "Corrupted"),
+    chestGlow: "cl_jacket_corrupted_conjunto_glow" },
+  W3D("cl_pants_corrupted", "pants", "cl_pants_corrupted_conjunto", "Calça Corrupted", "Corrupted"),
   W3D("cl_pants_baked", "pants", "cl_pants_baked", "Calça Baked", "Baked"),
   // calça cargo masculina (CC-BY, Alexander Kurmanin): encaixada à mão no Roger e presa ao esqueleto
   W3D("cl_pants_cargo", "pants", "cl_pants_cargo", "Calça Cargo", "Cargo")];
@@ -168,6 +170,7 @@ function clothingBonusRows(item) {
   ];
   return [];
 }
+function clothingRarity(item) { return item?.id === HANNYA_ID ? SPECIAL_RARITY : item?.rarity; }
 // ---------- Mochilas (slot "pack"): espaços extras no inventário e penalidade de velocidade ----------
 const fmBackpacks = [
   {
@@ -687,4 +690,12 @@ function drawClothingIcon(item, x, y, w, h) {
     }
   }
   ctx.restore();
+}
+function removeClothesUnderFullSuit(vest) {
+  if (!vest?.wearPants) return;
+  for (const kind of ["jacket", "pants"]) {
+    const id = save.clothing[kind];
+    if (id) save.clothesOwned[id] = true;
+    save.clothing[kind] = null;
+  }
 }

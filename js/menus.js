@@ -807,9 +807,12 @@ function creditShopArt(row, x, y, scale) {
     case "ammo":
       drawEntryIcon({ type: "ammo", ammo: row.id }, x, y, scale);
       break;
-    case "clothing":
+    case "clothing": {
+      const rarity = clothingRarity(row.item);
+      if (rarity) drawEquipmentRarity(x - 28 * scale, y - 28 * scale, 56 * scale, 56 * scale, rarity);
       drawClothingIcon(row.item, x - 28 * scale, y - 28 * scale, 56 * scale, 56 * scale);
       break;
+    }
     case "weapon":
       if (!drawVingadorMenuArt(row.item, x, y, 128 * scale)) drawWeaponSide(row.item, x, y, scale);
       break;
@@ -953,7 +956,7 @@ function creditShopDescription(row) {
     case "clothing": {
       const item = row.item;
       const bonuses = clothingBonusRows(item);
-      if (bonuses.length) return bonuses.map(([label]) => label).join(" · ");
+      if (bonuses.length) return [clothingRarity(item)?.name, ...bonuses.map(([label]) => label)].filter(Boolean).join(" · ");
       return item.kind === "pack"
         ? "+" + item.slots + " espaços · -" + item.speedPenalty + "% de velocidade · Nível " + item.level
         : item.setName + " · " + CLOTHING_LABELS[item.kind];
@@ -1025,7 +1028,8 @@ function drawCreditShopCatalog(section) {
     "#c4b5a4",
     "center",
   );
-  txt(selected.title, 631, 282, 18, "#f5e7d5", "left", true, 282);
+  const selectedRarity = selected.kind === "clothing" ? clothingRarity(selected.item) : null;
+  txt(selected.title, 631, 282, 18, selectedRarity?.color || "#f5e7d5", "left", true, 282);
   if (selected.kind === "weapon") {
     if (!drawVingadorMenuArt(selected.item, 774, 326, 220)) creditShopArt(selected, 774, 326, 1.15);
     weaponInfoRows(selected.item).forEach(([label, value], i) => {

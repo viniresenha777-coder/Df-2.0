@@ -72,17 +72,24 @@ function inspectionRow(x,y,w,h,iconWidth,color,rarity) {
   ctx.save();
   ctx.fillStyle="#060706";
   rr(x+2,y+2,iconWidth,h-4,7); ctx.fill();
-  const effect=inspectionRarityEffects.get(rarity);
-  ctx.shadowColor=color; ctx.shadowBlur=effect?5:10; ctx.strokeStyle=color; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.restore();
+  drawEquipmentRarity(x+2,y+2,iconWidth,h-4,{name:rarity,color});
+}
+function drawEquipmentRarity(x,y,w,h,rarity) {
+  const {color}=rarity;
+  const effect=inspectionRarityEffects.get(rarity.name);
+  ctx.save();
+  ctx.shadowColor=color; ctx.shadowBlur=effect?5:10; ctx.strokeStyle=color; ctx.lineWidth=1.5;
+  rr(x,y,w,h,7); ctx.stroke();
   ctx.shadowBlur=0; ctx.globalAlpha=.55;
-  const sheen=ctx.createLinearGradient(x+2,y,x+2+iconWidth,y+h);
+  const sheen=ctx.createLinearGradient(x,y,x+w,y+h);
   sheen.addColorStop(0,"#fff2cc"); sheen.addColorStop(.42,color); sheen.addColorStop(.72,"#21150f"); sheen.addColorStop(1,color);
-  ctx.strokeStyle=sheen; ctx.lineWidth=.7; rr(x+3,y+3,iconWidth-2,h-6,6); ctx.stroke();
+  ctx.strokeStyle=sheen; ctx.lineWidth=.7; rr(x+1,y+1,w-2,h-2,6); ctx.stroke();
   if (effect) {
     // A abertura do efeito acompanha a borda, dentro do espaço reservado para a miniatura.
-    rr(x,y,iconWidth+4,h,8); ctx.clip();
+    rr(x-2,y-2,w+4,h+4,8); ctx.clip();
     ctx.globalCompositeOperation="screen"; ctx.globalAlpha=.26;
-    inspectionEffect(`raridade-${effect}`,92,x+2-iconWidth*.18,y-h*.75,iconWidth*1.36,h*2.5);
+    inspectionEffect(`raridade-${effect}`,92,x-w*.18,y-h*.75,w*1.36,h*2.5);
   }
   ctx.restore();
 }
@@ -141,9 +148,18 @@ function inspectionPortrait(clothes, vest, showVest, staticFrame) {
     drawInspectionVideo(29,160,209,407);
   }
   draw(base);
-  for (const id of gearOrder(survivorGear(clothes,showVest && vest?.wear),false)) {
+  const jacket=clothingGet("jacket",clothes);
+  for (const id of gearOrder(survivorGear(clothes,vest ?? null,!!showVest),false)) {
     const im=portraitGearImg(id);
-    if (portraitReady(im)) draw(im);
+    if (portraitReady(im)) drawSurvivorGearFrame(ctx,im,id,0,0,PORTRAIT_FW,base.naturalHeight,131-width/2,362-height/2,width,height,true);
+    const glowId = id === NATALINO_WEAR ? NATALINO_LIGHTS : id === jacket?.layer && jacket.chestGlow;
+    if (glowId) {
+      const glow=portraitGearImg(glowId);
+      if (portraitReady(glow)) {
+        const draw = glowId === NATALINO_LIGHTS ? drawEquipmentGlow : drawClothingGlow;
+        draw(glow,0,0,PORTRAIT_FW,base.naturalHeight,131-width/2,362-height/2,width,height);
+      }
+    }
   }
   ctx.restore();
 }
@@ -261,7 +277,7 @@ function inspectionEquipment(data,clothes,vest) {
   for (const key of ["pants","jacket","mask","boots","pack","cape","hat"]) {
     const item=clothingGet(key,clothes);
     if (!item) continue;
-    let rarity=item.rarity;
+    let rarity=clothingRarity(item);
     if (item.id==="cape_hood") rarity=SPECIAL_RARITY;
     else if (inspectionLegendaryClothing.has(item.id)) rarity=RARITY[4];
     const style=rarity || (item.id==="mask_hope" ? {name:"Lendária",color:"#ffd254"} :

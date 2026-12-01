@@ -74,7 +74,7 @@ function portraitCanvas() {
       const im = imgs[gear.indexOf(id)];
       if (!portraitReady(im)) continue;
       const tint = gearTint(id), src = tint ? tintedImg(im, "portrait_" + id, tint) : im;
-      g.drawImage(src, k * fw, 0, fw, c.height, k * fw, 0, fw, c.height);
+      drawSurvivorGearFrame(g, src, id, k * fw, 0, fw, c.height, k * fw, 0, fw, c.height, true);
     }
   }
   // a imagem é uma tira de quadros (o boneco girando); recorte comum a todos os quadros,
@@ -125,6 +125,15 @@ function drawPortrait(cx, cy, maxW, maxH, onClick, minDragY = -Infinity) {
   const b = PORTRAIT.box, k = Math.min(maxW / b.w, maxH / b.h), w = b.w * k, h = b.h * k;
   const frame = portraitFrame(), left = cx - w / 2, y = cy - h / 2;
   ctx.drawImage(c, frame * PORTRAIT.fw + b.x, b.y, b.w, b.h, left, y, w, h);
+  const vest = vestWearLayer();
+  const glow = vest === NATALINO_WEAR ? NATALINO_LIGHTS : !vest && clothingGet("jacket")?.chestGlow;
+  if (glow) {
+    const layer = portraitGearImg(glow);
+    if (portraitReady(layer)) {
+      const draw = glow === NATALINO_LIGHTS ? drawEquipmentGlow : drawClothingGlow;
+      draw(layer, frame * PORTRAIT.fw + b.x, b.y, b.w, b.h, left, y, w, h);
+    }
+  }
   if (clothingLayer("mask") === HANNYA_ID && portraitReady(PORTRAIT.gear[HANNYA_ID])) {
     HANNYA_PORTRAIT_EYES[frame]?.forEach(([ex, ey], i, eyes) => {
       const direction = (eyes.length === 2 ? i === 1 : frame < 8) ? 1 : -1;
@@ -363,6 +372,11 @@ function drawHannyaTrailPicker() {
 function equipClothing(item) {
   const exemplar = item?.passInstance ?? null;
   if (!item || (exemplar ? save.passBackpacks[exemplar]?.id !== item.id : CLOTHING_BY_ID[item.id] !== item) || !CLOTHING_KINDS.includes(item.kind)) return;
+  const vest = vestDefinition(save.vest);
+  if ((item.kind === "jacket" || item.kind === "pants") && vest?.wearPants) {
+    toast(`Retire o ${vest.name} para trocar a jaqueta ou a calça.`);
+    return;
+  }
   if (!exemplar && fmStashStoredClothing(item.id)) { toast("Retire esta peça do Baú da Base antes de equipar."); return; }
   if (!exemplar && !clothingOwned(item.id)) { toast("Esta peça não está disponível no inventário."); return; }
   if (save.clothing[item.kind] === item.id && (item.kind !== "pack" || save.passBackpackEquipped === exemplar)) {
@@ -411,7 +425,10 @@ function equipVest(i) {
   const gift = save.giftVests[i];
   if (!save.vestsOwned[i] && !gift) return;
   if (gift && !fmGifts.ready(gift, () => { if (save.giftVests[i] === gift) equipVest(i); })) return;
-  save.vest = i; recalcImplants(); persist(); toast(`${vestDefinition(i).name} equipado`);
+  const vest = vestDefinition(i);
+  save.vest = i;
+  removeClothesUnderFullSuit(vest);
+  recalcImplants(); persist(); toast(`${vest.name} equipado`);
 }
 function unequipVest() {
   if (save.vest < 0) return;
@@ -590,14 +607,18 @@ function invIcon(z, x, y, w, h) {
   if (z.type === "ammo") { invAmmoCell(z.item, x, y, w, h); return; }
   if (z.type === "weapon" || z.type === "mat") { drawItemCell(z.item, x, y, w, h, false); return; }
   if (z.type === "clothing") {
+    const rarity = clothingRarity(z.item);
+    if (rarity) drawEquipmentRarity(x + 2, y + 2, w - 4, h - 4, rarity);
     drawClothingIcon(z.item, x, y, w, h);
     if (!z.item.icon) txt(z.item.kind === "jacket" ? "JAQ" : z.item.kind === "pants" ? "CAL" : "BOT", x + w / 2, y + h - 3, 8, "#e5dbc4", "center", true);
     return;
   }
   if (z.type === "vest") {
     const v = vestDefinition(z.item.i);
-    drawVestIcon(z.item.i, x + w / 2, y + h / 2 - 2, Math.min(w, h) / 70);
-    if (v.rar) { ctx.strokeStyle = rarColor(v); ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; rr(x + 2, y + 2, w - 4, h - 4, 4); ctx.stroke(); ctx.globalAlpha = 1; }
+    const animated = v.wear || v.hiddenWear;
+    if (animated) drawEquipmentRarity(x + 2, y + 2, w - 4, h - 4, weaponRarity(v));
+    drawVestIcon(z.item.i, x + w / 2, y + h / 2, Math.min(w, h) / (animated ? 100 : 70));
+    if (v.rar && !animated) { ctx.strokeStyle = rarColor(v); ctx.globalAlpha = 0.6; ctx.lineWidth = 1.5; rr(x + 2, y + 2, w - 4, h - 4, 4); ctx.stroke(); ctx.globalAlpha = 1; }
     return;
   }
   if (z.type === "supply") {
@@ -784,12 +805,13 @@ function drawInventory() {
   equippedClothingSlot(296, 186, "jacket");
   equippedClothingSlot(296, 268, "pants");
   if (clothingGet("mask")) equippedClothingSlot(606, 104, "mask"); else outfitSlot(606, 104, 58, 58, hp.mask ? hp.mask.name : "Máscara", hp.mask);
-  slotBox(606, 186, 58, 58, "Colete", { area: "vestslot", type: "vest", item: save.vest >= 0 ? { i: save.vest } : null });
-  // só coletes com modelo vestido (Natalino): escolher se aparece no personagem
-  if (save.vest >= 0 && vestDefinition(save.vest).wear) {
-    const on = save.vestShow !== false;
-    txt(on ? "◉ Vestido" : "○ Oculto", 635, 258, 10, on ? "#ffd96a" : "#8f8a72", "center", true);
-    regClick(606, 246, 58, 18, () => { save.vestShow = !on; persist(); toast(on ? "Colete escondido no personagem" : "Colete aparecendo no personagem"); });
+  const wornVest = save.vest >= 0 ? vestDefinition(save.vest) : null;
+  const vestCanShow = wornVest?.wear && !wornVest.hiddenWear && !wornVest.wearPants;
+  const vestOn = save.vestShow !== false;
+  slotBox(606, 186, 58, 58, vestCanShow ? null : "Colete", { area: "vestslot", type: "vest", item: wornVest ? { i: save.vest } : null });
+  if (vestCanShow) {
+    txt(vestOn ? "◉ Colete visível" : "○ Colete oculto", 635, 258, 10, vestOn ? "#ffd96a" : "#8f8a72", "center", true);
+    regClick(596, 246, 78, 18, () => { save.vestShow = !vestOn; persist(); toast(vestOn ? "Colete escondido no personagem" : "Colete aparecendo no personagem"); });
   }
   equippedClothingSlot(606, 268, "boots");
   equippedClothingSlot(674, 104, "pack");                     // mochila: clique abre a troca pelo Baú da Base
@@ -984,11 +1006,14 @@ function fmBalãoDetalhes(it) {
         add("Mercado Negro: não transferível nem comercializável", "#ff9a7a");
       } else {
         if (obj.semTroca || gift?.transferivel === false || (save.vestSemTroca || []).includes(obj.i)) add("(Não transferível)", "#ff9a7a");
+        if (vest.wear) add("Raridade: " + weaponRarity(vest).name, rarColor(vest));
         add("Proteção: " + vestText(vest, up), "#8bed92");
       }
       const condition = vestDurDisplay(key, dur);
       add(`Durabilidade: ${condition.text}`, condition.color);
     } else if (kind === "clothing") {
+      const rarity = clothingRarity(obj);
+      if (rarity === SPECIAL_RARITY) add("Classificação: Especial", rarity.color);
       for (const [label, color] of clothingBonusRows(obj)) add(label, color);
       add("Tipo: " + (obj.kind === "pack" ? "mochila" : "roupa"), "#8bc9f5");
       if (obj.kind === "pack") {
@@ -1044,7 +1069,9 @@ function fmBalãoDetalhes(it) {
     rows.length = 0;
     add("Detalhes indisponíveis", "#e4dfd1");
   }
-  const color = kind === "implant" ? impColor(obj) : kind === "vest" ? vestDefinition(obj.i)?.rarity?.color : null;
+  const vest = kind === "vest" ? vestDefinition(obj.i) : null;
+  const color = kind === "implant" ? impColor(obj) : vest?.wear ? rarColor(vest) : vest?.rarity?.color
+    || (kind === "clothing" ? clothingRarity(obj)?.color : null);
   drawDetailedItemTooltip(title, rows, color);
 }
 

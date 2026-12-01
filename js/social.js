@@ -479,6 +479,10 @@ function drawOnlinePlayer(p) {
   for (const id of gearOrder(layers, row !== 3 && row !== 4 && row !== 5)) {
     const layer = gearImg(id, pose) || (pose !== base ? gearImg(id, base) : null);
     if (layer) ctx.drawImage(layer, col * cell, row * cell, cell, cell, o.x, o.y, S, S);
+    if (layer && id === NATALINO_WEAR) {
+      const lights = gearImg(NATALINO_LIGHTS, pose) || (pose !== base ? gearImg(NATALINO_LIGHTS, base) : null);
+      if (lights) drawEquipmentGlow(lights, col * cell, row * cell, cell, cell, o.x, o.y, S, S, false, .75);
+    }
   }
   if (!info.bh) drawGun();
   if (p.fl && (info.cb == null ? row >= 1 && row <= 7 : !info.cb)) {        // lanterna acesa no peito

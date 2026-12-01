@@ -122,6 +122,8 @@ const NOISE_R = 700, SIGHT_R = 90;
 // Coletes (ficam salvos, mesmo se você morrer)
 // price = dinheiro na loja · credits = só com créditos · craft = só na oficina
 // acid = % menos dano de ácido/veneno · stealth = % de chance extra de não ser visto · hp = vida extra
+const NATALINO_WEAR = "cl_colete_natalino_conjunto";
+const NATALINO_LIGHTS = "cl_colete_natalino_luzes";
 const VESTS = [
   { name: "Colete Militar", dur: 50,                 armor: 6,  price: 8000,   color: "#4a5a3a", rar: 0 },
   { name: "Armadura Tática", dur: 75,                armor: 10, price: 20000,   color: "#2a2c30", rar: 0 },
@@ -138,13 +140,13 @@ const VESTS = [
   // scrap = valor-base no Ferro Velho antes das melhorias
   { name: "Colete Tático Natalino",         armor: 75, credits: 3500, color: "#8a1f1f", rar: 4,
     dur: 650, scrap: 128250,
-    wear: "cl_colete_natal" },
+    wear: NATALINO_WEAR, wearPants: "cl_pants_natalino_conjunto" },
   { name: "Colete Corrupted", dur: 900, armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
     passUpgrades: { armor: 24, speed: 24 },
     color: "#322324", rar: 4, rarity: { name: "Mítica", color: "#fa60dd" },
     passOnly: true, hiddenWear: true, armorCap: 0.95, acidOnHit: true, art: "vest-corrupted.png" }
 ];
-// camada 3D do colete equipado, se ele tiver uma e o jogador quiser mostrar vestido (só o Natalino tem)
+// Aparência do colete equipado.
 function vestDefinition(i) {
   return VESTS[i] || VESTS[save.giftVests[i]?.id];
 }
@@ -155,9 +157,8 @@ function isPassVest(item) {
 function vestVisible() {
   return save.vest >= 0 && !vestDefinition(save.vest)?.hiddenWear;
 }
-function vestWearLayer() {
-  const v = save.vest >= 0 ? vestDefinition(save.vest) : null;
-  return v && v.wear && save.vestShow !== false ? v.wear : null;
+function vestWearLayer(v = save.vest >= 0 ? vestDefinition(save.vest) : null, show = save.vestShow) {
+  return v?.wear && !v.hiddenWear && (v.wearPants || show !== false) ? v.wear : null;
 }
 // Capacidade em pontos, independente da conservação percentual do save.
 function vestMaxDur(i) { return (vestDefinition(i) && vestDefinition(i).dur) || 100; }

@@ -136,3 +136,10 @@ Sprites e retrato renderizados e ajustados para o personagem a partir de
 [Hannya mask skull](https://sketchfab.com/3d-models/hannya-mask-skull-efbce7b42cc14f389cb8b209eba0b6eb),
 por [Doink](https://sketchfab.com/Doinkoloink), sob licença
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
+### Tênis Corrupted
+
+Modelo [Corrupted Boots](https://sketchfab.com/3d-models/corrupted-boots-8f4019fde97f4ad09c45628fa2a253eb)
+de [Liam Moffitt](https://sketchfab.com/divadan), sob licença
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Os pés foram separados, ajustados e renderizados para as poses do Roger.

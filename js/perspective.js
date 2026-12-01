@@ -366,18 +366,20 @@ function tintedSheet(pose) {
 // acessórios de cabeça que vêm com o personagem e que uma peça do guarda-roupa substitui
 const STEVE_ONLY = true;
 const SKIN_HAT_IDS = ["helmet", "helmet2", "headset"], SKIN_MASK_IDS = ["balaclava", "gasmask", "ballistic", "shemagh"];
-function survivorGear(equipment, suit) {
+function survivorGear(equipment, vest, showVest) {
   const wear = kind => clothingLayer(kind, equipment);
   const cape = wear("cape"), mask = wear("mask");
-  const pants = wear("pants") || (suit ? "cl_pants_cargo" : null);
-  return [wear("boots"), pants, wear("jacket"), suit, cape, mask && mask !== HANNYA_ID && cape === "cape_hood" ? mask + "_capuz" : mask].filter(Boolean);
+  const suit = vestWearLayer(vest, showVest);
+  const suitPants = suit && vest.wearPants;
+  const pants = suitPants || wear("pants") || (suit ? "cl_pants_cargo" : null);
+  return [wear("boots"), pants, suitPants ? null : wear("jacket"), suit, cape, mask && mask !== HANNYA_ID && cape === "cape_hood" ? mask + "_capuz" : mask].filter(Boolean);
 }
 function playerGear() {
   // personagem único (Mixamo/Character Creator) só com a roupa dele: sem camadas de roupa/colete/mochila/acessório
   // enquanto o sistema de roupas é refeito; só a capa 3D da aba Roupas (as listas abaixo continuam para a reconstrução)
   const wear = (k) => (typeof clothingLayer === "function" ? clothingLayer(k) : null);
   if (STEVE_ONLY) {
-    return survivorGear(save.clothing, vestWearLayer());
+    return survivorGear(save.clothing, vestDefinition(save.vest) ?? null, save.vestShow);
   }
   const list = [];
   const hat = wear("hat"), mask = wear("mask");
@@ -399,6 +401,18 @@ function gearOrder(list, back) {
   const rank = (id) => id.startsWith("cl_boots") ? -2 : id.startsWith("cl_pants") ? -1 : id.startsWith("cl_jacket") || id.startsWith("cl_moletom") ? -0.5 : id.startsWith("cl_colete") ? -0.25 : id.startsWith("cape") ? (back ? 1 : 0) :
     id.startsWith("vest") ? (back ? 0 : 1) : id === "pack" || id.startsWith("cl_pack") ? 2 : 3;
   return list.slice().sort((a, b) => rank(a) - rank(b));
+}
+function drawSurvivorGearFrame(g, image, layer, sx, sy, sw, sh, dx, dy, dw, dh, portrait = false) {
+  // A camada natalina também contém calças e botas no atlas original.
+  const rows = layer === "cl_colete_natal" ? Math.round(sh * (portrait ? 207 / 400 : 76 / 128)) : sh;
+  g.drawImage(image, sx, sy, sw, rows, dx, dy, dw, dh * rows / sh);
+}
+function drawClothingGlow(image, sx, sy, sw, sh, dx, dy, dw, dh) {
+  ctx.save();
+  ctx.globalCompositeOperation = "screen";
+  ctx.globalAlpha *= .82 + Math.sin(performance.now() / 340) * .16;
+  ctx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
+  ctx.restore();
 }
 // qual pose de braços cada arma usa
 function weaponPose(w) {
@@ -574,10 +588,13 @@ function drawHeldGlow(d, pose, col, row, cell, x, y, size, flash) {
   if (!d?.glow) return;
   const layer = gearImg(d.glow, pose);
   if (!layer) return;
+  drawEquipmentGlow(layer, col * cell, row * cell, cell, cell, x, y, size, size, flash);
+}
+function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, strength = 1) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = flash ? 1 : 0.58 + Math.sin(performance.now() / 230) * 0.28;
-  ctx.drawImage(layer, col * cell, row * cell, cell, cell, x, y, size, size);
+  ctx.globalAlpha = (flash ? 1 : 0.58 + Math.sin(performance.now() / 230) * 0.28) * strength;
+  ctx.drawImage(layer, sx, sy, sw, sh, x, y, w, h);
   ctx.restore();
 }
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
@@ -918,10 +935,19 @@ function drawPlayerSprite() {
   // colete, mochila, capacete/máscara; de frente a mochila vai antes (o colete a cobre),
   // de lado e de costas ela vai depois do colete (fica por cima dele)
   const gearList = gearOrder(playerGear(), row !== 3 && row !== 4 && row !== 5);
+  const jacket = clothingGet("jacket");
   for (const id of gearList) {
     // tronco torcido sem a camada dessa peça: usa a da pose normal (calça e botas batem, as pernas não giram)
     const g = gearImg(id, pose) || (pose !== basePose ? gearImg(id, basePose) : null);
-    if (g) ctx.drawImage(g, col * c, row * c, c, c, ox, oy, S, S);
+    if (!g) continue;
+    drawSurvivorGearFrame(ctx, g, id, col * c, row * c, c, c, ox, oy, S, S);
+    const glowId = id === NATALINO_WEAR ? NATALINO_LIGHTS : id === jacket?.layer && jacket.chestGlow;
+    if (glowId) {
+      const glow = gearImg(glowId, pose) || (pose !== basePose ? gearImg(glowId, basePose) : null);
+      if (glowId === NATALINO_LIGHTS && glow)
+        drawEquipmentGlow(glow, col * c, row * c, c, c, ox, oy, S, S, false, .75);
+      else if (glow) drawClothingGlow(glow, col * c, row * c, c, c, ox, oy, S, S);
+    }
   }
   if (clothingLayer("mask") === HANNYA_ID && row >= 2 && row <= 6 && info.eL && info.eR) {
     const eyes = row === 2 ? ["eR"] : row === 6 ? ["eL"] : ["eL", "eR"];

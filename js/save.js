@@ -135,6 +135,7 @@ function loadSave() {
     save.passBackpackEquipped = save.passBackpacks[s.passBackpackEquipped]?.id === save.clothing.pack
       ? s.passBackpackEquipped : null;
     for (const kind of CLOTHING_KINDS) if (save.clothing[kind] && !clothingOwned(save.clothing[kind])) save.clothing[kind] = null;
+    if (save.vest >= 0) removeClothesUnderFullSuit(vestDefinition(save.vest));
     save.fmInventoryOrder = Array.isArray(s.fmInventoryOrder) ? s.fmInventoryOrder.filter((k) => k === null || typeof k === "string").slice(0, 150) : [];
     save.cape = clamp(s.cape | 0, 0, CAPES.length - 1); save.vestShow = s.vestShow !== false; save.prof = typeof s.prof === "string" ? s.prof : null; save.name = typeof s.name === "string" ? s.name.slice(0, 16) : ""; save.classicChar = false; // Somente o novo boneco está disponível.
     save.vestDur = s.vestDur && typeof s.vestDur === "object" ? s.vestDur : {};
