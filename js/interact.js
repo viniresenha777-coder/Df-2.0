@@ -220,7 +220,10 @@ function rollRegularLoot(zone, lootChance, buildingType) {
   const ordinaryWeaponWeight = COMMON_EQUIPMENT_BASE * weaponMultiplier;
   const extraWeaponWeight = buildingBonus * weaponMultiplier;
   const vestWeight = (COMMON_EQUIPMENT_BASE + buildingBonus) * Math.max(0, 1 + player.fx.armorFind / 100);
-  const equipmentRoll = Math.random() * lootChance / vip;
+  // Compensa os sorteios de implante que têm prioridade na Cinza para
+  // aproximar a média final de equipamentos de 120% da média da Roxa.
+  const regionEquipmentMultiplier = regionOf(zone) === 8 ? 1.23 : 1;
+  const equipmentRoll = Math.random() * lootChance / (vip * regionEquipmentMultiplier);
   if (equipmentRoll < vestWeight) return [lootVest(zone)];
   const weaponRoll = equipmentRoll - vestWeight;
   if (weaponRoll < ordinaryWeaponWeight / 2) {
