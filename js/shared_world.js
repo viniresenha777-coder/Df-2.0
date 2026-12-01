@@ -371,7 +371,7 @@ const fmWorld = (() => {
   // O jogador que não é líder ainda pode sofrer dano ao encostar nos
   // zumbis compartilhados. A IA e as posições não são recalculadas localmente.
   function localZombieThreats(dt) {
-    if (!isFollower() || game.trans || game.paused || game.menu) return;
+    if (!isFollower() || game.trans || game.restoring || game.reconnectPending || game.restoreFailed || game.paused || game.menu) return;
     for (const z of Zs()) {
       if (z.hp <= 0 || !holidayEnemyActive(z) || ZTYPES[z.type].screams) continue;
       if (isHolidayEnemy(z)) {
@@ -391,7 +391,7 @@ const fmWorld = (() => {
       }
       z.netHitCd = Math.max(0, (z.netHitCd || 0) - dt * ZOMBIE_ATTACK_RATE);
       if (z.netHitCd > 0 || Math.hypot(player.x - z.x, player.y - z.y) >= z.r + player.r + 3) continue;
-      damagePlayer(z.dmg);
+      damagePlayer(z.dmg, false, z);
       addInfection(z);
       z.netHitCd = Math.max(700, z.hitDelay || 900);
     }
