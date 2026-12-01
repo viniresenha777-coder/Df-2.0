@@ -679,6 +679,7 @@ function killZombie(z, passWeapon) {
   if (isNight()) stat("nightKills");
   if (z.horde && game.horde) game.horde.killed++;
   if (z.boss) { stat("bosses"); if (regionOf(z.zone) >= 6) stat("bossR5"); }
+  if (z.boss || (z.type === "alce_natal" && z.christmasPack)) stat("campeonatoBosses");
   if (game.killSrc === "car") stat("carKills");
   if (player.fx.killHeal) player.hp = Math.min(player.maxHp, player.hp + player.fx.killHeal);
   const zt0 = ZTYPES[z.type];

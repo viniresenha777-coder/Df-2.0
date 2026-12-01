@@ -311,6 +311,7 @@ function missionAct(it) {
       save.missions.splice(index, 1);
       save.natalFeita = true;
       registerWeapon("pistola_natal");
+      stat("campeonatoMissoes");
       game.banner = { text: "Pistola Natalina recebida!", sub: "45 de dano · sem requisitos · não vende no Mercado Negro", t: 4200, gold: true };
       sfx.level(); checkpoint("missão de Natal");
     } else {
@@ -328,6 +329,7 @@ function missionAct(it) {
       sfx.buy();
       toast(`Missão entregue: +$${it.m.money}${xp ? ` e ${xp} de XP` : ""}`);
       fillMissionSlots(delivered + 1);
+      stat("campeonatoMissoes");
       checkpoint("entrega de missão");
     }
   } else toast("Missão em andamento");

@@ -28,6 +28,7 @@ const RARITY = [
   { name: "Épica",    color: "#b46bff" },
   { name: "Lendária", color: "#ffb030" }
 ];
+const SPECIAL_RARITY = { name: "Especial", color: "#ff574a" };
 // ruído padrão por categoria: [raio (1 = máximo), chance de ouvir]
 const CAT_SOUND = { pistols: [0.35, 0.5], machinegun: [1, 1], shotguns: [1, 1], rifles: [0.7, 0.8], melee: [0, 0] };
 // Aggro por ataque: [probabilidade, raio em unidades do mapa, pode atrair reforços].

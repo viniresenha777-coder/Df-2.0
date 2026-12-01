@@ -197,7 +197,7 @@ HUB_NATAL.onerror = () => { HUB_NATAL.bad = true; };
 HUB_NATAL.src = "img/hub_natal.webp?v=20261123-natal1";
 // posição das 9 salas e dos 3 botões dentro da arte, já na escala da tela (960x600)
 const HUB_NATAL_COLS = [[311, 506], [519, 714], [727, 921]], HUB_NATAL_ROWS = [[66, 204], [213, 346], [354, 494]];
-const HUB_NATAL_BTNS = { credit: [28, 10, 132, 29], market: [697, 10, 126, 29], exit: [845, 10, 90, 29] };
+const HUB_NATAL_BTNS = { credit: [28, 10, 132, 29], market: [697, 10, 126, 29] };
 function openSurvivalPass() {
   const destino = new URL("passe.html", window.location.href);
   try {
@@ -356,12 +356,13 @@ function drawHubPanel(natal) {
     ctx.strokeStyle = "#5a4a2a"; ctx.lineWidth = 2; ctx.stroke();
   }
   pollSaleMail();
-  const links = [["Mochila e equipamento", "pack"], ["Atributos", "stats"], ["Objetivos", "obj"], ["Correio", "saleMail"], ["Amigos", "friends"]];   // o mapa continua na tecla N
+  const links = [["Mochila e equipamento", "pack"], ["Atributos", "stats"], ["Objetivos", "obj"], ["Correio", "saleMail"], ["Amigos", "friends"], ["Inspecionar meu jogador", "inspectSelf"]];
   links.forEach(([label, m], i) => {
     const ly = 64 + i * 17, hov = mouse.x >= px + 10 && mouse.x <= px + 180 && mouse.y >= ly - 12 && mouse.y <= ly + 4;
     txt(label, px + 12, ly, 12, hov ? "#ffd96a" : "#f2eedc", "left", true);
     regClick(px + 10, ly - 12, 170, 16, () => {
       if (m === "friends") { openFriends(); return; }
+      if (m === "inspectSelf") { openSelfInspection(); return; }
       game.menu = m; game.cur = 0;
       if (m === "obj") game.oscroll = 0;
     });
@@ -457,7 +458,8 @@ function drawHubNatal() {
   drawBuyCreditsBtn(168, 10, 150, 29);
   btn(524, 10, 165, 29, "Passe de Sobrevivência", openSurvivalPass, true);
   hubNatalButton("market", openMarket);
-  hubNatalButton("exit", () => leaveHouse());
+  ctx.fillStyle = "#131910"; rr(845, 10, 90, 29, 7); ctx.fill();
+  btn(845, 10, 90, 29, "Ranking", () => openChampionshipWindow());
   drawHubNatalRooms();
   if (inSafe() && player.hp < player.maxHp) shadowTxt("Descansando na base: a vida volta aos poucos", 590, 538, 12, "#8bed92", "center", true);
   drawHubPanel(true);

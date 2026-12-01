@@ -967,6 +967,8 @@ function fmBalãoDetalhes(it) {
       }
     } else if (kind === "implant") {
       add("Tipo: implante", "#8bc9f5");
+      const rarity = implantRarity(obj);
+      add(rarity === SPECIAL_RARITY ? "Classificação: Especial" : "Raridade: " + rarity.name, rarity.color);
       if ((IMP[obj.id] && IMP[obj.id].noTrade) || obj.semTroca) add("(Não transferível)", "#ff9a7a");
       if (IMP[obj.id].mimic) {
         // Mimic: mostra o implante copiado e os atributos que ele está dando agora
@@ -1006,6 +1008,11 @@ function fmBalãoDetalhes(it) {
     rows.length = 0;
     add("Detalhes indisponíveis", "#e4dfd1");
   }
+  const color = kind === "implant" ? impColor(obj) : kind === "vest" ? vestDefinition(obj.i)?.rarity?.color : null;
+  drawDetailedItemTooltip(title, rows, color);
+}
+
+function drawDetailedItemTooltip(title, rows, titleColor = "#ffcf6d") {
   ctx.save();
   const widthMax = 340;
   const lines = [];
@@ -1040,7 +1047,7 @@ function fmBalãoDetalhes(it) {
   ctx.lineWidth = 1.3;
   ctx.fillRect(x, y, w, h);
   ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-  txt(title, x + 12, y + 22, 14, kind === "vest" ? vestDefinition(obj.i)?.rarity?.color || "#ffcf6d" : "#ffcf6d", "left", true, w - 24);
+  txt(title, x + 12, y + 22, 14, titleColor || "#ffcf6d", "left", true, w - 24);
   lines.forEach((r, i) => txt(r[0], x + 12, y + 40 + i * 16, 11, r[1], "left", false, w - 24));
   ctx.restore();
 }

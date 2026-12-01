@@ -20,11 +20,6 @@ const ultrapassagem = ()=>localStorage.getItem(chaveUltrapassagem)==='1';
 get('#simular-rival').hidden=!simulacao;
 if (emPartidaOficial()) {
   get('.sidebar a[href="/jogo"]').hidden=true;
-  get('.ranking-note').textContent='O placar conta abates de zumbis. Loot, missões e bosses aguardam integração.';
-  for (const item of document.querySelectorAll('[data-categoria="loot"],[data-categoria="missoes"],[data-categoria="bosses"]')) {
-    item.disabled=true;
-    item.title='Contagem ainda indisponível';
-  }
   document.addEventListener('keydown',evento=>{
     if (evento.key==='Escape' && !get('#detalhes').open) window.parent.postMessage('fm-fechar-premios',location.origin);
   });

@@ -141,14 +141,14 @@ function uiBackdrop(alpha, bg) {
   uiLights(40, W - 40, 14, 13, 62);
   uiHolly(30, 22, false); uiHolly(W - 30, 22, true);
 }
-function uiFrame(title, sub, bg) {
+function uiFrame(title, sub, bg, { titleY = 46, titleSize = 28, ruleY = 54 } = {}) {
   uiBackdrop(0.93, bg);
   // título com sombra e uma linha dourada que some nas pontas
   ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 6;
-  txt(title, W / 2, 46, 28, "#f3ead0", "center", true); ctx.restore();
+  txt(title, W / 2, titleY, titleSize, "#f3ead0", "center", true); ctx.restore();
   const lw = Math.min(360, W * 0.4), lg = ctx.createLinearGradient(W / 2 - lw / 2, 0, W / 2 + lw / 2, 0);
   lg.addColorStop(0, "rgba(212,175,55,0)"); lg.addColorStop(0.5, "rgba(243,215,122,0.85)"); lg.addColorStop(1, "rgba(212,175,55,0)");
-  ctx.fillStyle = lg; ctx.fillRect(W / 2 - lw / 2, 54, lw, 1.2);
+  ctx.fillStyle = lg; ctx.fillRect(W / 2 - lw / 2, ruleY, lw, 1.2);
   if (sub) txt(sub, W / 2, 72, 15, "#b9b296", "center");
 }
 

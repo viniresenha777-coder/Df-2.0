@@ -307,6 +307,7 @@ const fmSocial = (() => {
     return { x: p.fromX + (p.x - p.fromX) * t, y: p.fromY + (p.y - p.fromY) * t };
   }
   function online() { return Array.from(peers.values()); }
+  function peerLevel(uid) { return peers.get(uid)?.level; }
   function inSector() {
     if (!world) return [];
     const now = performance.now();
@@ -394,7 +395,7 @@ const fmSocial = (() => {
       if (oldMovement && client) await client.removeChannel(oldMovement);
     } catch (_) { /* perder a conexão nunca impede o jogador de sair */ }
   }
-  return { start, stop, claimName, online, inSector, friendList, isFriend, sendShot,
+  return { start, stop, claimName, online, peerLevel, inSector, friendList, isFriend, sendShot,
     refreshFriends, addFriend, acceptFriend, inspect, location, sameLocation, refreshLocation, mySectorSince: () => sectorSince };
 })();
 
@@ -605,6 +606,7 @@ async function openPlayerInspection(id, name, from = game.menu) {
   try {
     current.data = await fmSocial.inspect(id, from === "market");
     if (!current.data) current.error = "Ficha indisponível para este jogador.";
+    else if (from !== "market") loadChampionshipProfile(current);
   } catch (_) {
     current.error = "Não foi possível carregar a ficha do jogador.";
   } finally {
@@ -614,61 +616,7 @@ async function openPlayerInspection(id, name, from = game.menu) {
 
 function closePlayerInspection() {
   const from = game.playerInspection?.from;
+  pauseInspectionVideo();
   game.playerInspection = null;
   game.menu = from;
-}
-
-function drawPlayerInspection() {
-  const current = game.playerInspection;
-  if (!current) return;
-  const data = current.data;
-  menuFrame("Inspecionar jogador", data?.nome || current.name);
-  btn(766, 89, 116, 31, "Voltar", closePlayerInspection);
-  if (current.pending || current.error) {
-    txt(current.error || "Carregando ficha…", 480, 296, 18, "#e5e0c8", "center");
-    if (current.error) btn(402, 320, 156, 36, "Tentar novamente", () => openPlayerInspection(current.id, current.name, current.from));
-    return;
-  }
-  const clothes = clothingClean(data.roupas), vest = Number.isInteger(data.colete) ? VESTS[data.colete] : null;
-  uiPanel(58, 142, 316, 389, 8);
-  uiPanel(392, 142, 490, 389, 8);
-  if (!PORTRAIT.base) { PORTRAIT.base = portraitImg("portrait"); PORTRAIT.mask = portraitImg("portrait_mask"); }
-  const base = PORTRAIT.base;
-  if (portraitReady(base)) {
-    const scale = 350 / base.naturalHeight, width = PORTRAIT_FW * scale, x = 216 - width / 2;
-    const drawFrame = img => ctx.drawImage(img, 0, 0, PORTRAIT_FW, base.naturalHeight, x, 160, width, 350);
-    drawFrame(base);
-    for (const id of gearOrder(survivorGear(clothes, data.mostrar_colete && vest?.wear), false)) {
-      const img = portraitGearImg(id);
-      if (portraitReady(img)) drawFrame(img);
-    }
-  }
-  txt("ARMAS EQUIPADAS", 414, 174, 15, "#e5e0c8", "left", true);
-  for (let i = 0; i < 3; i++) {
-    const id = data.armas?.[i], weapon = id && Object.hasOwn(WDEF, id) ? WDEF[id] : null;
-    const y = 186 + i * 54;
-    ctx.fillStyle = "#25251f"; rr(412, y, 450, 47, 5); ctx.fill();
-    txt(String(i + 1), 427, y + 29, 13, "#a9a58f");
-    const icon = weapon && weaponIcon(weapon);
-    if (icon) {
-      const scale = Math.min(83 / icon.naturalWidth, 32 / icon.naturalHeight);
-      const w = icon.naturalWidth * scale, h = icon.naturalHeight * scale;
-      ctx.drawImage(icon, 484 - w / 2, y + 23.5 - h / 2, w, h);
-    }
-    txt(weapon?.name || "Vazio", 538, y + 29, 15, weapon ? "#eedab2" : "#a9a58f", "left", true, 306);
-  }
-  txt("SALDO NO BANCO", 414, 373, 14, "#d2c5a4", "left", true);
-  txt(bankMoney(data.banco), 862, 373, 19, "#a5d27a", "right", true, 240);
-  txt("ROUPA E EQUIPAMENTO", 414, 406, 14, "#e5e0c8", "left", true);
-  const pieces = CLOTHING_KINDS.map(kind => clothingGet(kind, clothes)?.name).filter(Boolean);
-  if (vest) {
-    const dur = data.colete_durabilidade;
-    const condition = Number.isFinite(dur) ? vestDurDisplay(data.colete, dur) : null;
-    txt(vest.name, 414, 518, 13, "#d9d0b9", "left", true, 280);
-    txt(condition?.text || "Durabilidade indisponível", 862, 518, 12, condition?.color || "#a9a58f", "right", true, 165);
-    if (condition) hbar(746, 522, 116, 4, condition.ratio, condition.color);
-  }
-  if (!pieces.length) txt("Nenhuma peça equipada", 414, 432, 14, "#a9a58f");
-  pieces.forEach((name, i) => txt(name, 414 + (i % 2) * 225, 432 + Math.floor(i / 2) * 24, 14, "#d9d0b9", "left", false, 217));
-  hint(current.from === "market" ? "Esc volta para o Mercado Negro" : "Esc volta para a lista de jogadores");
 }

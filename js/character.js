@@ -22,7 +22,12 @@ function randomImplant() {
   for (const id of ids) { r -= w(id); if (r <= 0) return newImplant(id); }
   return newImplant(ids[ids.length - 1]);
 }
-function impColor(im) { return IMP_COLOR[IMP[im.id].kind || 0]; }
+function implantRarity(im) {
+  if (im.id === FM_MIMIC_ID) return SPECIAL_RARITY;
+  const tier = IMP[im.id]?.tier;
+  return RARITY[tier === 1 ? 2 : tier === 2 ? 3 : 4];
+}
+function impColor(im) { return implantRarity(im).color; }
 function implantName(im) { return IMP[im.id].name; }
 function allocUsed(im) { let n = 0; for (const k in im.alloc || {}) n += im.alloc[k]; return n; }
 // save antigo ou mexido: só entra implante que existe, com os pontos dentro do limite
@@ -94,6 +99,12 @@ function installBlock(im) {
   return null;
 }
 function canSwapImplants() { return inSafe() || !!(player.flags && player.flags.hook); }
+function characterMaxHp(endurance, vigor, vest) {
+  const base = Number.isFinite(endurance) ? endurance : 25;
+  const implantBonus = Math.max(-20, Math.min(35, vigor || 0));
+  const vestBonus = Math.max(0, Math.min(25, vest?.hp || 0));
+  return Math.max(1, Math.min(PLAYER_HP_CAP, base + implantBonus + vestBonus));
+}
 function recalcImplants() {
   const all = {}, safe = {}, flags = {};
   STAT_KEYS.forEach((k) => { all[k] = 0; safe[k] = 0; });
@@ -117,10 +128,7 @@ function recalcImplants() {
   const vest = save.vest >= 0 ? vestDefinition(save.vest) : null;
   // Endurance vale a mesma quantidade em HP. Colete e implantes acrescentam
   // pontos de vida até o limite absoluto de 200, sem bônus automático por nível.
-  const baseHp = Number.isFinite(player.attrs.endurance) ? player.attrs.endurance : 25;
-  const implantBonus = Math.max(-20, Math.min(35, all.vigor || 0));
-  const vestBonus = Math.max(0, Math.min(25, vest && vest.hp ? vest.hp : 0));
-  player.maxHp = Math.max(1, Math.min(PLAYER_HP_CAP, baseHp + implantBonus + vestBonus));
+  player.maxHp = characterMaxHp(player.attrs.endurance, all.vigor, vest);
   player.hp = Math.min(player.hp, player.maxHp);
   lastStandTick();
 }

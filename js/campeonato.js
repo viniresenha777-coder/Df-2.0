@@ -32,7 +32,8 @@ function openChampionshipWindow(admin = false) {
       if (!admin && acao === "inspecionar" && typeof parametros?.jogador === "string") {
         responder(true);
         dialog.close();
-        void openPlayerInspection(parametros.jogador, String(parametros.nome || "Sobrevivente"));
+        if (parametros.jogador === fmCloud.userId()) openSelfInspection();
+        else void openPlayerInspection(parametros.jogador, String(parametros.nome || "Sobrevivente"));
         return;
       }
       const operacoes = admin ? {
