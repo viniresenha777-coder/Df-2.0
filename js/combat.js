@@ -225,15 +225,19 @@ function carExplode(c) {
 function addHazard(x, y, r, t, dps, kind) { game.hazards.push({ x, y, r, t, max: t, dps, kind, inside: game.inside || null }); if (game.hazards.length > 60) game.hazards.shift(); }
 function updateHazards(dt) {
   const sec = dt / 1000;
+  let gasDamage = false;
   for (const h of game.hazards) {
     h.t -= dt;
     if (h.inside !== (game.inside || null)) continue;
     if (Math.hypot(player.x - h.x, player.y - h.y) < h.r) {
-      if (!adm.god) player.hp -= damageAfterVest(h.dps * sec, h.kind !== "fire", true);
-      game.hurtT = Math.max(game.hurtT, 120);
+      const damage = adm.god ? 0 : damageAfterVest(h.dps * sec, h.kind !== "fire", true);
+      player.hp -= damage;
+      if (h.kind === "gas") gasDamage ||= damage > 0;
+      else game.hurtT = Math.max(game.hurtT, 120);
     }
     if (h.kind === "fire") for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - h.x, z.y - h.y) < h.r + z.r) { z.burn = 1500; z.burnDps = Math.max(z.burnDps || 0, 25); }
   }
+  game.gasDamageT = gasDamage ? game.gasDamageT + dt : 0;
   game.hazards = game.hazards.filter((h) => h.t > 0);
   game.smoke = game.smoke.filter((s) => (s.t -= dt) > 0);
 }

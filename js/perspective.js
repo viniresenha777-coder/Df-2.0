@@ -322,7 +322,7 @@ const WEAPON_3D = {
   spas: { m: "w_spas" }, aa12: { m: "w_aa12" },
   caca: { m: "w_caca" }, sniper: { m: "w_sniper" }, vingador: { m: "w_fm_vingador", grip: 0.3, heldView: true, poseLayer: true }, barrett: { m: "w_barrett" },
   empaladora_rr10: { m: "w_fm_empaladora_rr10", grip: .453, gripY: .531, muzzleX: .725, muzzleY: .357, heldView: true, heldVersion: "3q2", bodyMount: true },
-  dominadora_x10: { m: "w_fm_dominadora_x10", grip: .31, gripY: .63, muzzleX: .93, muzzleY: .26, reach: .47, mirrorLeft: true },
+  dominadora_x10: { m: "w_fm_dominadora_x10", grip: .31, gripY: .63, muzzleX: .938, muzzleY: .264, reach: .47, mirrorLeft: true, barrelBase: [.72, .338] },
   pistola: { m: "w_fm_pistola", grip: 0.24, heldView: true, poseLayer: true }, glock: { m: "w_fm_glock", grip: 0.24, muzzleX: 0.984, muzzleY: 0.244, heldView: true },
   silenciada: { m: "w_fm_vp9", grip: 0.23, muzzleX: 0.984, muzzleY: 0.348, heldView: true }, colt: { m: "w_fm_colt", grip: 0.23, heldView: true, poseLayer: true }, deagle: { m: "w_deagle" },
   revolver: { m: "w_peacemaker" }, revolver_orn: { m: "w_peacemaker", f: "sepia(0.8) saturate(2.2) brightness(1.1)" },
@@ -731,8 +731,11 @@ function passWeaponFit(w, pose, recoil) {
   const dx = art.muzzleX - art.grip, dy = (art.muzzleY - art.gripY) / 2;
   const reach = span * art.reach;
   const width = reach / Math.hypot(dx, dy), height = width / 2;
+  const angle = direction - Math.atan2(side * dy, dx);
+  const flashAngle = art.barrelBase && angle + Math.atan2(side * (art.muzzleY - art.barrelBase[1]) * height,
+    (art.muzzleX - art.barrelBase[0]) * width);
   return { x, y, width, height, left: -art.grip * width, top: -art.gripY * height,
-    angle: direction - Math.atan2(side * dy, dx), side, mx: x + Math.cos(direction) * reach, my: y + Math.sin(direction) * reach };
+    angle, flashAngle, side, mx: x + Math.cos(direction) * reach, my: y + Math.sin(direction) * reach };
 }
 function drawPassWeapon(w, pose) {
   const fit = passWeaponFit(w, pose, player.flashT > 0 ? 2 : 0);
@@ -1023,14 +1026,11 @@ function drawPlayerSprite() {
   }
   // clarão do tiro na ponta do cano
   if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
-    const m = muzzlePoint(), ang = hasRotatingHeldArt(w)
-      ? p.gunAngle ?? p.angle : p.shotAng ?? p.gunAngle ?? p.angle;
-    if (m) {
-      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(m.x, m.y); ctx.rotate(ang);
-      ctx.fillStyle = "rgba(255,220,120,0.9)"; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(18, 0); ctx.lineTo(0, 6); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = "rgba(255,255,220,0.9)"; circle(2, 0, 4);
-      ctx.restore();
-    }
+    const art = WEAPON_3D[w.id];
+    const fit = art?.barrelBase && passWeaponFit(w, pose, kick);
+    const m = fit ? { x: fit.mx, y: fit.my } : muzzlePoint();
+    const ang = fit?.flashAngle ?? (hasRotatingHeldArt(w) ? p.gunAngle ?? p.angle : p.shotAng ?? p.gunAngle ?? p.angle);
+    if (m) drawMuzzleFlash(w, m.x, m.y, ang, p.flashT);
   }
   return true;
 }

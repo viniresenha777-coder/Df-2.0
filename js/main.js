@@ -65,7 +65,7 @@ function resetGame() {
     over: false, shop: false, menu: null, input: null, tab: 0, cur: 0, board: [], atBase: false, floats: [], parts: [], spits: [],
     stock: makeStock(), pings: [], lost: 0, inside: null, exitPos: null, area: 0, best: 0, score: 0, money: 0, kills: 0,
     spawnTimer: 5000, rowTimer: 0, msg: "", msgT: 0, slash: 0, slashT: 0, slashR: 60, slashA: 0.9,
-    time: 0, clock: 8 * 60, shake: 0, hurtT: 0, banner: null, at: 0, ac: 0, snapCam: true,
+    time: 0, clock: 8 * 60, shake: 0, hurtT: 0, gasDamageT: 0, banner: null, at: 0, ac: 0, snapCam: true,
     flashes: [], clicks: [], found: null, foundSrc: "", paused: false, inv: { sel: 0 },
     vside: 0, vcur: 0, ctab: 0, ccur: 0, cstat: 0,
     airdrops: [], horde: null, evAir: 150000, evHorde: 240000, objT: 0, lastHour: null, otab: 0, oscroll: 0, objDirty: false,
@@ -588,6 +588,7 @@ function drawWorldView(shx, shy) {
   }
   drawAtmosphere(); // cone da lanterna, neblina azulada e vinheta
   applyGameBrightness(); // ajuste do jogador, sem modificar brilho dos menus/HUD
+  drawGasDamageEdges();
   // números de dano ficam acima da luz, sempre legíveis
   ctx.save();
   ctx.translate(-Math.round(cam.x) + shx, -Math.round(cam.y) + shy);

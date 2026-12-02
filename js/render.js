@@ -1327,6 +1327,26 @@ function drawStation(f) {
 //  Personagens
 // =====================================================================
 // arma vista de cima, apontando para +x
+function drawMuzzleFlash(w, x, y, angle, time) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.translate(x, y); ctx.rotate(angle);
+  if (WEAPON_3D[w.id]?.barrelBase) {
+    ctx.globalAlpha *= Math.min(1, time / 45);
+    const glow = ctx.createRadialGradient(1, 0, 0, 1, 0, 7);
+    glow.addColorStop(0, "rgba(255,242,187,.9)");
+    glow.addColorStop(1, "rgba(255,117,48,0)");
+    ctx.fillStyle = glow; ellipse(1, 0, 8, 5);
+    ctx.fillStyle = "rgba(255,216,127,.68)";
+    ctx.beginPath(); ctx.moveTo(0, -2.5); ctx.quadraticCurveTo(7, -2, 12, 0);
+    ctx.quadraticCurveTo(7, 2, 0, 2.5); ctx.closePath(); ctx.fill();
+  } else {
+    ctx.fillStyle = "rgba(255,220,120,0.9)";
+    ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(18, 0); ctx.lineTo(0, 6); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(255,255,220,0.9)"; circle(2, 0, 4);
+  }
+  ctx.restore();
+}
 function drawWeaponShape(w, swing) {
   // armas com modelo próprio na mão (grip = ponto da empunhadura, de 0 a 1 no comprimento)
   const held = WEAPON_3D[w.id];
@@ -1533,10 +1553,7 @@ function drawPlayer() {
   ctx.restore();
   if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
     const muzzle = muzzlePoint();
-    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(muzzle.x, muzzle.y); ctx.rotate(p.shotAng ?? p.angle);
-    ctx.fillStyle = "rgba(255,220,120,0.9)"; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(16, 0); ctx.lineTo(0, 6); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,220,0.9)"; circle(2, 0, 4);
-    ctx.restore();
+    drawMuzzleFlash(w, muzzle.x, muzzle.y, p.shotAng ?? p.angle, p.flashT);
   }
   if (game.slashT > 0) {
     ctx.strokeStyle = `rgba(230,240,245,${(game.slashT / 200) * 0.7})`; ctx.lineWidth = 5;
@@ -1884,7 +1901,13 @@ function drawLightingDark() {
     beam.globalCompositeOperation = "source-over";
     lctx.globalCompositeOperation = "destination-out";
     lctx.drawImage(FLASH_BLOCK.cut, 0, 0);
-    if (player.flashT > 0 && !player.thunderFlash && curW().muzzleFlash !== false) hole(px + Math.cos(player.angle) * 40, py + Math.sin(player.angle) * 40, 230, 0.85);
+    const w = curW();
+    if (player.flashT > 0 && !player.thunderFlash && w.muzzleFlash !== false) {
+      if (WEAPON_3D[w.id]?.barrelBase) {
+        const muzzle = muzzlePoint();
+        if (muzzle) hole(muzzle.x - cam.x, muzzle.y - cam.y, 145, .7);
+      } else hole(px + Math.cos(player.angle) * 40, py + Math.sin(player.angle) * 40, 230, 0.85);
+    }
   }
   const lamps = game.inside ? [] : world.lamps.filter((l) => inView(l.x - 220, l.y - 220, 440, 440));
   for (const l of lamps) hole(l.x - cam.x, l.y - (l.big ? 53 : 40) - cam.y, l.big ? 230 : 145, 0.9);
@@ -1907,6 +1930,23 @@ function drawLightingDark() {
     }
     ctx.globalCompositeOperation = "source-over";
   }
+}
+function drawGasDamageEdges() {
+  if (!(game.gasDamageT > 0) || game.over || game.hub || game.trans ||
+      game.paused || game.menu || game.shop || game.found || game.updateSaving) return;
+  const alpha = .15 + .06 * Math.sin(game.gasDamageT * Math.PI / 600);
+  const green = `rgba(105,221,61,${alpha})`, clear = "rgba(105,221,61,0)";
+  ctx.save();
+  for (const [x, y] of [[W, 0], [0, H]]) {
+    const edge = ctx.createLinearGradient(0, 0, x, y);
+    edge.addColorStop(0, green);
+    edge.addColorStop(.18, clear);
+    edge.addColorStop(.82, clear);
+    edge.addColorStop(1, green);
+    ctx.fillStyle = edge;
+    ctx.fillRect(0, 0, W, H);
+  }
+  ctx.restore();
 }
 function drawScreenFx() {
   ctx.drawImage(vignetteC, 0, 0, W, H);
