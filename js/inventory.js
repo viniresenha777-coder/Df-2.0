@@ -45,6 +45,7 @@ function weaponInfoRows(d, inst) {
       ["Dano base", d.burst ? `${d.dmg} × ${d.burst} = ${d.dmg * d.burst}` : `${d.dmg} × ${count} = ${d.dmg * count}`],
       [d.burst ? "Flechas/s" : "Disparos/s", cadence.toLocaleString("pt-BR", {maximumFractionDigits:3})],
       ["DPS teórico", format(d.dmg * count * (d.theoreticalRate || cadence))],
+      ...(d.effectiveMeters ? [["Alcance efetivo", `${format(d.effectiveMeters)} m`]] : []),
       ["Carregador", format(d.mag)], ["Recarga base", `${format(d.reload / 1000)} s`],
       ...bossPierce,
       ["Ferro-Velho", "Venda indisponível"]];

@@ -7,7 +7,7 @@ const weapons = {
   espada: {cat:'Corpo a corpo',prof:'Melee',melee:true,dmg:190,delay:1000,req:[40,90],rar:3,price:1800},
   katana_dragao: {cat:'Corpo a corpo',prof:'Melee',melee:true,dmg:350,delay:1000,req:[70,120],rar:4},
   empaladora_rr10: {cat:'Rifle',prof:'Rifles',ammo:'Flechas',dmg:175,delay:1000/7.5,mag:16,reload:4250,reloadMin:290,req:[null,120],level:25,mythic:true,burst:4,penetration:50,exclusive:true},
-  dominadora_x10: {cat:'Escopeta',prof:'Shotguns',ammo:'Calibre 10 (10 Gauge)',dmg:20,pellets:15,delay:1000/4.5877,theoreticalRate:5.2,mag:24,reload:2250,reloadMin:270,req:[50,120],level:50,mythic:true,bossPenetration:15,noCrit:true,stun:15,exclusive:true}
+  dominadora_x10: {cat:'Escopeta',prof:'Shotguns',ammo:'Calibre 10 (10 Gauge)',dmg:20,pellets:15,delay:1000/5.734625,theoreticalRate:6.5,effectiveMeters:14.946778125,mag:24,reload:2250,reloadMin:270,req:[50,120],level:50,mythic:true,bossPenetration:15,noCrit:true,stun:15,exclusive:true}
 };
 const vests = {'5':{armor:22,price:240000,acid:40,rar:2,dur:230},'6':{armor:22,price:320000,stealth:20,rar:2,dur:260},
   '11':{armor:90,speed:5,acid:50,scrap:250000,mythic:true,noTrade:true,dur:900,upgrades:{speed:24,armor:24}}};
@@ -59,6 +59,7 @@ export function detalhesItem(reward) {
     add('DPS teórico',fmt(damage*pellets*(d.theoreticalRate||attacks)));
     add('Carregador',d.melee?'—':d.mag);
     add(d.exclusive?'Recarga base':'Recarga',d.melee?'—':fmt(d.reload*(d.exclusive?1:1-.06*rel)/1000)+' s');
+    if(d.effectiveMeters) add('Alcance efetivo',fmt(d.effectiveMeters)+' m');
     if(d.reloadMin) add('Recarga mínima',fmt(d.reloadMin/1000)+' s');
     if(d.penetration) add('Ignora armadura PvE',d.penetration+'%');
     if(d.bossPenetration) add('Perfuração de armadura de boss',d.bossPenetration+'%');
