@@ -1168,7 +1168,8 @@ function updateBullets(dt, k) {
         const enhanced = b.fx?.enhancedKnockback;
         const first = !enhanced || !b.shotTargets.has(z);
         if (enhanced && first) b.shotTargets.add(z);
-        const kb = enhanced ? (first ? .6 : 0) : b.knock ? 1.2 : .3;
+        const infernalMinigun = b.fx?.id === "minigun_inf" || b.fx?.id === "minigun_inf_oficina";
+        const kb = enhanced ? (first ? .9 : 0) : infernalMinigun ? .45 : b.knock ? 1.2 : .3;
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
         const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
         hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 },

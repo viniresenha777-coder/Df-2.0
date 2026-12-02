@@ -383,7 +383,7 @@ const AMMO_LOOT_TIERS = [
   { minRegion: 0, types: [".45", "5.56"] },
   { minRegion: 2, types: [".50", "7.62", "combustível"] },
   { minRegion: 4, types: ["virote", "granada"] },
-  { minRegion: 7, types: ["Célula de Energia", "12.7mm Rifle"] },
+  { minRegion: 7, types: ["Célula de Energia", "12.7mm Rifle", "10 Gauge"] },
 ];
 function randomAmmoDrop(zone) {
   const region = regionOf(zone);
