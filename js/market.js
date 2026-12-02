@@ -31,6 +31,7 @@ function marketItemName(item) {
 function marketInventory() {
   const rows = [];
   const add = (item, local, index = 0) => {
+    if (local === "vest" ? ownedVestSaleLocked(index) : itemSaleLocked(item)) return;
     if (item && !item.tokenBound && !item.semTroca && !(item.kind === "weapon" && WDEF[item.id]?.noTrade) && !(item.kind === "implant" && IMP[item.id]?.noTrade)
         && !(item.kind === "vest" && (VESTS[item.id]?.passOnly || (save.vestSemTroca || []).includes(item.id)))) rows.push({ item, local, index });
   };
@@ -93,6 +94,8 @@ function openMarket() {
 
 async function marketTrade(acao, args) {
   if (game.menu !== "market" || !game.hub || game.marketBusy || market.error) return;
+  if (acao === "listar" && args.local_item !== "credits" &&
+      !marketInventory().some(row => row.local === args.local_item && row.index === args.posicao)) return;
   market.confirm = null;
   const saved = checkpoint("Mercado Negro");
   game.marketBusy = true;

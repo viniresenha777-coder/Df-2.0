@@ -59,6 +59,28 @@ function validItem(it) {
   }
   return it.kind === "mat" && !!MATS[it.id] && it.qty > 0;
 }
+
+function saleLockGroup(kind, id) {
+  if (kind === "ammo" && Object.hasOwn(AMMO, id)) return "ammo:" + id;
+  if (kind === "food") return "food";
+  if (["water", "med", "anti"].includes(kind)) return kind;
+  return null;
+}
+function itemSaleLocked(item, kind = item?.kind) {
+  const group = saleLockGroup(kind, item?.id ?? item?.t);
+  return group ? save.saleLockGroups?.[group] === true : item?.saleLocked === true;
+}
+function ownedVestSaleLocked(id) {
+  return save.vestSaleLocks?.[id] === true || save.giftVests?.[id]?.saleLocked === true;
+}
+function setOwnedVestSaleLock(id, locked) {
+  if (save.giftVests[id]) {
+    if (locked) save.giftVests[id].saleLocked = true;
+    else delete save.giftVests[id].saleLocked;
+  } else if (locked) {
+    (save.vestSaleLocks ??= {})[id] = true;
+  } else if (save.vestSaleLocks) delete save.vestSaleLocks[id];
+}
 function loadSave() {
   try {
     const s = JSON.parse(storeGet());
@@ -107,6 +129,11 @@ function loadSave() {
       v && v.i === Number(key) && v.i > 10000 && VESTS[v.id] && (v.validadeDias > 0 || isPassVest(v))));
     if (!save.giftVests[save.vest] && !VESTS[save.vest]) save.vest = -1;
     save.vestsOwned = VESTS.map((v, i) => !!(s.vestsOwned && s.vestsOwned[i]) || i === save.vest);
+    save.vestSaleLocks = Object.fromEntries(Object.entries(s.vestSaleLocks || {}).filter(([id, locked]) =>
+      locked === true && save.vestsOwned[id] === true));
+    save.saleLockGroups = Object.fromEntries(
+      [...Object.keys(AMMO).map(id => saleLockGroup("ammo", id)), "food", "water", "med", "anti"]
+        .filter(key => s.saleLockGroups?.[key] === true).map(key => [key, true]));
     save.vestUpgrades = {};
     for (let i = 0; i < VESTS.length; i++) if (save.vestsOwned[i])
       save.vestUpgrades[i] = cleanVestUpgrade(s.vestUpgrades && s.vestUpgrades[i]);

@@ -398,7 +398,7 @@ function clinicKey(k) {
 function clinicAct() {
   if (game.tab === 1) { buyImplant(game.cur); return; }
   const it = clinicItems()[game.cur];
-  if (!it) return;
+  if (!it || itemSaleLocked(it.im, "implant")) return;
   if (it.src === "bag") {
     const why = installBlock(it.im);
     if (why) { toast(why); return; }
@@ -423,6 +423,7 @@ function shiftImplant(dir) {
   if (!it || it.src !== "inst") { toast("Selecione um implante instalado"); return; }
   const a = save.installed.indexOf(it.im), b = a + dir;
   if (b < 0 || b >= save.installed.length) return;
+  if (itemSaleLocked(it.im, "implant") || itemSaleLocked(save.installed[b], "implant")) return;
   save.installed[a] = save.installed[b]; save.installed[b] = it.im;
   game.cur = player.bag.length + b;
   game.implantPresetSelected = null;
@@ -449,6 +450,7 @@ function confirmClinicImplant(action) {
     toast("Remova o implante instalado antes de vender ou descartar.");
     return;
   }
+  if (itemSaleLocked(selected.im, "implant")) { toast("Destrave o implante com Ctrl."); return; }
   if (selected.im.tokenBound || (action === "sell" && selected.im.validadeDias)) {
     toast("Este implante é intransferível e não pode ser vendido nem descartado.");
     return;
@@ -466,7 +468,8 @@ function applyClinicImplantConfirm() {
   if (!pending) return;
   game.implantConfirm = null;
   const i = player.bag.indexOf(pending.im);
-  if (i < 0 || !IMP[pending.im.id] || pending.im.tokenBound || (pending.action === "sell" && pending.im.validadeDias)) {
+  if (i < 0 || !IMP[pending.im.id] || itemSaleLocked(pending.im, "implant") || pending.im.tokenBound ||
+      (pending.action === "sell" && pending.im.validadeDias)) {
     toast("Implante não disponível para essa operação.");
     return;
   }
@@ -1324,7 +1327,8 @@ function admGiveImplant(id) {
 }
 function admReset() {
   save.giftVests = {}; save.bank = 0; save.vault = []; save.installed = []; save.implantRecovery = []; save.pendingRewardMaterials = {}; save.credits = 0; save.gm = false; save.missions = [];
-  save.vestUpgrades = {}; save.vestDur = {}; save.vest = -1; save.vestsOwned = VESTS.map(() => false); save.outposts = OUTPOSTS.map((o, i) => i === 0);
+  save.vestUpgrades = {}; save.vestDur = {}; save.vestSaleLocks = {}; save.saleLockGroups = {};
+  save.vest = -1; save.vestsOwned = VESTS.map(() => false); save.outposts = OUTPOSTS.map((o, i) => i === 0);
   save.char = { level: 1, xp: 0, points: 0, wpoints: 0, attrs: defaultAttrs() };
   persist(); resetGame(); toast("Progresso apagado");
 }

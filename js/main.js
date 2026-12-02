@@ -184,6 +184,16 @@ window.addEventListener("keydown", (e) => {
   if (k === "f2") { toggleAdmin(); return; }
   if (game.over) { if (k === "enter") respawnPlayer(); return; }
   if (game.quitting) return;
+  if ((game.menu === "pack" || game.menu === "stash") && k === "control") {
+    if (!e.repeat) {
+      if (game.menu === "pack") toggleInventorySaleLock();
+      else if (!game.fmStashDrag) {
+        const entry = fmStashLockEntry(fmStashCellAt(mouse.x, mouse.y));
+        if (entry) toggleInventorySaleLock(entry);
+      }
+    }
+    return;
+  }
   if (game.menu === "pack" && game.found) { menuKey(k); return; } // mochila sobre loot: preserva a oferta
   if (game.found) { foundKey(k); return; }
   if (game.menu) { menuKey(k); return; }

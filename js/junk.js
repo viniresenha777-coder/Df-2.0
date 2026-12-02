@@ -114,6 +114,8 @@ function junkEquipmentAvailable(e) {
 }
 function junkEntryAvailable(e) {
   if (!e || e.it?.validadeDias || e.im?.validadeDias || e.it?.tokenBound || e.im?.tokenBound) return false;
+  if (e.kind === "vest" && !e.it ? ownedVestSaleLocked(e.idx) :
+    itemSaleLocked(e.it ?? e.im ?? { id: e.t ?? e.q }, e.kind)) return false;
   return junkEquipmentAvailable(e) && (e.kind !== "mat" || player.pack.includes(e.it));
 }
 function junkLegendary(e) {

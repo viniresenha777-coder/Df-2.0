@@ -40,6 +40,7 @@ function cleanImplant(im) {
     out.semTroca = true;
   }
   if (im.tokenBound === true) out.tokenBound = true;
+  if (im.saleLocked === true) out.saleLocked = true;
   if (im.semTroca === true) out.semTroca = true;   // presente do ADM marcado como não transferível
   if (im.validadeDias && im.presente) Object.assign(out, { presente: im.presente, validadeDias: im.validadeDias, expiraEm: im.expiraEm, semTroca: true });
   if (d.alloc && im.alloc) {
@@ -229,6 +230,11 @@ function implantPresetApply(name) {
     const idx = remaining.findIndex(im => im.id === template.id);
     if (idx < 0) { toast("Falta o implante " + implantName(template) + " para este esquema."); return false; }
     chosen.push({ actual: remaining.splice(idx, 1)[0], template });
+  }
+  if (save.installed.some((im, i) => im.saleLocked === true && chosen[i]?.actual !== im) ||
+      chosen.some(({ actual }, i) => actual.saleLocked === true && save.installed[i] !== actual)) {
+    toast("Destrave os implantes com Ctrl antes de trocar o esquema.");
+    return false;
   }
   if (remaining.length > BAG_MAX ||
       (remaining.length > player.bag.length && packUsed() - player.bag.length + remaining.length > packCapacity())) {

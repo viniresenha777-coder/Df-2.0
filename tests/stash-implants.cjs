@@ -30,6 +30,8 @@ function stash() {
     persist: () => { snapshot = JSON.parse(JSON.stringify(save.run)); },
   });
   vm.runInContext([
+    source('save', 'function saleLockGroup(', 'function loadSave('),
+    source('paperdoll', 'function inventorySaleLocked(', 'function toggleInventorySaleLock('),
     source('inventory', 'function fmStashStoredClothing(', 'function drawItemTooltip('),
     source('checkpoint', 'function runSnapshot(', 'function checkpoint(reason)'),
     source('checkpoint', 'function restoreRun(', 'function checkpointTick('),

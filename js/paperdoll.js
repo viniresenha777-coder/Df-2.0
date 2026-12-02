@@ -213,6 +213,7 @@ function fmMoveInventoryCell(from, to) {
   if (from < 0 || to < 0 || from >= invBackpackEnd() || to >= invBackpackEnd()) return;
   if (to >= fmBackpackBase(player.level) && to < INV_BASE_SLOTS) return;
   const source = items[from], target = items[to];
+  if (inventorySaleLocked(source) || inventorySaleLocked(target)) return;
   if (source?.type === "ammo" && target?.type === "ammo" && source.item.t === target.item.t &&
       target.item.n === AMMO_STACK) return;
   [items[from], items[to]] = [items[to], items[from]];
@@ -278,6 +279,39 @@ function invZoneAt(x, y) {
   }
   return null;
 }
+function inventorySaleLocked(z) {
+  if (!z?.item) return false;
+  if (z.type === "vest" && z.area !== "pack" && z.area !== "vault") return ownedVestSaleLocked(z.item.i);
+  return itemSaleLocked(z.item, z.type === "supply" ? z.item.id : z.type);
+}
+function toggleInventorySaleLock(z = invZoneAt(mouse.x, mouse.y)) {
+  if (INV.confirm || INV.fmBagPicker || INV.drag || allocOpen()) return;
+  if (!z?.item || !["weapon", "vest", "implant", "mat", "ammo", "supply", "food"].includes(z.type)) return;
+  const locked = !inventorySaleLocked(z);
+  const group = saleLockGroup(z.type === "supply" ? z.item.id : z.type, z.item.t ?? z.item.id);
+  if (group) {
+    if (locked) (save.saleLockGroups ??= {})[group] = true;
+    else delete save.saleLockGroups[group];
+  } else if (z.type === "vest" && z.area !== "pack" && z.area !== "vault") setOwnedVestSaleLock(z.item.i, locked);
+  else if (locked) z.item.saleLocked = true;
+  else delete z.item.saleLocked;
+  toast(locked ? "Item travado · Ctrl para destravar" : "Item destravado");
+  checkpoint("cadeado do inventário");
+}
+function drawInventorySaleLock(z, x, y, w) {
+  if (!inventorySaleLocked(z)) return;
+  ctx.save();
+  ctx.translate(x + w - 15, y + 3);
+  ctx.fillStyle = "#17130c";
+  rr(-2, -1, 15, 16, 3); ctx.fill();
+  ctx.strokeStyle = "#ffcf6d"; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(5.5, 5, 3.1, Math.PI, 0); ctx.stroke();
+  ctx.fillStyle = "#ffcf6d";
+  rr(0, 5, 11, 7, 2); ctx.fill();
+  ctx.fillStyle = "#2a2112";
+  ctx.fillRect(5, 7, 1.5, 3);
+  ctx.restore();
+}
 function invItemName(z) {
   if (!z || !z.item) return "";
   if (z.type === "weapon") return instName(z.item);
@@ -300,6 +334,7 @@ const SUPPLY = {
 // chamado pelo main.js no clique / soltar do mouse com o inventário aberto
 function invMouseDown(x, y) {
   const z = invZoneAt(x, y);
+  if (inventorySaleLocked(z)) { toast("Aperte Ctrl sobre o item para destravar."); return true; }
   if (z && z.item && z.drag !== false) { INV.drag = { z, x0: x, y0: y, moved: false }; return true; }
   return false;
 }
@@ -409,6 +444,7 @@ function equippedClothingSlot(x, y, kind) {
   }
 }
 function equipVest(i, saveImmediately = true) {
+  if (i !== save.vest && (ownedVestSaleLocked(i) || ownedVestSaleLocked(save.vest))) return;
   const gift = save.giftVests[i];
   if (!save.vestsOwned[i] && !gift) return;
   if (gift && !fmGifts.ready(gift, () => { if (save.giftVests[i] === gift) equipVest(i); })) return;
@@ -422,6 +458,7 @@ function equipVest(i, saveImmediately = true) {
 function equipPackedVest(item) {
   const index = player.pack.indexOf(item), id = item.id;
   if (index < 0 || item.kind !== "vest" || !VESTS[id]) return;
+  if (itemSaleLocked(item) || ownedVestSaleLocked(id) || ownedVestSaleLocked(save.vest)) return;
   if (save.vestsOwned[id]) {
     player.pack[index] = { kind: "vest", id, dur: vestDur(id), upgrades: vestUpgrade(id), fmUiId: item.fmUiId,
       ...((save.vestSemTroca || []).includes(id) ? { semTroca: true } : {}) };
@@ -437,11 +474,13 @@ function equipPackedVest(item) {
 }
 function unequipVest() {
   if (save.vest < 0) return;
+  if (ownedVestSaleLocked(save.vest)) return;
   if (packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   toast(`${vestDefinition(save.vest).name} guardado`);
   save.vest = -1; recalcImplants(); persist();
 }
 function moveImplant(im, to) {
+  if (itemSaleLocked(im, "implant")) return;
   if (!canSwapImplants()) { toast("Implantes só se instalam ou removem na base (ou com o implante Gancho)"); sfx.empty(); return; }
   if (to === "installed") {
     if (save.installed.includes(im)) return;
@@ -461,7 +500,7 @@ function moveImplant(im, to) {
 
 function inventoryDiscardable(entry) {
   const { type, item } = entry;
-  if (!item || fmStashItemEquipped(entry)) return false;
+  if (!item || inventorySaleLocked(entry) || fmStashItemEquipped(entry)) return false;
   if (entry.area === "pack" || type === "weapon" || type === "mat") return player.pack.includes(item);
   if (type === "implant") return player.bag.includes(item);
   if (type === "vest") return save.giftVests[item.i] ? save.giftVests[item.i] === item : !!save.vestsOwned[item.i];
@@ -526,6 +565,7 @@ function confirmInventoryDiscard(entry, amount) {
 
 function invDrop(src, dst) {
   if (!dst || dst === src) return;
+  if (inventorySaleLocked(src) || inventorySaleLocked(dst)) return;
   if (src.type === "mat" && src.item.id === FM_ADVANCED_CASE_ID && dst.area === "doll") { fmOpenAdvancedImplantCase(src.item); return; }
   if (src.cell != null && dst.cell != null) { fmMoveInventoryCell(src.cell, dst.cell); return; }
   const inv = packSel();
@@ -570,6 +610,7 @@ function invDrop(src, dst) {
     else if (src.area === "installed" && dst.area === "installed" && dst.i !== src.i) {   // muda a ordem (o Mímico copia o da esquerda)
       if (!canSwapImplants()) { toast("A ordem dos implantes só muda na base (ou com o implante Gancho)"); return; }
       const b = Math.min(dst.i, save.installed.length - 1), t = save.installed[src.i];
+      if (save.installed.slice(Math.min(src.i, b), Math.max(src.i, b) + 1).some(im => itemSaleLocked(im, "implant"))) return;
       save.installed.splice(src.i, 1); save.installed.splice(b, 0, t);
       persist(); recalcImplants();
     }
@@ -663,6 +704,7 @@ function slotBox(x, y, w, h, label, z) {
   const inv = packSel();
   const hov = invCell(x, y, w, h, { sel: z && z.sel != null && inv.sel === z.sel, label });
   if (z?.item && !invDraggingItem(z)) invIcon(z, x, y, w, h);
+  drawInventorySaleLock(z, x, y, w);
   if (hov && z) INV.hover = z;
   return hov;
 }
@@ -733,6 +775,7 @@ function fmBagPanel(entries) {
       invCell(x, y, w, h, {});
       if (!invDraggingItem(it)) invAmmoCell(it.item, x, y, w, h);
       const z = invZone({ ...it, x, y, w, h, cell: idx, fmBagSlot: true });
+      drawInventorySaleLock(z, x, y, w);
       if (mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h) INV.hover = z;
     } else if (it) slotBox(x, y, w, h, null, { ...it, cell: idx, fmBagSlot: true });
     else slotBox(x, y, w, h, null, { area: "backpack-extra", cell: idx, fmBagSlot: true, item: null, type: null });
@@ -865,6 +908,7 @@ function drawInventory() {
   ctx.strokeStyle = "#49453a"; ctx.lineWidth = 1.4; ctx.stroke();
   ctx.fillStyle = "#1b1c19"; ctx.fillRect(39, 448, 885, 22);
   txt("INVENTÁRIO", 44, 465, 14, "#d6d1bd", "left", true);
+  txt("Ctrl sobre o item: travar ou destravar", 638, 464, 10, "#d9b95e", "right");
   const occupied = inventoryEntries.slice(0, baseCap).filter(Boolean).length;
   txt("Carga " + occupied + "/" + baseCap + (nextCapacity ? " · +2 slots no nível " + nextCapacity : ""),
       194, 464, 11, "#a7a08b", "left", false, 260);
@@ -888,6 +932,7 @@ function drawInventory() {
       invCell(x, y, width, height, {});
       if (!invDraggingItem(entry)) invAmmoCell(entry.item, x, y, width, height);
       const z = invZone({ ...entry, x, y, w: width, h: height, cell });
+      drawInventorySaleLock(z, x, y, width);
       if (mouse.x >= x && mouse.x <= x + width && mouse.y >= y && mouse.y <= y + height)
         INV.hover = z;
     } else if (entry) {

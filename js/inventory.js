@@ -160,7 +160,7 @@ function gainVest(idx, mcArmor = 0, saveImmediately = true) {
     save.vestUpgrades[idx] = up;
   }
   save.vestsOwned[idx] = true;
-  if (save.vest < 0 || VESTS[idx].armor > vestDefinition(save.vest).armor) { save.vest = idx; recalcImplants(); toast(`${VESTS[idx].name} equipado`); }
+  if (!ownedVestSaleLocked(save.vest) && (save.vest < 0 || VESTS[idx].armor > vestDefinition(save.vest).armor)) { save.vest = idx; recalcImplants(); toast(`${VESTS[idx].name} equipado`); }
   else toast(had ? `Você já tem ${VESTS[idx].name}` : `${VESTS[idx].name} guardado (troque na mochila com V)`);
   if (saveImmediately) persist();
 }
@@ -168,7 +168,9 @@ function cycleVest() {
   const owned = VESTS.map((v, i) => i).filter((i) => save.vestsOwned[i]);
   if (!owned.length) { toast("Você não tem coletes"); return; }
   const pos = owned.indexOf(save.vest);
-  save.vest = pos < 0 ? owned[0] : pos + 1 < owned.length ? owned[pos + 1] : -1;
+  const next = pos < 0 ? owned[0] : pos + 1 < owned.length ? owned[pos + 1] : -1;
+  if (ownedVestSaleLocked(save.vest) || ownedVestSaleLocked(next)) return;
+  save.vest = next;
   recalcImplants(); persist();
   toast(save.vest >= 0 ? `Colete: ${vestDefinition(save.vest).name}` : "Sem colete");
 }
@@ -646,6 +648,7 @@ function packMove(dx, dy) {
 function equipTo(slot) {
   const inv = packSel(), it = selItem(inv.sel);
   if (!it || it.kind !== "weapon") return;
+  if (itemSaleLocked(it) || itemSaleLocked(player.slots[slot])) return;
   if (!fmGifts.ready(it, () => { if (selItem(packSel().sel) === it) equipTo(slot); })) return;
   if (inv.sel < SLOT_N) { // troca a ordem dos slots
     const t = player.slots[slot]; player.slots[slot] = it; player.slots[inv.sel] = t; inv.sel = slot;
@@ -659,7 +662,7 @@ function equipTo(slot) {
 }
 function packAct() {
   const inv = packSel(), it = selItem(inv.sel);
-  if (!it) return;
+  if (!it || itemSaleLocked(it)) return;
   if (inv.sel < SLOT_N) {
     if (packUsed() >= packCapacity()) { toast("Mochila cheia"); return; }
     player.pack.push(it); player.slots[inv.sel] = null; player.reloading = 0;
@@ -928,6 +931,7 @@ function fmStashStore(at) {
     toast("Escolha um item no inventário inferior.");
     return;
   }
+  if (inventorySaleLocked(z)) { toast("Destrave o item com Ctrl antes de guardar."); return; }
   if (z.type === "ammo") { fmStashStoreAmmo(z.item, at); return; }
   const slots = fmVaultLayout();
   const { start, candidates } = fmVaultDepositRange(slots, at);
@@ -941,6 +945,7 @@ function fmStashStore(at) {
           v &&
           v.kind === "mat" &&
           v.id === obj.id && !obj.validadeDias && !v.validadeDias &&
+          !itemSaleLocked(v) &&
           !!v.loot === !!obj.loot &&
           !!v.tokenBound === !!obj.tokenBound,
       );
@@ -1026,6 +1031,7 @@ function fmStashWithdraw(index) {
     toast("Selecione um item do baú.");
     return;
   }
+  if (itemSaleLocked(stored)) { toast("Destrave o item com Ctrl antes de retirar."); return; }
   const obj = { ...stored };
   delete obj.fmVaultSlot;
   const duplicateVest = obj.kind === "vest" && !obj.validadeDias && !isPassVest(obj) && save.vestsOwned[obj.id];
@@ -1035,6 +1041,7 @@ function fmStashWithdraw(index) {
       (item) =>
         item.kind === "mat" &&
         item.id === obj.id && !obj.validadeDias && !item.validadeDias &&
+        !itemSaleLocked(item) &&
         !!item.loot === !!obj.loot &&
         !!item.tokenBound === !!obj.tokenBound,
     );
@@ -1232,9 +1239,17 @@ function fmStashCellAt(x, y) {
   return game.fmStashCells?.find(cell => (cell.side === 0 || cell.page === game.vpage) &&
     x >= cell.x && x < cell.x + cell.w && y >= cell.y && y < cell.y + cell.h);
 }
+function fmStashLockEntry(cell) {
+  if (!cell?.stored) return cell?.entry;
+  const item = cell.stored;
+  return ["water", "med", "anti"].includes(item.kind)
+    ? { area: "vault", type: "supply", item: { id: item.kind } }
+    : { area: "vault", type: item.kind, item };
+}
 function fmStashMouseDown(x, y) {
   const source = fmStashCellAt(x, y);
   if (!source?.entry?.item) return false;
+  if (inventorySaleLocked(fmStashLockEntry(source))) { toast("Destrave o item com Ctrl antes de movê-lo."); return true; }
   game.fmStashDrag = { source, x0: x, y0: y, moved: false };
   return true;
 }
@@ -1295,8 +1310,10 @@ function fmStashSelect(side, index) {
   if (side === 0 && index >= fmStashInventoryCapacity()) return;
   const slots = side === 1 ? fmVaultLayout() : null;
   const valid = side === 0 ? fmStashEntries()[index] : slots[index];
+  if (side === 0 ? inventorySaleLocked(valid) : itemSaleLocked(valid)) return;
   if (!fieldShelterActive() && cur?.side === 1 && side === 1 && cur.idx !== index && slots[cur.idx]) {
     const source = slots[cur.idx];
+    if (itemSaleLocked(source)) return;
     if (fmSameAmmoStack(source, slots[index])) {
       if (slots[index].qty >= AMMO_STACK) {
         game.fmVaultSelection = null;
@@ -1407,6 +1424,7 @@ function drawStash() {
       fmStashMetal(x, y, w, h, selected, disabled, dropTarget);
       if (dragged?.stored && dragged.stored === entry) ctx.globalAlpha = 0.35;
       if (itemEntry?.item) fmStashIcon(itemEntry, x, y, w, h);
+      drawInventorySaleLock(fmStashLockEntry({ stored: entry }), x, y, w);
       ctx.globalAlpha = 1;
       if (disabled) continue;
       game.fmStashCells.push({ side: 1, page: game.vpage, index, entry: itemEntry, stored: entry, x, y, w, h });
@@ -1480,6 +1498,7 @@ function drawStash() {
       }
       if (dragged?.side === 0 && dragged.index === index) ctx.globalAlpha = 0.35;
       if (entry) fmStashIcon(entry, x, y, w, h);
+      drawInventorySaleLock(entry, x, y, w);
       ctx.globalAlpha = 1;
       game.fmStashCells.push({ side: 0, index, entry, x, y, w, h });
       rowClick(
@@ -1574,7 +1593,7 @@ function vestText(v, up = vestUpgrade(VESTS.indexOf(v))) {
 function buyVest(i) {
   const v = VESTS[i];
   if (v.passOnly) { toast("Este colete é uma recompensa do Passe."); return; }
-  if (save.vestsOwned[i]) { save.vest = i; recalcImplants(); persist(); toast(`${v.name} equipado`); return; }
+  if (save.vestsOwned[i]) { equipVest(i); return; }
   if (v.craft) { toast("Esse colete só pode ser criado na oficina"); return; }
   if (save.vest >= 0 && packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   if (v.credits) {
@@ -1585,7 +1604,9 @@ function buyVest(i) {
     if (game.money < v.price) { toast("Dinheiro insuficiente"); return; }
     game.money -= v.price; logMoney("Compra", "colete " + v.name, -v.price);
   }
-  sfx.buy(); gainVest(i); save.vest = i; recalcImplants(); persist();
+  sfx.buy(); gainVest(i, 0, false);
+  if (!ownedVestSaleLocked(save.vest)) { save.vest = i; recalcImplants(); }
+  persist();
 }
 // =====================================================================
 //  Personagem (aba do menu C): escolher a aparência
@@ -1671,6 +1692,7 @@ function craftRecipe(currency = "money") {
   const cost = withCredits ? r.credits : craftMoney(r.money);
   if (player.level < r.level) { toast(`Precisa do nível ${r.level}`); return; }
   if (r.needVest != null && !save.vestsOwned[r.needVest]) { toast(`Precisa ter a ${VESTS[r.needVest].name} (ela é usada como base)`); return; }
+  if (r.needVest != null && ownedVestSaleLocked(r.needVest)) { toast("Destrave o colete com Ctrl antes de usá-lo na Oficina."); return; }
   if (r.vest != null && save.vestsOwned[r.vest]) { toast("Você já tem esse colete"); return; }
   if (withCredits ? save.credits < cost : game.money < cost) {
     toast(withCredits ? `Precisa de ${cost} créditos` : `Precisa de ${bankMoney(cost)} na mochila`);
@@ -1692,7 +1714,8 @@ function craftRecipe(currency = "money") {
     save.vestsOwned[r.needVest] = false;
     if (save.vestUpgrades) delete save.vestUpgrades[r.needVest];
     if (save.vest === r.needVest) save.vest = -1;
-    gainVest(r.vest); save.vest = r.vest; recalcImplants();
+    gainVest(r.vest);
+    if (!ownedVestSaleLocked(save.vest)) { save.vest = r.vest; recalcImplants(); }
   } else if (r.implant) player.bag.push(newImplant(r.implant));
   else { addWeapon(newInst(r.id)); registerWeapon(r.id); }
   if (r.implant || r.credits) checkpoint(r.implant ? "fabricação de implante" : "fabricação de arma");
