@@ -69,6 +69,11 @@ test('exemplares já salvos herdam a perfuração pelo ID e conservam seus dados
     const definition = vm.runInContext('curW()', game);
     assert.equal(definition.bossArmorPenetration, penetration);
     assert.equal(attack(20, definition, { boss:true }).damage, penetration === .15 ? 83 : 81);
+    if (definition.id.startsWith('minigun_inf')) {
+      assert.equal(definition.dmg, 63.33);
+      assert.equal(definition.pellets, 3);
+      assert.equal(definition.noCrit, true);
+    }
   }
   assert.deepEqual(slots, before);
 });
