@@ -140,6 +140,15 @@ function entryName(e) {
   }
   return "?";
 }
+function foundRarity(e) {
+  if (e.type === "weapon") return weaponDisplayRarity(WDEF[e.inst.id]);
+  if (e.type === "vest") {
+    const vest = VESTS[e.idx];
+    return vest.rarity || RARITY[vest.rar];
+  }
+  if (e.type === "implant") return implantRarity(e.im);
+  if (e.type === "mat") return RARITY[MATS[e.id]?.rar];
+}
 // coletes: guarda os que você tem e equipa o melhor automaticamente
 function gainVest(idx, mcArmor = 0, saveImmediately = true) {
   const had = save.vestsOwned[idx];
@@ -471,8 +480,8 @@ function drawFound() {
   drawFoundPanelSkin(x, y, w, h);
   foundText("ITEM ENCONTRADO", x + w / 2, y + 17, 14, "#efd4ab", w - 113);
   foundText("em: " + game.foundSrc, x + w - 10, y + 17, 8, "#dcc1a7", 65, "right");
-  foundText("Você encontrou " + entryName(e) + ". Quer pegar?",
-    x + w / 2, y + 48, 12, "#f4dcc1", w - 18);
+  foundText(entryName(e), x + w / 2, y + 47, 12, foundRarity(e)?.color || "#f4dcc1", w - 18);
+  foundText("Quer pegar?", x + w / 2, y + 62, 10, "#f4dcc1", w - 18);
 
   // Item central sem placa/fundo escuro: cenário visível através do painel.
   const pulse = 1 + Math.sin(performance.now() / 300) * 0.018;
