@@ -2102,6 +2102,10 @@ function drawMap() {
       txt("☠", x + cs / 2, y + cs / 2 + 7 * fs, Math.round(19 * fs), skullColor, "center", true);
     }
     if (c.tier === 8 && player.level < GRAY_LEVEL) txt("🔒", x + cs - 6, y + 9, 7, "#fff", "center");
+    if (isSerralumeGateSector(c)) {
+      ctx.strokeStyle = "#90d7ff"; ctx.lineWidth = 1.5;
+      ctx.strokeRect(x + 1, y + 1, cs - 2, cs - 2);
+    }
     if (!base && c === here) { ctx.strokeStyle = "#ffd96a"; ctx.lineWidth = 2.5 + Math.sin(now / 200); ctx.strokeRect(x + 2, y + 2, cs - 4, cs - 4); }
     if (!base && selected) { ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5; ctx.setLineDash([4, 3]); ctx.strokeRect(x + 4, y + 4, cs - 8, cs - 8); ctx.setLineDash([]); }
     regClick(x, y, cs, cs, () => {
@@ -2149,6 +2153,10 @@ function drawMap() {
     txt(`Área ${RG.name} · ${RG.diff}`, lx, 140, 15, col, "left", true);
     txt(RG.desc, lx, 158, 12, "#c9c4ad", "left", false, 380);
     let y = 182;
+    if (isSerralumeGateSector(sel)) {
+      txt("Portão de Serralume · " + SERRALUME_GATE_MESSAGE, lx, y, 13, "#90d7ff", "left", true);
+      y += 18;
+    }
     if (sel.op != null) { txt(`⌂ ${save.outposts[sel.op] ? OUTPOSTS[sel.op].name : "Base ainda não descoberta"}`, lx, y, 13, save.outposts[sel.op] ? "#6fd08a" : "#6d6a58", "left", true); y += 18; }
     if (sel.landmark) { txt(`★ ${BTYPES[sel.landmark].name}: o melhor saque da região`, lx, y, 13, "#ffb070", "left", true, 380); y += 18; }
     if (sel.boss) {

@@ -517,7 +517,7 @@ function netShot(x, y, a, w, n) {
       grenade: !!w.grenade, fx: w, knock: false, color: w.rar >= 3 ? RARITY[w.rar].color : null });
   }
   if (ejectsCasing(w)) casing(x - Math.cos(a) * 18, y - Math.sin(a) * 18, a);
-  if (player && Math.hypot(x - player.x, y - player.y) < 650 && (!w.fire || Math.random() < 0.3)) sfx.shot(w);
+  if (player && Math.hypot(x - player.x, y - player.y) < 650 && (!w.fire || Math.random() < 0.3)) sfx.shot(w, true);
 }
 function drawNetShots() {
   const now = performance.now();

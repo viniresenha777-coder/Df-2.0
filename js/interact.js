@@ -408,6 +408,7 @@ function rollLootFull(table, zone) {
   return out;
 }
 function interact() {
+  if (nearbySerralumeGate()) { toast(SERRALUME_GATE_MESSAGE); return; }
   const exit = nearbyAreaExit();
   if (exit) { useAreaExit(exit); return; }
   if (fieldShelterActive() && nearFieldShelterDoor()) { leaveHouse(); return; }

@@ -637,6 +637,7 @@ resetGame();
 loadSprites();
 ensureDaily();
 restoreRun(); // volta do último checkpoint, se houver
+fmInstallWeaponAudio();
 fmBugs.start(); // botão "Reportar bug" (F8) e entrega das recompensas
 fmPagamento.start(); // entrega dos créditos comprados (Pix/cartão)
 fmGifts.start(); // correio: entrega presentes do ADM quando o jogo está pronto
@@ -669,6 +670,7 @@ function loop(now) {
   groundDropsTick(now); // o prazo dos itens continua correndo mesmo com menus abertos
   fmGifts.expire(now);
   update(dt);
+  tickWeaponAudio();
   missionAutoTick(now);
   if (!game.trans) checkpointTick(dt);
   draw();
