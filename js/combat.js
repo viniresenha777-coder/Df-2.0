@@ -137,6 +137,7 @@ function stepPlayerAroundEnemies(dx, dy, enemies) {
   player.x += stepX * contact.fraction; player.y += stepY * contact.fraction;
 }
 function clearPlayerEnemyOverlap() {
+  if (zombieTargetHidden()) return;
   const enemies = Zs();
   const overlaps = (x, y, z) => enemyBlocksPlayer(z) &&
     Math.hypot(x - z.x, y - z.y) < player.r + z.r - .01 && losClear(x, y, z.x, z.y);
@@ -229,7 +230,7 @@ function updateHazards(dt) {
   for (const h of game.hazards) {
     h.t -= dt;
     if (h.inside !== (game.inside || null)) continue;
-    if (Math.hypot(player.x - h.x, player.y - h.y) < h.r) {
+    if (!zombieTargetHidden() && Math.hypot(player.x - h.x, player.y - h.y) < h.r) {
       const damage = adm.god ? 0 : damageAfterVest(h.dps * sec, h.kind !== "fire", true);
       player.hp -= damage;
       if (h.kind === "gas") gasDamage ||= damage > 0;
@@ -1196,7 +1197,7 @@ function damageAfterVest(raw, acid = false, hazard = false) {
   return raw * (covered * armored + (1 - covered) * unarmored);
 }
 function damagePlayer(dmg, acid = false) {
-  if (adm.god || performance.now() < (player.defyUntil || 0)) return;
+  if (zombieTargetHidden() || adm.god || performance.now() < (player.defyUntil || 0)) return;
   // Teto por ataque evita morte instantânea mesmo na Zona Morta.
   const d = Math.min(damageAfterVest(dmg, acid), Math.max(6, player.maxHp * 0.28));
   player.hp -= d;
@@ -1300,7 +1301,7 @@ function updateSpits(dt, k) {
   for (const s of game.spits) {
     s.x += s.vx * k; s.y += s.vy * k; s.life -= dt;
     if (blocked(s.x, s.y)) { s.life = 0; acidSplash(s.x, s.y); continue; }
-    if (Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg, true); addInfection(null, 0.6); acidSplash(s.x, s.y); }
+    if (!zombieTargetHidden() && Math.hypot(s.x - player.x, s.y - player.y) < player.r + 5) { s.life = 0; damagePlayer(s.dmg, true); addInfection(null, 0.6); acidSplash(s.x, s.y); }
   }
   game.spits = game.spits.filter((s) => s.life > 0);
 }
@@ -1444,6 +1445,18 @@ function updateZombies(dt, k) {
     }
     const dx = player.x - z.x, dy = player.y - z.y, d = Math.hypot(dx, dy) || 1;
     if (adm.freeze) continue;
+    if (zombieTargetHidden()) {
+      if (z.state !== "idle") z.wt = 0;
+      z.state = "idle";
+      z.seen = false;
+      z.atkT = z.windT = z.chargeT = z.castT = z.abilT = 0;
+      const step = wander(z, k * chill, dt);
+      pushOut(z, z.r);
+      z.x = game.inside ? clamp(z.x, 56, IW() - 56) : clamp(z.x, z.r, WORLD_W - z.r);
+      z.y = game.inside ? clamp(z.y, 56, IH() - 56) : clamp(z.y, z.r, WORLD_H - z.r);
+      z.anim += Math.abs(step) * 0.12;
+      continue;
+    }
     const zt = ZTYPES[z.type];
     const closeLineClear = !game.inside || d >= Math.max(115, zReach(z)) || losClear(z.x, z.y, player.x, player.y);
     if (z.type === "abomination" && abominationAttack(z, dt, d)) continue;

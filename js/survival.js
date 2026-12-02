@@ -57,6 +57,7 @@ function drawProf() {
 // ---------- Infecção (desativada temporariamente, reversível por uma flag) ----------
 const INFECTION_ENABLED = false;
 function addInfection(z, mult) {
+  if (zombieTargetHidden()) return;
   if (!INFECTION_ENABLED) { player.infect = 0; return; }
   if (adm.god) return;
   const base = (3 + regionOf(z ? z.zone : game.area) * 0.6) * (mult || 1);

@@ -101,7 +101,7 @@ const fmSocial = (() => {
       // aparência de combate: arma na mão, tronco girado, pernas, mira, camadas (capa/máscara/colete) e lanterna
       w: curW().id, ts: weaponPose(curW()) === TW.pose ? TW.suf : "", sr: player.sRow | 0, ga: Math.round((Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle || 0) * 100) / 100,
       g: typeof playerGear === "function" ? playerGear().slice(0, 8) : [], fl: !!(typeof flashlightActive === "function" && flashlightActive()),
-      moving: !!player.moving, active: canCoordinateZombies(), since: sectorSince, sent: (lastStateSent = Math.max(Date.now(), lastStateSent + 1))
+      moving: !!player.moving, active: canCoordinateZombies(), zombieHidden: zombieTargetHidden(), since: sectorSince, sent: (lastStateSent = Math.max(Date.now(), lastStateSent + 1))
     };
   }
   function refreshLocation() {
@@ -199,7 +199,7 @@ const fmSocial = (() => {
     const topic = topicFor(state);
     if (topic !== moveTopic) return;
     const now = Date.now();
-    const key = [state.x, state.y, state.angle.toFixed(2), state.moving, state.location, state.inside, state.skin, clothingKey(state.clothing), state.w, state.ts, state.sr, state.g.join(","), state.fl].join(":");
+    const key = [state.x, state.y, state.angle.toFixed(2), state.moving, state.active, state.zombieHidden, state.location, state.inside, state.skin, clothingKey(state.clothing), state.w, state.ts, state.sr, state.g.join(","), state.fl].join(":");
     // Parado: nenhuma transmissão contínua; só um pulso periódico para novos vizinhos.
     if (!force && key === lastMoveKey && now - lastMoveAt < 3000) return;
     const active = moveChannel;
@@ -241,7 +241,7 @@ const fmSocial = (() => {
       fromX: teleport ? p.x : pos.x, fromY: teleport ? p.y : pos.y,
       at: now, angle: p.angle,
       level: Number.isInteger(p.level) && p.level >= 1 && p.level <= MAX_LEVEL ? p.level : prev.level,
-      location: p.location, moving: !!p.moving, inside: !!p.inside, active: p.active !== false, since: Number(p.since) || 0,
+      location: p.location, moving: !!p.moving, inside: !!p.inside, active: p.active !== false, zombieHidden: p.zombieHidden === true, since: Number(p.since) || 0,
       skin: clamp(p.skin | 0, 0, SKINS.length - 1), clothing: clothingClean(p.clothing),
       ...netLook(p), sent: p.sent
     });
@@ -271,7 +271,7 @@ const fmSocial = (() => {
         level: Number.isInteger(p.level) && p.level >= 1 && p.level <= MAX_LEVEL ? p.level : prev?.level,
         x, y, fromX: snap ? x : pos.x, fromY: snap ? y : pos.y,
         at: now, angle: p.angle, skin: clamp(p.skin | 0, 0, SKINS.length - 1), clothing: clothingClean(p.clothing), ...netLook(p),
-        location: p.location, moving: !!p.moving, inside: !!p.inside, active: p.active !== false, since: Number(p.since) || 0, sent: Number(p.sent) || 0
+        location: p.location, moving: !!p.moving, inside: !!p.inside, active: p.active !== false, zombieHidden: p.zombieHidden === true, since: Number(p.since) || 0, sent: Number(p.sent) || 0
       });
     }
     peers = next;

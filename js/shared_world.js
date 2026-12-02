@@ -2,6 +2,10 @@
 // Fronteira Morta 2.2 - relógio/clima global e zumbis compartilhados por setor.
 // Enquanto há jogadores no setor, o navegador eleito simula os zumbis e envia
 // snapshots aos demais. Isso NÃO é um servidor autoritativo antitrapaça.
+function zombieTargetHidden() {
+  return !!(game.found || game.menu === "pack" || game.paused);
+}
+
 function canCoordinateZombies() {
   return !(document.hidden || game.over || game.hub || game.trans || game.updateSaving || game.quitting);
 }
@@ -82,16 +86,16 @@ const fmWorld = (() => {
     const mine = id();
     if (!mine || !world || !game || game.hub) return null;
     const mineActive = canCoordinateZombies();
-    const players = mineActive ? [{ uid: mine, since: typeof fmSocial !== "undefined" ? fmSocial.mySectorSince() : 0 }] : [];
+    const players = mineActive ? [{ uid: mine, hidden: zombieTargetHidden(), since: typeof fmSocial !== "undefined" ? fmSocial.mySectorSince() : 0 }] : [];
     // O jogador que entrou primeiro na rua coordena o setor. Quem está com o jogo parado
     // (aba minimizada, troca de setor) ou sem dar sinal há mais de 7 s não coordena: senão os
     // zumbis ficam congelados para todos na área.
     const now = performance.now();
     if (typeof fmSocial !== "undefined") for (const p of fmSocial.online()) {
       if (fmSocial.sameLocation(p) && p.active !== false && p.uid && now - (p.at || 0) < 7000)
-        players.push({ uid: p.uid, since: p.since || 0 });
+        players.push({ uid: p.uid, hidden: p.zombieHidden === true, since: p.since || 0 });
     }
-    players.sort((a, b) => (a.since || Infinity) - (b.since || Infinity) || a.uid.localeCompare(b.uid));
+    players.sort((a, b) => Number(a.hidden) - Number(b.hidden) || (a.since || Infinity) - (b.since || Infinity) || a.uid.localeCompare(b.uid));
     for (const p of players) {
       if (p.uid === mine) return mine;
       let w = waiting.get(p.uid);
@@ -472,7 +476,7 @@ const fmWorld = (() => {
   // O jogador que não é líder ainda pode sofrer dano ao encostar nos
   // zumbis compartilhados. A IA e as posições não são recalculadas localmente.
   function localZombieThreats(dt) {
-    if (!isFollower() || game.trans || game.over) return;
+    if (!isFollower() || game.trans || game.over || zombieTargetHidden()) return;
     for (const z of Zs()) {
       if (z.hp <= 0 || !holidayEnemyActive(z) || z.type === "abomination" || ZTYPES[z.type].screams) continue;
       if (isHolidayEnemy(z)) {
