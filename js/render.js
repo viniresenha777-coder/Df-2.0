@@ -1950,11 +1950,6 @@ function drawInteriorMinimap(x, y, w, h) {
     if (f.kind === "stairs") txt(f.dir > 0 ? (b.def.under ? "▼" : "▲") : b.def.under ? "▲" : "▼", ox + (f.x + f.w / 2) * k, oy + (f.y + f.h / 2) * k + 4, 10, "#141410", "center", true);
   }
   if (lvl === 0) { ctx.fillStyle = "#8a5a2e"; ctx.fillRect(ox + (iw / 2 - 50) * k, oy + (ih - 40) * k, 100 * k, 40 * k); }
-  for (const z of b.zombies) {
-    if (z.hp <= 0) continue;
-    ctx.fillStyle = z.state === "chase" ? "#ff5a4a" : "rgba(200,70,60,0.85)";
-    ctx.fillRect(ox + z.x * k - 2, oy + z.y * k - 2, 4, 4);
-  }
   for (const online of fmSocial.inSector()) {
     ctx.fillStyle = fmSocial.isFriend(online.uid) ? "#8fe0a8" : "#73ceff";
     ctx.fillRect(ox + online.x * k - 2, oy + online.y * k - 2, 4, 4);
@@ -1977,11 +1972,6 @@ function drawMinimap(x, y, w, h) {
   const k = w / sw;
   ctx.save(); rr(x, y, w, h, 8); ctx.clip();
   ctx.drawImage(world.mini, sx, sy, sw, sh, x, y, w, h);
-  if (!game.inside) for (const z of zombies) {
-    if (Math.hypot(z.x - player.x, z.y - player.y) > 650) continue;
-    ctx.fillStyle = z.boss ? "#ff3b2f" : z.state === "chase" ? "#e05a4a" : "rgba(160,60,50,0.8)";
-    ctx.fillRect(x + (z.x * MS - sx) * k - (z.boss ? 3 : 1.5), y + (z.y * MS - sy) * k - (z.boss ? 3 : 1.5), z.boss ? 6 : 3, z.boss ? 6 : 3);
-  }
   // Marcadores dos outros sobreviventes conectados nesta área.
   for (const online of fmSocial.inSector()) {
     const pxOnline = x + (online.x * MS - sx) * k, pyOnline = y + (online.y * MS - sy) * k;
