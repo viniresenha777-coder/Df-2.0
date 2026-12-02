@@ -196,8 +196,8 @@ const MATS = {
   bateria_implante:   { name: "Bateria de implante",    price: 0 },
   sucata_rara:        { name: "Sucata de metal raro",   price: 0 },
   coracao_demonio:    { name: "Coração do Demônio",     price: 0 },
-  cofre10k:    { name: "Cofre 10.000", price: 1000, shop: 1250000, cashProtection: 10000 },
-  cofre100k:   { name: "Cofre 100.000", price: 10000, shop: 2550000, cashProtection: 100000 },
+  cofre10k:    { name: "Cofre 100.000", price: 1000, shop: 1250000, cashProtection: 100000 },
+  cofre100k:   { name: "Cofre 200.000", price: 10000, shop: 2550000, cashProtection: 200000 },
   cofre500k:   { name: "Cofre 500.000", price: 50000, shop: 4350000, cashProtection: 500000 },
   cofre1m:     { name: "Cofre 1.000.000", credits: 350, cashProtection: 1000000 }
 };

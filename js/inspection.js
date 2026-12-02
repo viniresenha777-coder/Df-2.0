@@ -100,7 +100,9 @@ function inspectionSlot(x,y,w,h,paint) {
   ctx.restore();
 }
 function weaponDisplayRarity(weapon) {
-  return weapon.id === "minigun_inf" ? SPECIAL_RARITY : weaponRarity(weapon);
+  if (weapon.id === "minigun_inf") return SPECIAL_RARITY;
+  if (weapon.id === "empaladora_rr10") return weaponRarity(WDEF.dominadora_x10);
+  return weaponRarity(weapon);
 }
 function inspectionWatch(x,y,w,h,title,color,rows) {
   if (mouse.x>=x && mouse.y>=y && mouse.x<x+w && mouse.y<y+h) {

@@ -1,7 +1,7 @@
 "use strict";
 // =====================================================================
 //  Motor gráfico WebGL: luz dinâmica, sombras dos prédios, brilho (bloom),
-//  neblina, chuva, relâmpagos, onda de choque e pós-processamento.
+//  neblina, relâmpagos, onda de choque e pós-processamento.
 //  A cidade continua sendo desenhada em Canvas 2D (numa tela escondida);
 //  o WebGL pega essa imagem e aplica a luz e os efeitos por cima.
 //  Se o WebGL não existir no PC, o jogo volta sozinho ao modo antigo.
@@ -10,14 +10,14 @@ const MAXL = 32;
 const GFX = {
   on: false, gl: null, cv: null, scene: null, sctx: null, mask: null, mctx: null,
   P: {}, T: {}, lit: null, b1: null, b2: null, waves: [], flash: 0, tint: [1, 1, 1], failed: false,
-  wx: { rain: 0, fog: 0, tRain: 0, tFog: 0, storm: false, kind: 0, timer: 150000, bolt: 6000 }, rs: null
+  wx: { fog: 0, kind: 0, boltPhase: null }
 };
 const GFX_Q = ["Baixo (sem WebGL)", "Médio", "Alto"];
 const WEATHER = [
-  { name: "", rain: 0, fog: 0 },
-  { name: "neblina", rain: 0, fog: 0.75, msg: "Uma neblina densa cobre a cidade" },
-  { name: "chuva", rain: 0.8, fog: 0.15, msg: "Começou a chover" },
-  { name: "tempestade", rain: 1, fog: 0.3, storm: true, msg: "Tempestade! Relâmpagos iluminam as ruas" }
+  { name: "", fog: 0 },
+  { name: "neblina", fog: 0.75, msg: "Uma neblina densa cobre a cidade" },
+  { name: "", fog: 0 },
+  { name: "relâmpagos", fog: 0.3, storm: true, msg: "Relâmpagos iluminam as ruas" }
 ];
 // tom de cor por faixa de dificuldade: azul, verde, amarela, laranja, vermelha, vermelho-escura, preta, roxa, cinza
 const REGION_TINT = [[0.97, 1, 1.04], [0.98, 1.02, 0.97], [1.02, 1.01, 0.94], [1.04, 0.98, 0.92], [1.06, 0.93, 0.9],
@@ -37,25 +37,16 @@ float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
 float fbm(vec2 p){ float v = 0.0, a = 0.5; for (int i = 0; i < 4; i++){ v += a * noise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; } return v; }
 `;
-// 1) luz, sombra, neblina e chuva
+// 1) luz, sombra e neblina
 const FS_LIT = FS_HEAD + `
 #define MAXL ${MAXL}
 uniform sampler2D uScene; uniform sampler2D uMask; uniform sampler2D uFlashBlocked;
 uniform vec2 uRes; uniform vec2 uMaskTexel; uniform vec2 uCam; uniform vec2 uPlayer;
-uniform float uDark; uniform float uDayShadow; uniform float uSun; uniform float uTime; uniform float uFog; uniform float uRain; uniform float uFlash;
+uniform float uDark; uniform float uDayShadow; uniform float uSun; uniform float uTime; uniform float uFog; uniform float uFlash;
 uniform int uN; uniform vec4 uL[MAXL]; uniform vec4 uC[MAXL]; uniform vec4 uK[MAXL];
 float maskAt(vec2 uv){ vec2 t = uMaskTexel * 1.5;
   return (texture2D(uMask, uv).r * 2.0 + texture2D(uMask, uv + vec2(t.x, 0.0)).r + texture2D(uMask, uv - vec2(t.x, 0.0)).r
         + texture2D(uMask, uv + vec2(0.0, t.y)).r + texture2D(uMask, uv - vec2(0.0, t.y)).r) / 6.0; }
-float rainLayer(vec2 p, float sc, float sp, float dens){
-  p.x += p.y * 0.22;
-  float col = floor(p.x / sc);
-  float y = p.y / (sc * 16.0) - uTime * sp + hash(vec2(col, sc)) * 7.0;
-  float f = fract(y);
-  float on = step(hash(vec2(col, floor(y))), dens);
-  float x = abs(fract(p.x / sc) - 0.5);
-  return on * smoothstep(0.2, 0.0, x) * smoothstep(0.0, 0.25, f) * smoothstep(0.8, 0.5, f);
-}
 void main(){
   vec2 p = vec2(vUv.x, 1.0 - vUv.y) * uRes;
   vec3 col = texture2D(uScene, vUv).rgb;
@@ -106,12 +97,6 @@ void main(){
     float lum = clamp(dot(light, vec3(0.333)), 0.0, 1.2);
     vec3 fc = mix(vec3(0.03, 0.04, 0.06), vec3(0.6, 0.63, 0.6), clamp(base * 0.9 + lum * 0.25, 0.0, 1.0));
     lit = mix(lit, fc, clamp(a, 0.0, 0.85));
-  }
-  if (uRain > 0.001){
-    float r = rainLayer(p, 5.0, 1.6, 0.07) + rainLayer(p + vec2(37.0, 11.0), 8.0, 2.3, 0.05) * 0.8;
-    float lum = clamp(dot(light, vec3(0.333)), 0.2, 1.0);
-    lit *= 1.0 - 0.14 * uRain;
-    lit += vec3(0.65, 0.72, 0.82) * r * uRain * 0.33 * lum;
   }
   gl_FragColor = vec4(lit, 1.0);
 }`;
@@ -263,13 +248,11 @@ function gfxTick(dt) {
     else if (GFX.on && kind === 0) toast("O tempo abriu");
   }
   const def = WEATHER[w.kind], reg = game.inside ? 0 : regionOf(game.area);
-  w.tRain = def.rain;
-  w.tFog = Math.min(0.9, def.fog + (reg >= 6 ? 0.22 : reg >= 4 ? 0.08 : 0) + (isNight() ? 0.06 : 0));
-  const ap = (a, b, s) => a + clamp(b - a, -s, s);
-  w.rain = ap(w.rain, w.tRain, sec * 0.08); w.fog = ap(w.fog, w.tFog, sec * 0.05);
+  const targetFog = Math.min(0.9, def.fog + (reg >= 6 ? 0.22 : reg >= 4 ? 0.08 : 0) + (isNight() ? 0.06 : 0));
+  w.fog += clamp(targetFog - w.fog, -sec * 0.05, sec * 0.05);
   // relâmpagos durante a tempestade
   GFX.flash = Math.max(0, GFX.flash - sec * 3.2);
-  if (def.storm && w.rain > 0.6) {
+  if (def.storm) {
     // Relâmpagos nos mesmos instantes para todos os jogadores.
     const worldMs = typeof fmWorld !== "undefined" ? fmWorld.nowMs() : Date.now();
     const bolt = Math.floor(worldMs / 9000);
@@ -278,22 +261,6 @@ function gfxTick(dt) {
       GFX.flash = game.inside ? 0.25 : 1.1;
       setTimeout(() => { GFX.flash = Math.max(GFX.flash, game.inside ? 0.15 : 0.6); }, 120);
       setTimeout(() => { nz(2.4, 90, game.inside ? 0.5 : 0.9); nz(1.2, 260, 0.35); }, 600);
-    }
-  }
-  // som da chuva
-  if (SND.ac) {
-    if (!GFX.rs && w.rain > 0.01) {
-      const ac = SND.ac, src = ac.createBufferSource(); src.buffer = SND.noise; src.loop = true;
-      const hp = ac.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 900;
-      const lp = ac.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 6500;
-      const g = ac.createGain(); g.gain.value = 0;
-      src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(SND.master); src.start();
-      GFX.rs = { g, lp };
-    }
-    if (GFX.rs) {
-      const t = SND.ac.currentTime;
-      GFX.rs.g.gain.setTargetAtTime(w.rain * (game.inside ? 0.05 : 0.13), t, 0.6);
-      GFX.rs.lp.frequency.setTargetAtTime(game.inside ? 1400 : 6500, t, 0.3);
     }
   }
   // ondas de choque
@@ -438,7 +405,7 @@ function gfxRender() {
   gl.uniform1f(P.u("uDark"), dark); gl.uniform1f(P.u("uDayShadow"), game.inside ? 0 : 0.32);
   gl.uniform1f(P.u("uSun"), game.inside ? 0 : sunIntensity());
   gl.uniform1f(P.u("uTime"), tm);
-  gl.uniform1f(P.u("uFog"), game.inside ? 0 : GFX.wx.fog); gl.uniform1f(P.u("uRain"), game.inside ? 0 : GFX.wx.rain);
+  gl.uniform1f(P.u("uFog"), game.inside ? 0 : GFX.wx.fog);
   gl.uniform1f(P.u("uFlash"), GFX.flash * (game.inside ? 0.3 : 0.55));
   const aL = new Float32Array(MAXL * 4), aC = new Float32Array(MAXL * 4), aK = new Float32Array(MAXL * 4);
   lights.forEach((l, i) => {

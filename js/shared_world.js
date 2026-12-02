@@ -64,7 +64,7 @@ const fmWorld = (() => {
     let h = Math.imul(phase ^ 0x5f3759df, 0x85ebca6b);
     h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
     const r = (h >>> 0) / 4294967296;
-    return r < 0.5 ? 0 : r < 0.7 ? 1 : r < 0.92 ? 2 : 3;
+    return r < 0.5 ? 0 : r < 0.7 ? 1 : r < 0.92 ? 0 : 3;
   }
   function worldClockTick() {
     if (typeof game !== "undefined" && game) game.clock = clock();
