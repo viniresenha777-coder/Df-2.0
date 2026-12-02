@@ -204,8 +204,7 @@ function carExplode(c) {
     if (z.hp <= 0 || d > r + z.r) continue;
     const a = Math.atan2(z.y - cy, z.x - cx);
     hurt(z, (260 + reg * 180) * (1 - d / (r * 1.4)), a, true, { burn: 25 + reg * 15 },
-      bossKnockback(z, Math.cos(a) * 30, Math.sin(a) * 30));
-    if (!z.boss && !isHolidayEnemy(z)) { z.x += Math.cos(a) * 30; z.y += Math.sin(a) * 30; }
+      { x: Math.cos(a) * 30, y: Math.sin(a) * 30 });
   }
   game.killSrc = null;
   const pd = Math.hypot(player.x - cx, player.y - cy);
@@ -320,7 +319,7 @@ function explosionEffect(x, y, r) {
 function explode(x, y, r, dmg) {
   for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) {
     const angle = Math.atan2(z.y - y, z.x - x);
-    hurt(z, dmg, angle, true, null, bossKnockback(z, Math.cos(angle) * 30, Math.sin(angle) * 30));
+    hurt(z, dmg, angle, true, null, isBossXpTarget(z) ? { x: Math.cos(angle) * 30, y: Math.sin(angle) * 30 } : null);
   }
   if (!game.inside) for (const o of world.obs.query(x - r, y - r, x + r, y + r)) if (o.kind === "car") carHit(o, dmg * 2);
   explosionEffect(x, y, r);
@@ -359,10 +358,16 @@ function holidayEnemyActive(z) {
     return typeof fmNatalActive === "function" ? fmNatalActive() : EVENTO_NATAL.ativo;
   return true;
 }
-function bossKnockback(z, x, y) {
-  return isBossXpTarget(z) && z.hp > 0 && z.hp < z.maxHp * .30 ? { x, y } : null;
+function attackKnockback(z, vector) {
+  if (!vector || z.hp <= 0 || (isBossXpTarget(z) && z.hp >= z.maxHp * .30)) return null;
+  return vector;
 }
-function hurt(z, dmg, ang, quiet, fx, knockback = null) {
+function moveAfterAttack(z, knockback) {
+  if (!knockback || z.hp <= 0) return;
+  z.x += knockback.x;
+  z.y += knockback.y;
+}
+function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = null) {
   if (typeof holidayEnemyActive === "function" && !holidayEnemyActive(z)) return 0;
   const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg, {
     boss: isBossXpTarget(z), bossId: z.bossId, angle: z.angle,
@@ -390,9 +395,11 @@ function hurt(z, dmg, ang, quiet, fx, knockback = null) {
     }
     return d;
   }
+  const displacement = attackKnockback(z, knockback);
   xpForDamage(z, d);
   z.hp -= d; z.flash = 90;
-  if (knockback && z.hp > 0) { z.x += knockback.x; z.y += knockback.y; }
+  if (displacement && deferredKnockbacks) deferredKnockbacks.push({ z, displacement });
+  else moveAfterAttack(z, displacement);
   if (z.type === "alce_natal") rememberReindeer(z);
   if (z.capatazSlot) rememberCapataz(z);
   if (player.fx.leech) player.hp = Math.min(player.maxHp, player.hp + Math.min(player.maxHp * 0.05, d * player.fx.leech / 100));
@@ -499,9 +506,8 @@ function attack() {
       const zc = zCenter(z); // mira no meio do corpo desenhado
       if (Math.abs(angDiff(Math.atan2(zc.y - player.y, zc.x - player.x), player.angle)) > w.arc && Math.abs(angDiff(Math.atan2(z.y - player.y, z.x - player.x), player.angle)) > w.arc) continue;
       const push = w.knock ? 34 : 8, x = Math.cos(player.angle) * push, y = Math.sin(player.angle) * push;
-      const d = hurt(z, st.dmg * dmgMult(w), player.angle, false, w, bossKnockback(z, x, y));
+      const d = hurt(z, st.dmg * dmgMult(w), player.angle, false, w, { x, y });
       if (w.lifesteal) player.hp = Math.min(player.maxHp, player.hp + d * w.lifesteal);
-      if (!z.boss && !isHolidayEnemy(z) && z.hp > 0) { z.x += x; z.y += y; }
     }
     return;
   }
@@ -1165,16 +1171,12 @@ function updateBullets(dt, k) {
         if (b.grenade) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg); break; }
         const enhanced = b.fx?.enhancedKnockback;
         const first = !enhanced || !b.shotTargets.has(z);
-        if (enhanced && first) {
-          b.shotTargets.add(z);
-          if (!z.boss && !isHolidayEnemy(z)) knockbacks.push({ z, vx: b.vx * .6, vy: b.vy * .6 });
-        }
+        if (enhanced && first) b.shotTargets.add(z);
         const kb = enhanced ? (first ? .6 : 0) : b.knock ? 1.2 : .3;
-        if (!z.boss && !isHolidayEnemy(z) && !b.fire && !enhanced) { z.x += b.vx * kb; z.y += b.vy * kb; }
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
         const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
         hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 },
-          kb ? bossKnockback(z, b.vx * kb, b.vy * kb) : null);
+          kb ? { x: b.vx * kb, y: b.vy * kb } : null, enhanced && !isBossXpTarget(z) ? knockbacks : null);
         if (b.explode) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg * 0.5); break; }
         if (b.pierce) { b.hit.push(z); b.dmg *= 0.8; } else { b.life = 0; break; }
       }
@@ -1182,7 +1184,7 @@ function updateBullets(dt, k) {
     }
     b.life -= dt;
   }
-  for (const { z, vx, vy } of knockbacks) if (z.hp > 0) { z.x += vx; z.y += vy; }
+  for (const { z, displacement } of knockbacks) moveAfterAttack(z, displacement);
   bullets = bullets.filter((b) => b.life > 0);
 }
 // Bala de outro jogador (multiplayer): mesmo desenho e efeitos das suas, mas sem dano e sem empurrar nada

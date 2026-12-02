@@ -423,9 +423,9 @@ const fmWorld = (() => {
     }
     const rawKnock = p.knockback;
     const displacement = rawKnock && Number.isFinite(rawKnock.x) && Number.isFinite(rawKnock.y)
-      ? bossKnockback(z, clamp(rawKnock.x, -48, 48), clamp(rawKnock.y, -48, 48)) : null;
+      ? attackKnockback(z, { x: clamp(rawKnock.x, -48, 48), y: clamp(rawKnock.y, -48, 48) }) : null;
     z.hp -= p.damage;
-    if (displacement && z.hp > 0) { z.x += displacement.x; z.y += displacement.y; }
+    moveAfterAttack(z, displacement);
     if (z.type === "alce_natal") rememberReindeer(z);
     if (z.capatazSlot) rememberCapataz(z);
     z.flash = 110;
