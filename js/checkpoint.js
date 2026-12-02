@@ -33,6 +33,7 @@ function storeWrite(str) {
 function runSnapshot() {
   if (typeof fmNormalizeInstalledImplants === "function") fmNormalizeInstalledImplants();
   rememberReindeerPositions();
+  rememberCapatazPositions();
   const house = game.inside;
   const pos = house ? game.exitPos : player;
   const p = player;
@@ -45,10 +46,11 @@ function runSnapshot() {
          anti: p.anti, infect: p.infect || 0, slots: p.slots, pack: p.pack, reserve: p.reserve, tokenAmmo: p.tokenAmmo, bag: p.bag, cur: p.cur },
     g: { money: game.money, clock: game.clock, kills: game.kills, best: game.best, time: game.time },
     map: typeof MAP !== "undefined" && MAP ? {
+      outposts: OUTPOSTS.map(({ cx, cy }) => cellCode(cx, cy)),
       cells: allCells().map((cell) => ({
         cx: cell.cx, cy: cell.cy, layout: cell._legacyHospitalLoot ? undefined : cell.layout,
-        ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.reindeer || cell.bossRespawnAt || cell.cleared) ? {
-          bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, reindeer: cell.reindeer,
+        ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.reindeer || cell.capatazes || cell.bossRespawnAt || cell.cleared) ? {
+          bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, reindeer: cell.reindeer, capatazes: cell.capatazes,
           bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
         } : {}),
         leftAt: cell.leftAt, visited: !!cell.visited,
@@ -145,6 +147,16 @@ function respawnPlayer() {
   restoreRun();
 }
 
+function movedOutpostCells(map) {
+  const cells = new Set();
+  for (const { id, cx, cy } of OUTPOSTS) {
+    const current = cellCode(cx, cy);
+    const old = map.outposts?.[id] ?? LEGACY_OUTPOST_CODES[id] ?? current;
+    if (old !== current) { cells.add(old); cells.add(current); }
+  }
+  return cells;
+}
+
 function restoreRun() {
   const r = save.run;
   if (!r || r.v !== 1) return;
@@ -152,6 +164,7 @@ function restoreRun() {
     // grade nova (mapa maior): o que foi salvo na grade antiga não vale mais; você volta ao Refúgio
     const sameMap = r.mv === MAP_VERSION;
     if (sameMap && r.map && Array.isArray(r.map.cells) && MAP) {
+      const movedBases = movedOutpostCells(r.map);
       for (const previous of r.map.cells) {
         if (!previous || !Number.isInteger(previous.cx) || !Number.isInteger(previous.cy)) continue;
         const cell = cellAt(previous.cx, previous.cy);
@@ -159,6 +172,7 @@ function restoreRun() {
         if (cell.bossEncounter && previous.bossEncounter === cell.bossEncounter) {
           cell.bossXp = previous.bossXp ? cleanBossXp(previous.bossXp) : null;
           if (cell.boss === "renas_natal") cell.reindeer = cleanReindeerStates(previous.reindeer, cell.zone);
+          if (cell.boss === "capataz") cell.capatazes = cleanCapatazStates(previous.capatazes, cell.zone);
           cell.bossHp = Number.isFinite(previous.bossHp) && previous.bossHp > 0 ? previous.bossHp : null;
           cell.bossRespawnAt = Number.isFinite(previous.bossRespawnAt) ? Math.max(0, previous.bossRespawnAt) : 0;
           cell.cleared = !!previous.cleared;
@@ -167,7 +181,7 @@ function restoreRun() {
         cell.visited = !!previous.visited;
         // Os pontos de saque são indexados pela ordem da planta de cada área.
         const legacyHospitalLoot = cell.layout === "hospital-cinza" && previous.layout == null;
-        if (previous.layout === cell.layout || legacyHospitalLoot) {
+        if (!movedBases.has(cell.code) && (previous.layout === cell.layout || legacyHospitalLoot)) {
           cell._legacyHospitalLoot = legacyHospitalLoot;
           cell._savedLoot = Array.isArray(previous.loot) ? previous.loot.slice() : null;
           cell._savedIn = previous.ins && typeof previous.ins === "object" ? previous.ins : null;
@@ -202,8 +216,20 @@ function restoreRun() {
     recalcImplants();
     player.hp = Math.max(1, Math.min(player.maxHp, p.hp || player.maxHp));
     game.money = r.g.money | 0; game.clock = r.g.clock || game.clock; game.kills = r.g.kills | 0; game.best = r.g.best | 0; if (Number.isFinite(r.g.time)) game.time = Math.max(0, r.g.time);
+    const outpost = r.respawn ? save.respawnOutpost : r.interior?.outpost;
+    const base = Number.isInteger(outpost) && save.outposts[outpost] ? opCell(outpost) : null;
     const c = cellAt(r.cx, r.cy);
-    if (sameMap && !r.respawn && c && !(c.tier === 8 && player.level < GRAY_LEVEL)) {
+    if (r.respawn && base && !(base.tier === 8 && player.level < GRAY_LEVEL)) {
+      game.restoring = true;
+      gotoCell(base, (wd) => doorFront(wd.outposts[outpost]));
+      enterHouse(world.outposts[outpost]);
+      game.restoring = false;
+    } else if (sameMap && !r.respawn && base && base !== c && !(base.tier === 8 && player.level < GRAY_LEVEL)) {
+      game.restoring = true;
+      gotoCell(base, (wd) => doorFront(wd.outposts[outpost]));
+      restoreInteriorPosition(r.interior);
+      game.restoring = false;
+    } else if (sameMap && !r.respawn && c && !(c.tier === 8 && player.level < GRAY_LEVEL)) {
       game.restoring = true;
       gotoCell(c, { x: r.x, y: r.y });
       if (r.interior) restoreInteriorPosition(r.interior);

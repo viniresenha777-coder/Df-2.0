@@ -1081,30 +1081,133 @@ function zBodyH(z) {
   const nm = zombieSheet(z); if (!nm) return 0;
   return zSpriteSize(z, nm) * (nm === "z_dog" ? 0.3 : 0.6);
 }
-function zDist(z, x, y) {
-  const h = zBodyH(z);
-  if (!h) return Math.hypot(x - z.x, y - z.y);
-  return Math.hypot(x - z.x, y - clamp(y, z.y - h, z.y));
+// Volume dos chefes desenhados em código, orientado com o corpo.
+const bossBody = {
+  acougueiro: [[0, 0, 22, 26]], matriarca: [[0, 0, 28, 28], [22, 0, 8, 8]],
+  capataz: [[-1, 0, 17, 25], [14, 0, 12, 21]],
+  pestilento: [[-2, 0, 22, 24], [16, 0, 11, 12]],
+  carrasco: [[0, 0, 18, 25], [11, 0, 10, 12]],
+};
+function segmentHitsEllipse(x0, y0, x1, y1, cx, cy, rx, ry) {
+  const x = (x0 - cx) / rx, y = (y0 - cy) / ry;
+  const dx = (x1 - x0) / rx, dy = (y1 - y0) / ry;
+  const lengthSq = dx * dx + dy * dy;
+  const t = lengthSq > 0 ? clamp(-(x * dx + y * dy) / lengthSq, 0, 1) : 0;
+  return (x + dx * t) ** 2 + (y + dy * t) ** 2 <= 1;
 }
-function zCenter(z) { return { x: z.x, y: z.y - zBodyH(z) / 2 }; }
+function enemyBodyHits(z, x, y, padding, fromX, fromY) {
+  const shape = bossBody[z.bossId];
+  if (shape) {
+    const c = Math.cos(z.angle), s = Math.sin(z.angle), scale = z.r / 28;
+    const dx = x - z.x, dy = y - z.y, fx = fromX - z.x, fy = fromY - z.y;
+    return shape.some(([cx, cy, rx, ry]) => segmentHitsEllipse(
+      fx * c + fy * s, fy * c - fx * s, dx * c + dy * s, dy * c - dx * s,
+      cx * scale, cy * scale, rx * scale + padding, ry * scale + padding));
+  }
+  const h = zBodyH(z);
+  return segmentHitsEllipse(fromX, fromY, x, y, z.x, z.y - h / 2, z.r + padding, z.r + h / 2 + padding);
+}
+function zProjectileHits(z, x, y, padding, fromX = x, fromY = y) {
+  const broad = 200 + padding;
+  if (z.x < Math.min(x, fromX) - broad || z.x > Math.max(x, fromX) + broad ||
+      z.y < Math.min(y, fromY) - broad || z.y > Math.max(y, fromY) + broad) return false;
+  const pose = enemyHitPose(z);
+  if (!pose) return enemyBodyHits(z, x, y, padding, fromX, fromY);
+  if (Math.max(x, fromX) + padding < pose.x || Math.min(x, fromX) - padding > pose.x + pose.size ||
+      Math.max(y, fromY) + padding < pose.y || Math.min(y, fromY) - padding > pose.y + pose.size) return false;
+  const mask = enemyHitMask(pose);
+  if (!mask) return enemyBodyHits(z, x, y, padding, fromX, fromY);
+  const scale = ENEMY_HIT_GRID / pose.size, pad = padding * scale;
+  const x0 = (fromX - pose.x) * scale, y0 = (fromY - pose.y) * scale;
+  const x1 = (x - pose.x) * scale, y1 = (y - pose.y) * scale;
+  if (Math.max(x0, x1) + pad < mask.left || Math.min(x0, x1) - pad > mask.right + 1 ||
+      Math.max(y0, y1) + pad < mask.top || Math.min(y0, y1) - pad > mask.bottom + 1) return false;
+  const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5));
+  for (let i = 0; i <= steps; i++) {
+    const px = x0 + (x1 - x0) * i / steps, py = y0 + (y1 - y0) * i / steps;
+    const first = Math.max(mask.top, Math.floor(py - pad));
+    const last = Math.min(mask.bottom, Math.floor(py + pad));
+    for (let row = first; row <= last; row++) {
+      const dy = Math.max(row - py, 0, py - row - 1);
+      for (const col of mask.rows[row]) {
+        if (col > px + pad) break;
+        const dx = Math.max(col - px, 0, px - col - 1);
+        if (dx * dx + dy * dy <= pad * pad) return true;
+      }
+    }
+  }
+  return false;
+}
+function zCenter(z) {
+  const pose = enemyHitPose(z), mask = pose && enemyHitMask(pose);
+  if (mask) {
+    const cell = pose.size / ENEMY_HIT_GRID;
+    return { x: pose.x + mask.cx * cell, y: pose.y + mask.cy * cell };
+  }
+  return { x: z.x, y: z.y - zBodyH(z) / 2 };
+}
+function zBeamContact(z, x, y, dx, dy, range, halfWidth) {
+  const endX = x + range * dx, endY = y + range * dy, broad = 200 + halfWidth;
+  if (z.x < Math.min(x, endX) - broad || z.x > Math.max(x, endX) + broad ||
+      z.y < Math.min(y, endY) - broad || z.y > Math.max(y, endY) + broad) return null;
+  const pose = enemyHitPose(z), mask = pose && enemyHitMask(pose);
+  if (!mask) {
+    const step = Math.max(2, halfWidth / 2);
+    for (let forward = 0; ; forward = Math.min(range, forward + step)) {
+      const px = x + forward * dx, py = y + forward * dy;
+      for (const side of [-1, 1]) {
+        const edgeX = px - dy * halfWidth * side, edgeY = py + dx * halfWidth * side;
+        if (!enemyBodyHits(z, edgeX, edgeY, 0, px, py)) continue;
+        let lo = 0, hi = 1;
+        for (let i = 0; i < 8; i++) {
+          const mid = (lo + hi) / 2;
+          if (enemyBodyHits(z, px + (edgeX - px) * mid, py + (edgeY - py) * mid, 0, px, py)) hi = mid;
+          else lo = mid;
+        }
+        return { x: px + (edgeX - px) * hi, y: py + (edgeY - py) * hi };
+      }
+      if (forward === range) return null;
+    }
+  }
+  const unit = pose.size / ENEMY_HIT_GRID;
+  const cx = pose.x + mask.cx * unit - x, cy = pose.y + mask.cy * unit - y;
+  const along = cx * dx + cy * dy, across = cx * -dy + cy * dx;
+  if (along < -pose.size || along > range + pose.size || Math.abs(across) > halfWidth + pose.size) return null;
+  let point = null, bestLateral = Infinity, bestForward = Infinity;
+  for (let row = mask.top; row <= mask.bottom; row++) for (const col of mask.rows[row]) {
+    const px = pose.x + (col + .5) * unit, py = pose.y + (row + .5) * unit;
+    const forward = (px - x) * dx + (py - y) * dy;
+    const lateral = Math.abs((px - x) * -dy + (py - y) * dx);
+    if (forward < 0 || forward > range || lateral > halfWidth ||
+        lateral > bestLateral || (lateral === bestLateral && forward >= bestForward)) continue;
+    point = { x: px, y: py }; bestLateral = lateral; bestForward = forward;
+  }
+  return point;
+}
 
 // desenha o zumbi com a spritesheet; devolve false se o tipo não tiver (cães, mutantes, chefes...)
-function drawZombieSprite(z) {
-  if (!ZSHEET.ok || save.classicChar || z.boss) return false;
-  const nm = zombieSheet(z); if (!nm) return false;
+function zombieSpritePose(z) {
+  if (!ZSHEET.ok || save.classicChar || z.boss) return null;
+  const nm = zombieSheet(z); if (!nm) return null;
   const S = zSpriteSize(z, nm);
   const row = sheetRow(Math.cos(z.angle), Math.sin(z.angle));
   const TAU = Math.PI * 2;
   let col = Math.floor((((z.anim || 0) % TAU) + TAU) % TAU / TAU * 8) % 8, sheet = ZSHEET.sheets[nm];
   const atkIm = zombieAttackImg(nm);                      // carrega já, para estar pronta no primeiro golpe
-  if (z.atkT > 0 && atkIm) { sheet = atkIm; col = Math.min(7, Math.floor((1 - z.atkT / ZATK_MS) * 8)); }
+  if (z.atkT > 0 && atkIm) { sheet = atkIm; col = clamp(Math.floor((1 - z.atkT / ZATK_MS) * 8), 0, 7); }
   const lunge = z.lunge > 0 && sheet === ZSHEET.sheets[nm] ? 5 : 0;   // sem a folha de golpe: o tranco antigo
   const x = z.x - S / 2 + Math.cos(z.angle) * lunge, y = z.y + 6 - S * 0.82 + Math.sin(z.angle) * lunge;
+  return { image: sheet, tile: 128, frame: col, facing: row, size: S, x, y, nm };
+}
+function drawZombieSprite(z) {
+  const pose = zombieSpritePose(z);
+  if (!pose) return false;
+  const { size: S, nm } = pose;
   if (z.type === "toxic") ctx.filter = "hue-rotate(55deg) saturate(1.5)";
   else if (z.type === "infected") ctx.filter = "brightness(0.8) contrast(1.15)";
-  ctx.drawImage(sheet, col * 128, row * 128, 128, 128, x, y, S, S);
+  paintEnemyFrame(pose);
   ctx.filter = "none";
-  if (z.flash > 0) { ctx.save(); ctx.globalAlpha = 0.55; ctx.globalCompositeOperation = "lighter"; ctx.drawImage(sheet, col * 128, row * 128, 128, 128, x, y, S, S); ctx.restore(); }
+  if (z.flash > 0) { ctx.save(); ctx.globalAlpha = 0.55; ctx.globalCompositeOperation = "lighter"; paintEnemyFrame(pose); ctx.restore(); }
   if (z.type === "spitter") {
     const pulse = 0.8 + 0.2 * Math.sin(game.time / 150);
     ctx.fillStyle = `rgba(143,209,79,${0.75 * pulse})`; circle(z.x - Math.cos(z.angle) * 5, z.y - S * 0.42, 6 * pulse * S / 86);

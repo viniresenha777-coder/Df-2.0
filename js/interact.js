@@ -278,7 +278,7 @@ function natalAlceLoot(zone) {
 
 // ---------- Saque dos chefes ----------
 function weaponBetween(minR, maxR) {
-  const list = WLIST.filter((d) => d.rar >= minR && d.rar <= maxR && !d.craftOnly && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
+  const list = WLIST.filter((d) => d.rar >= minR && d.rar <= maxR && !d.craftOnly && !d.noLoot && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
   return pick(list).id;
 }
 function bossVest(a, b) { return { type: "vest", idx: a + Math.floor(Math.random() * (b - a + 1)), mcArmor: player.flags.mc ? 6 : 0 }; }
@@ -303,7 +303,7 @@ function bossLoot(id, zone) {
     return [{ type: "mat", id: "coracao_demonio", amt: 1 }];
   const rb = Math.random() * 100 < player.fx.bossRare ? 1 : 0;      // Matador: raridade maior no saque dos chefes
   const Wp = (a, b, up) => ({ type: "weapon", inst: newInst(weaponBetween(Math.min(4, a + rb), Math.min(4, b + rb)), up || (upBonus() ? upgrades(upBonus()) : {})) });
-  const special = () => ({ type: "weapon", inst: newInst(pick(["besta", "serra", "lancachamas"])) });
+  const special = () => ({ type: "weapon", inst: newInst(pick(["serra", "lancachamas"])) });
   let out;
   switch (id) {
     case "acougueiro": out = [Wp(2, 2), bossVest(1, 3)]; break;
@@ -419,6 +419,12 @@ function lootSpotZone(spot) {
 }
 // O loot é sorteado uma só vez antes de destacar o objeto.
 // Assim, só fica amarelo quando existe um item REAL para recolher.
+function replaceRetiredLootWeapons(items) {
+  for (const item of items) {
+    if (item.type === "weapon" && item.inst && WDEF[item.inst.id]?.noLoot) item.inst = newInst("serra");
+  }
+  return items;
+}
 function spotLootPrepared(spot, interior = null) {
   if (!spot || spot.opened || spot.searchable === false || !spot.table ||
       SAFE_KINDS.includes(spot.kind) ||
@@ -431,7 +437,7 @@ function spotLootPrepared(spot, interior = null) {
   if (spot.bossEncounter) {
     if (!bossLootEncounterValid(spot.bossEncounter)) return [];
     const remaining = save.bossLootClaims[spot.bossEncounter];
-    if (remaining) return remaining.slice(0, 1);
+    if (remaining) return replaceRetiredLootWeapons(remaining).slice(0, 1);
   }
   const now = game.time || 0;
   const bossDrop = spot.table === "boss" || spot.table === "alce_natal";
@@ -469,7 +475,8 @@ function spotLootPrepared(spot, interior = null) {
       checkpoint("drop do Evento Bug reservado");
     }
   }
-  return bossDrop ? spot.preparedLoot.slice(0, 1) : spot.preparedLoot;
+  const items = replaceRetiredLootWeapons(spot.preparedLoot);
+  return bossDrop ? items.slice(0, 1) : items;
 }
 function spotHasRealLoot(spot) { return spotLootPrepared(spot).length > 0; }
 function applyWeaponLootStreak(spot, found) {
@@ -1052,10 +1059,12 @@ function enterHouse(h) {
   if (game.escort) { game.escort.x = player.x - 30; game.escort.y = player.y + 10; }
   if (h.safe && game.escort) deliverSurvivor();
   sfx.door();
-  if (h.safe && h.outpost != null && !save.outposts[h.outpost]) {
+  if (h.safe && h.outpost != null && save.respawnOutpost !== h.outpost) {
+    const discovered = !save.outposts[h.outpost];
     save.outposts[h.outpost] = true;
-    if (!game.trans) persist();
-    game.banner = { text: `${h.name} descoberto!`, sub: "Viagem rápida liberada no rádio dos postos", t: 3000, gold: true };
+    save.respawnOutpost = h.outpost;
+    if (!game.trans && !game.restoring) checkpoint("base de renascimento");
+    if (discovered) game.banner = { text: `${h.name} descoberto!`, sub: "Viagem rápida e renascimento liberados", t: 3000, gold: true };
   }
   game.hub = !!h.safe; // posto seguro: abre a tela da base
   const fl = buildingFloors(h);

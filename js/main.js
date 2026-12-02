@@ -401,11 +401,10 @@ function update(dt) {
     // Ao encostar, o corpo desliza pelo obstáculo em vez de atravessá-lo.
     const mvX = player.moveVX * k, mvY = player.moveVY * k;
     const steps = Math.max(1, Math.ceil(Math.max(Math.abs(mvX), Math.abs(mvY)) / 7));
+    const enemies = Zs();
     for (let step = 0; step < steps; step++) {
-      player.x += mvX / steps;
-      pushOut(player, player.r);
-      player.y += mvY / steps;
-      pushOut(player, player.r);
+      stepPlayerAroundEnemies(mvX / steps, 0, enemies);
+      stepPlayerAroundEnemies(0, mvY / steps, enemies);
     }
     player.animT = (player.animT || 0) + dt;
     player.lastSp = actualSpeed;
@@ -437,7 +436,8 @@ function update(dt) {
   // acima dos pés, onde o corpo realmente está desenhado.
   const aimDX = viewMouseX() + ox - player.x;
   const aimDY = viewMouseY() + oy - (player.y - 14);
-  if (Math.hypot(aimDX, aimDY) > 34) {
+  const aimDistance = Math.hypot(aimDX, aimDY);
+  if (aimDistance > 34 || (aimDistance > 1 && closeAimTarget(viewMouseX() + ox, viewMouseY() + oy))) {
     player.angle = Math.atan2(aimDY, aimDX);
   }
   // quadril: o tronco gira com a mira até 60° para cada lado; passando disso o quadril gira junto e o
@@ -510,6 +510,7 @@ function update(dt) {
     landmarkReinforcementsTick(dt);
   }
   else fmWorld.localZombieThreats(dt);
+  clearPlayerEnemyOverlap();
   zombies = zombies.filter((z) => z.hp > 0);
   if (game.inside) game.inside.zombies = game.inside.zombies.filter((z) => z.hp > 0);
   if (adm.god) player.hp = player.maxHp;

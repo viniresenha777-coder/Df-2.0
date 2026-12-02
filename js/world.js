@@ -25,7 +25,7 @@ function makeMap(seed) {
       cells[cy].push({
         cx, cy, tier, zone: tier * REGION_ROWS + ((cx * 2 + cy) % REGION_ROWS), code: cellCode(cx, cy),
         name: HOODS[(cx * 7 + cy * 11) % HOODS.length], op: op?.id ?? null, layout: op?.layout, seed: Math.floor(R() * 1e9),
-        w: null, boss: null, bossEncounter: null, bossXp: null, bossHp: null, reindeer: null, bossRespawnAt: 0, cleared: false, leftAt: -1e9, visited: false
+        w: null, boss: null, bossEncounter: null, bossXp: null, bossHp: null, reindeer: null, capatazes: null, bossRespawnAt: 0, cleared: false, leftAt: -1e9, visited: false
       });
     }
   }
@@ -113,9 +113,9 @@ function syncBossSchedule(now = bossNow()) {
     const id = assigned.get(cell) || null;
     const encounter = id && `b${cycle}:${cell.code}:${id}`;
     if (cell.bossEncounter === encounter) continue;
-    if (world?.cell === cell && cell.bossEncounter && (BOSSES[cell.boss]?.natal || BOSSES[cell.boss]?.bug))
+    if (world?.cell === cell && cell.bossEncounter && (BOSSES[cell.boss]?.natal || BOSSES[cell.boss]?.bug || cell.boss === "capataz"))
       zombies = zombies.filter(z => z.bossEncounter !== cell.bossEncounter && z.xpEncounter !== cell.bossEncounter);
-    cell.boss = id; cell.bossEncounter = encounter; cell.bossXp = null; cell.bossHp = null; cell.reindeer = null; cell.bossRespawnAt = 0; cell.cleared = false;
+    cell.boss = id; cell.bossEncounter = encounter; cell.bossXp = null; cell.bossHp = null; cell.reindeer = null; cell.capatazes = null; cell.bossRespawnAt = 0; cell.cleared = false;
   }
   MAP.bossCycle = cycle;
   MAP.bossScheduleKey = scheduleKey;
@@ -135,7 +135,7 @@ function syncBossSchedule(now = bossNow()) {
 function cellAt(cx, cy) { return (MAP.cells[cy] && MAP.cells[cy][cx]) || null; }
 function allCells() { return MAP.cells.flat().filter(Boolean); }
 function bossCells() { return allCells().filter((c) => c.boss); }
-const BOSS_CLAIM_KEY = /^b(\d+):[A-Z]+\d+:(renas_natal:alce[0-3]|[a-z_]+)$/;
+const BOSS_CLAIM_KEY = /^b(\d+):[A-Z]+\d+:(renas_natal:alce[0-3]|capataz:grupo[0-3]|[a-z_]+)$/;
 function bossLootEncounterValid(key, now = bossNow()) {
   const match = BOSS_CLAIM_KEY.exec(key || "");
   if (!match) return false;
@@ -664,6 +664,8 @@ function spawnScheduledBoss(now = bossNow()) {
     if (zombies.some(z => z.xpEncounter === cell.bossEncounter && z.hp > 0)) return;
     if (cell.reindeer?.every(state => state?.hp === 0)) { restoreReindeerCorpses(cell); return; }
     if (!spawnReindeerPack(cell)) return;
+  } else if (cell.boss === "capataz") {
+    if (!spawnCapatazPack(cell)) return;
   } else {
     const p = randomInArea(520) || { x: MID_X, y: MID_Y };
     const boss = spawnBoss(p.x, p.y, cell.zone, cell.boss, cell.bossEncounter);
@@ -706,7 +708,7 @@ function manageRows() { if (!game.inside && !world.pop) activateArea(); }
 // sai da área: guarda a vida do chefe e tira os zumbis
 function resetRows() {
   rememberReindeerPositions();
-  for (const z of zombies) if (z.bossEncounter && z.bossEncounter === world.cell.bossEncounter && z.hp > 0) world.cell.bossHp = z.hp;
+  for (const z of zombies) if (!z.capatazSlot && z.bossEncounter && z.bossEncounter === world.cell.bossEncounter && z.hp > 0) world.cell.bossHp = z.hp;
   zombies = [];
   if (world.pop) { world.pop = false; world.cell.leftAt = game.time; }
 }

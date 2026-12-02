@@ -94,7 +94,7 @@ const WLIST = [
   { id: "ak_ouro",  name: "AK-47 Dourada", short: "AK Ouro", cat: "machinegun", look: "ar", dmg: 30, pellets: 2, delay: 116.67, mag: 40, reload: 1600, ammo: "7.62", price: 0, req: [60, 120], len: 32, color: "#d4af37", legendary: true },
   { id: "katana_dragao", name: "Katana do Dragão", short: "Katana Dr.", cat: "melee", look: "katana", dmg: 350, delay: 1000, range: 72, arc: 1.1, price: 0, req: [70, 120], len: 38, color: "#e05a3a", legendary: true },
   // especiais (só criando na oficina)
-  { id: "besta",    name: "Besta silenciosa", short: "Besta", cat: "rifles", look: "crossbow", dmg: 400, delay: 1000, mag: 1, reload: 900, ammo: "virote", price: 0, req: [70, 120], len: 30, color: "#5a4a32", speed: 15, life: 1300, sound: [0, 0], special: true },
+  { id: "besta",    noLoot: true, name: "Besta silenciosa", short: "Besta", cat: "rifles", look: "crossbow", dmg: 400, delay: 1000, mag: 1, reload: 900, ammo: "virote", price: 0, req: [70, 120], len: 30, color: "#5a4a32", speed: 15, life: 1300, sound: [0, 0], special: true },
   { id: "serra",    name: "Serra elétrica", short: "Serra", cat: "melee", look: "chainsaw", dmg: 15, delay: 116.67, range: 52, arc: 0.55, price: 0, req: [30, 60], len: 34, color: "#d08a2a", sound: [0.6, 0.8], special: true },
   { id: "lancachamas", name: "Lança-chamas", short: "Lança-ch.", cat: "machinegun", look: "flamer", dmg: 3, delay: 33.33, mag: 120, reload: 2600, ammo: "combustível", price: 0, req: [35, 70], len: 30, color: "#a33b32", pellets: 3, spread: 0.22, life: 300, speed: 7, pierce: true, fire: true, sound: [0.5, 0.6], special: true },
   { id: "lamina",   name: "Lâmina Sombria", short: "Lâmina S.", cat: "melee", look: "katana", dmg: 250, delay: 1000, range: 74, arc: 1.05, price: 0, req: [60, 120], len: 40, color: "#8a5ae0", lifesteal: 0.08, special: true },
@@ -424,7 +424,7 @@ function rollRarity(zone, boost, minLegendaryRegion = null, maxRarity = 4) {
 function randomWeaponDrop(zone, boost, minLegendaryRegion = REGULAR_LEGENDARY_REGION, maxRarity = 4) {
   let rar = rollRarity(zone, boost || 0, minLegendaryRegion, maxRarity);
   for (; rar >= 0; rar--) {
-    const list = WLIST.filter((d) => d.rar === rar && !d.passOnly && !d.craftOnly && !d.eventOnly && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
+    const list = WLIST.filter((d) => d.rar === rar && !d.passOnly && !d.noLoot && !d.craftOnly && !d.eventOnly && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
     if (list.length) return pick(list).id;
   }
   return "colt";

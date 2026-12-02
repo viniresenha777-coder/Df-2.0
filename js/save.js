@@ -7,7 +7,7 @@ const SAVE_KEY = "fronteira-morta";
 const save = {
   bank: 0, vault: [], vaultRows: 5, installed: [], implantPresets: [], implantRecovery: [], credits: 0, gm: false, vipUntil: 0, trindadeUntil: 0, shopFreeUntil: 0, missions: [], receivedGifts: [], inbox: [],
   giftVests: {}, passBackpacks: {}, passBackpackEquipped: null, vest: -1, fmInventoryOrder: [], clothing: { jacket: "cl_moletom", pants: "cl_pants_cargo_futurista", boots: "cl_boots_sapatos_couro" }, roupaInicial: true, outposts: OUTPOSTS.map((o, i) => i === 0), muted: false, hud: 0, skin: 0, cape: 0, prof: null, name: "", classicChar: false, vestDur: {}, vestUpgrades: {}, vestShow: true, music: true, gfx: 2, ambientVolume: 0.55, brightness: 1.0,
-  stats: {}, bossLootClaims: {}, story: 0, ach: {}, daily: null, coll: [], vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
+  stats: {}, bossLootClaims: {}, respawnOutpost: null, story: 0, ach: {}, daily: null, coll: [], vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
   char: { level: 1, xp: 0, points: 0, wpoints: 0, weaponPointDebt: 0, skillCurve: WEAPON_CURVE, attrs: defaultAttrs() },
   retVer: 1   // jogo novo: desconta sozinho o dinheiro que o servidor reteve (evita reter duas vezes)
 };
@@ -95,7 +95,7 @@ function loadSave() {
     save.missions = (Array.isArray(s.missions) ? s.missions : []).filter((m) => {
       if (!m || !m.type || !m.target) return false;
       return m.type === "natal" ? christmasMissions++ === 0 : commonMissions++ < MISSION_ACTIVE_LIMIT;
-    });
+    }).map(m => m.type === "killtype" && ["mutant", "demon"].includes(m.cat) ? { ...m, cat: "brute" } : m);
     const daily = s.missionDaily;
     save.missionDaily = daily && typeof daily.day === "string" && Number.isInteger(daily.count)
       ? { day: daily.day, count: clamp(daily.count, 0, MISSION_DAILY_LIMIT) } : null;
@@ -110,6 +110,8 @@ function loadSave() {
       save.vestUpgrades[i] = cleanVestUpgrade(s.vestUpgrades && s.vestUpgrades[i]);
     for (const key of Object.keys(save.giftVests)) save.vestUpgrades[key] = cleanVestUpgrade(s.vestUpgrades?.[key]);
     save.outposts = OUTPOSTS.map((o, i) => i === 0 || !!(s.outposts && s.outposts[i]));
+    const respawnOutpost = s.respawnOutpost ?? save.run?.interior?.outpost;
+    save.respawnOutpost = Number.isInteger(respawnOutpost) && save.outposts[respawnOutpost] ? respawnOutpost : null;
     save.hannyaTrailColor = typeof hannyaTrailColorIndex === "function" ? hannyaTrailColorIndex(s.hannyaTrailColor) : 0;
     save.muted = !!s.muted; save.hud = s.hud === 1 ? 1 : 0; save.skin = clamp(s.skin | 0, 0, SKINS.length - 1); save.clothing = clothingClean(s.clothing);
     save.resetFreeAt = Number(s.resetFreeAt) || 0;

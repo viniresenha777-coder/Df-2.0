@@ -8,9 +8,9 @@ function advanceBullet(b, k) {
   if (b.range) b.travel += step * factor;
 }
 
-function bulletTouchesZombie(bullet, zombie, bodyDistance) {
+function bulletTouchesZombie(bullet, zombie, touches, fromX, fromY) {
   return zombie.hp > 0 && !bullet.hit.includes(zombie) &&
-    bodyDistance(zombie, bullet.x, bullet.y) < zombie.r + (bullet.fire ? 8 : 3);
+    touches(zombie, bullet.x, bullet.y, bullet.fire ? 8 : 3, fromX, fromY);
 }
 
 function pelletFanAngle(center, spread, index, total) {

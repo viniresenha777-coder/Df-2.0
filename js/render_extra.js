@@ -8,6 +8,7 @@
 // Atlas 8 direções x 8 quadros, renderizado a partir dos GLBs rigados.
 // A cena continua 2D, portanto não exige renderizar 50 MB de GLB em tempo real.
 const CHRISTMAS_BOSS_SPRITES = {};
+const eventEnemyFrames = new WeakMap();
 const christmasGaits = {};
 const christmasStride = new WeakMap();
 for (const kind of ["santa", "alce"]) {
@@ -49,11 +50,15 @@ function drawChristmasBoss(z, kind) {
   if (img && img.complete && img.naturalWidth >= 1920) {
     const sx = frame * 240, sy = facing * 240;
     const dx = z.x - size / 2, dy = z.y - size * .63;
+    const bob = !attacking && moving ? Math.sin(stride.phase * Math.PI * 4) * size * .009 : 0;
+    const pose = { image: img, tile: 240, frame, facing, size, pivot: .63, bob };
+    eventEnemyFrames.set(z, pose);
     if (kind === "alce" && attacking) {
       // Cabeçada de girafa: pescoço arma o golpe, cabeça baixa
       // rapidamente e retorna. A base do corpo permanece estável.
       const phase = Math.max(0, Math.min(1, 1 - z.abilT / 510));
       const strike = Math.sin(Math.PI * phase);
+      pose.headTilt = Math.round(strike * 4);
       const split = 118, overlap = 14, scale = size / 240;
       ctx.drawImage(img, sx, sy + split - overlap, 240, 240 - split + overlap,
         dx, dy + (split - overlap) * scale, size, (240 - split + overlap) * scale);
@@ -65,7 +70,6 @@ function drawChristmasBoss(z, kind) {
         -size * .5, -(split + overlap) * scale, size, (split + overlap) * scale);
       ctx.restore();
     } else {
-      const bob = !attacking && moving ? Math.sin(stride.phase * Math.PI * 4) * size * .009 : 0;
       ctx.drawImage(img, sx, sy, 240, 240, dx, dy + bob, size, size);
     }
   } else {
@@ -135,6 +139,7 @@ function drawBugBoss(z) {
     ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   if (img?.complete && img.naturalWidth >= 1920 && img.naturalHeight >= 1920) {
+    eventEnemyFrames.set(z, { image: img, tile: 240, frame, facing, size, pivot: .75, bob: 0 });
     ctx.drawImage(img, frame * 240, facing * 240, 240, 240,
       z.x - size / 2, z.y - size * .75, size, size);
   } else {
@@ -167,24 +172,35 @@ function drawBugCorpse(c) {
 
 // ---------- Chefes (vistos de cima, apontando para +x) ----------
 const reaperSheets = {};
-function drawReaperFrame(x, y, angle, action, frame) {
+function reaperFramePose(x, y, angle, action, frame) {
   let sheet = reaperSheets[action];
   if (!sheet) {
     sheet = reaperSheets[action] = new Image();
     sheet.src = "img/ceifador_" + action + ".webp";
   }
-  if (!sheet.complete || !sheet.naturalWidth) return false;
-  const row = (Math.round(angle / (Math.PI / 4)) + 8) % 8;
-  const size = 336;
-  ctx.drawImage(sheet, frame * 256, row * 256, 256, 256,
-    x - size / 2, y - size * 0.54, size, size);
+  if (!sheet.complete || !sheet.naturalWidth) return null;
+  return { image: sheet, tile: 256, frame, facing: (Math.round(angle / (Math.PI / 4)) + 8) % 8,
+    size: 336, x: x - 168, y: y - 336 * .54 };
+}
+function paintEnemyFrame({ image, tile, frame, facing, size, x, y }, target = ctx) {
+  target.drawImage(image, frame * tile, facing * tile, tile, tile, x, y, size, size);
+}
+function drawReaperFrame(x, y, angle, action, frame) {
+  const pose = reaperFramePose(x, y, angle, action, frame);
+  if (!pose) return false;
+  paintEnemyFrame(pose);
   return true;
 }
-function drawReaper(z) {
+function reaperPose(z) {
   const attacking = z.abilT > 0;
   const frame = attacking ? Math.min(11, Math.floor((1 - z.abilT / REAPER_SWING_MS) * 12))
     : Math.floor(z.anim * 0.6) % 6;
-  if (!drawReaperFrame(z.x, z.y, z.angle, attacking ? "attack" : "walk", Math.max(0, frame))) return false;
+  return reaperFramePose(z.x, z.y, z.angle, attacking ? "attack" : "walk", Math.max(0, frame));
+}
+function drawReaper(z) {
+  const pose = reaperPose(z);
+  if (!pose) return false;
+  paintEnemyFrame(pose);
   drawZombieFx(z);
   txt(z.bossName || "O Ceifador", z.x, z.y - 83, 12, "#ffb070", "center", true);
   if (z.hp < z.maxHp) {
@@ -193,10 +209,157 @@ function drawReaper(z) {
   }
   return true;
 }
+const ENEMY_ATLAS_CELL = 160, ENEMY_HIT_GRID = 40;
+const enemyAtlases = {
+  acougueiro: { scale: 5.0, columns: 12, steps: 4, animated: true, fall: 8, anchor: .67 },
+  capataz: { scale: 4.7, columns: 12, steps: 4, animated: true, fall: 8, anchor: .67 },
+  matriarca: { scale: 5.49, columns: 12, steps: 4, animated: true, fall: 8, anchor: .57 },
+  pestilento: { scale: 4.1, columns: 12, steps: 6, animated: true, anchor: .649 },
+  abomination: { scale: 4.2, columns: 6, steps: 2, strike: 5 },
+  alfa: { scale: 5.2, columns: 10, steps: 8, strike: 9 },
+  necromante: { scale: 6.25, columns: 6, steps: 2, strike: 5 },
+};
+for (const [id, atlas] of Object.entries(enemyAtlases)) {
+  const image = new Image();
+  image.src = `img/inimigos/${id}.webp${id === "alfa" ? "?v=trote2" : ""}`;
+  atlas.image = image;
+}
+function enemyAtlasPose(z, id = z.bossId || z.type) {
+  const atlas = enemyAtlases[id], cell = ENEMY_ATLAS_CELL;
+  const img = atlas?.image;
+  if (!img?.complete || img.naturalWidth !== cell * atlas.columns || img.naturalHeight !== cell * 8) return null;
+  const size = z.r * atlas.scale;
+  // A animação percorre os mesmos quadros no tiro e no desenho.
+  const phase = ((z.anim || 0) * .29) % 1;
+  let frame = z.state === "idle" && !(z.wt > 0) ? 0 : 1 + Math.floor(phase * atlas.steps);
+  if (atlas.animated) {
+    const cue = (z.artCueAt ?? -Infinity) + 440 - game.time;
+    const remaining = z.atkT > 0 ? z.atkT / ZATK_MS : z.windT > 0 ? z.windT / 500 :
+      cue > 0 ? cue / 440 : z.chargeT > 0 ? .52 : 0;
+    const attack = 1 - clamp(remaining, 0, 1);
+    if (id === "pestilento") frame = remaining > 0 ? 6 + Math.min(5, Math.floor(attack * 6)) : Math.floor(phase * 6);
+    else if (remaining > 0) frame = 5 + Math.min(2, Math.floor(attack * 3));
+  } else if (z.blastT > 0 || z.castT > 0) frame = 3;
+  else if (z.castDrawUntil > game.time) frame = 4;
+  else if (z.atkT > 0 || z.chargeT > 0 || z.windT > 0) frame = atlas.strike;
+  // Os modelos originais estão voltados para o sul na primeira linha.
+  const direction = (z.angle || 0) * 4 / Math.PI;
+  const facing = ((atlas.animated ? Math.round(direction - 2) : 2 - Math.round(direction)) % 8 + 8) % 8;
+  const cameraShift = id === "alfa" ? (facing === 3 ? -.05 : facing === 7 ? .05 : 0) : 0;
+  return { atlas, image: img, tile: cell, frame, facing, size, x: z.x - size * (.5 - cameraShift), y: z.y - size * (atlas.anchor ?? .735) };
+}
+const enemyMaskCache = new WeakMap();
+function enemyHitMask({ image, tile, frame, facing, headTilt = 0 }) {
+  let masks = enemyMaskCache.get(image);
+  if (!masks) { masks = new Map(); enemyMaskCache.set(image, masks); }
+  const key = `${facing}:${frame}:${headTilt}`;
+  if (masks.has(key)) return masks.get(key);
+  const grid = ENEMY_HIT_GRID;
+  const sample = document.createElement("canvas");
+  sample.width = sample.height = grid;
+  const maskCtx = sample.getContext("2d", { willReadFrequently: true });
+  if (headTilt) {
+    const scale = grid / tile, split = 118, overlap = 14, strike = headTilt / 4;
+    const sx = frame * tile, sy = facing * tile, lower = split - overlap, upper = split + overlap;
+    maskCtx.drawImage(image, sx, sy + lower, tile, tile - lower, 0, lower * scale, grid, (tile - lower) * scale);
+    maskCtx.save();
+    maskCtx.translate(grid * .5, split * scale);
+    maskCtx.rotate(.27 * strike);
+    maskCtx.translate(0, 18 * strike * scale);
+    maskCtx.drawImage(image, sx, sy, tile, upper, -grid * .5, -upper * scale, grid, upper * scale);
+    maskCtx.restore();
+  } else paintEnemyFrame({ image, tile, frame, facing, size: grid, x: 0, y: 0 }, maskCtx);
+  const pixels = maskCtx.getImageData(0, 0, grid, grid).data;
+  const rows = Array.from({ length: grid }, () => []);
+  let left = grid, right = -1, top = grid, bottom = -1, sumX = 0, sumY = 0, count = 0;
+  for (let y = 0; y < grid; y++) for (let x = 0; x < grid; x++) {
+    if (pixels[(y * grid + x) * 4 + 3] < 96) continue;
+    rows[y].push(x);
+    left = Math.min(left, x); right = Math.max(right, x);
+    top = Math.min(top, y); bottom = Math.max(bottom, y);
+    sumX += x + .5; sumY += y + .5; count++;
+  }
+  let mask = null;
+  if (count) {
+    const cx = sumX / count, cy = sumY / count;
+    let aimX = cx, aimY = cy, best = Infinity;
+    for (let y = top; y <= bottom; y++) for (const x of rows[y]) {
+      const d = (x + .5 - cx) ** 2 + (y + .5 - cy) ** 2;
+      if (d < best) { best = d; aimX = x + .5; aimY = y + .5; }
+    }
+    mask = { rows, left, right, top, bottom, cx: aimX, cy: aimY };
+  }
+  masks.set(key, mask);
+  return mask;
+}
+function enemyHitPose(z) {
+  const regular = enemyAtlasPose(z);
+  if (regular) return regular;
+  if (z.bossId === "ceifador") return reaperPose(z);
+  const event = eventEnemyFrames.get(z);
+  if (event) return { ...event, x: z.x - event.size / 2, y: z.y - event.size * event.pivot + event.bob };
+  const kind = z.bossId === "santa_natal" ? "santa" : z.type === "alce_natal" ? "alce" : null;
+  const art = BOSSES[z.bossId]?.bugArt;
+  if (kind || art) {
+    const image = kind ? CHRISTMAS_BOSS_SPRITES[kind] : BUG_BOSS_SPRITES[art];
+    if (!image?.complete || image.naturalWidth < 1920) return null;
+    const size = z.r * (art ? 4.8 : kind === "santa" ? 4 : 4.25);
+    return { image, tile: 240, frame: 0, facing: bugBossFacing(z.angle), size,
+      x: z.x - size / 2, y: z.y - size * (art ? .75 : .63) };
+  }
+  return zombieSpritePose(z);
+}
+function drawEnemyAtlas(z, id) {
+  const pose = enemyAtlasPose(z, id);
+  if (!pose) return false;
+  const { atlas, frame, facing, size, x, y } = pose, cell = ENEMY_ATLAS_CELL;
+  ctx.save();
+  ctx.fillStyle = "rgba(0,0,0,.36)"; ellipse(z.x + 3, z.y + 4, z.r * 1.12, z.r * .52);
+  if (z.flash > 0) ctx.filter = "brightness(1.45)";
+  ctx.drawImage(atlas.image, frame * cell, facing * cell, cell, cell, x, y, size, size);
+  ctx.restore();
+  return true;
+}
+function drawFallenBoss(c) {
+  const x = c.x + c.w / 2, y = c.y + c.h / 2, angle = c.ang || 0;
+  const age = Number.isFinite(c.deathTime) ? Math.max(0, game.time - c.deathTime) : 600;
+  const pose = enemyAtlasPose({ x, y, r: c.radius || BOSSES[c.bossId].r, angle, state: "idle" }, c.bossId);
+  if (pose?.atlas.fall != null) {
+    ctx.save();
+    if (c.opened) ctx.globalAlpha *= .75;
+    paintEnemyFrame({ ...pose, frame: pose.atlas.fall + Math.min(3, Math.floor(age / 125)) });
+    ctx.restore();
+    return true;
+  }
+  if (pose) {
+    const fall = clamp(age / 500, 0, 1);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle * fall);
+    ctx.scale(1, 1 - .62 * fall);
+    if (c.opened) ctx.globalAlpha *= .75;
+    paintEnemyFrame({ ...pose, x: pose.x - x, y: pose.y - y + pose.size * .27 * fall });
+    ctx.restore();
+    return true;
+  }
+  return drawZombieDeath({ ...c, dsheet: "z_brute", dS: (c.radius || 28) * 4.7,
+    drow: sheetRow(Math.cos(angle), Math.sin(angle)), fx: x, fy: y, t0: c.deathTime ?? game.time - 600 });
+}
 function drawBoss(z) {
   if (z.bossId === "ceifador" && drawReaper(z)) return;
   if (z.bossId === "santa_natal") { drawChristmasBoss(z, "santa"); return; }
   if (BOSSES[z.bossId]?.bug) { drawBugBoss(z); return; }
+  if (drawEnemyAtlas(z, z.bossId)) {
+    drawZombieFx(z);
+    const pose = enemyAtlasPose(z);
+    const top = pose.y + (enemyHitMask(pose)?.top || 0) * pose.size / ENEMY_HIT_GRID - 11;
+    txt(z.bossName || BOSSES[z.bossId].name, z.x, top, 12, "#ffb070", "center", true, 210);
+    if (z.hp < z.maxHp) {
+      ctx.fillStyle = "#241813"; ctx.fillRect(z.x - 28, top + 5, 56, 5);
+      ctx.fillStyle = "#c0392b"; ctx.fillRect(z.x - 28, top + 5, 56 * Math.max(0, z.hp / z.maxHp), 5);
+    }
+    return;
+  }
   const B = BOSSES[z.bossId] || BOSSES.acougueiro, s = z.r / 28, t = game.time, sway = Math.sin(z.anim) * 4 * s;
   ctx.globalAlpha = 1;
   const aura = { acougueiro: "200,40,30", matriarca: "200,120,60", capataz: "160,170,190", pestilento: "120,200,60", carrasco: "220,60,30",
@@ -319,24 +482,6 @@ function drawBoss(z) {
   txt(z.bossName || "", z.x, z.y - z.r - 14, 12, "#ffb070", "center", true);
 }
 
-// ---------- Demônio ----------
-function drawDemon(z) {
-  const s = z.r / 17, sway = Math.sin(z.anim) * 5 * s;
-  ctx.fillStyle = "rgba(0,0,0,0.38)"; ellipse(z.x + 4, z.y + 6, z.r * 1.1, z.r * 0.85);
-  ctx.save(); ctx.translate(z.x, z.y); ctx.rotate(z.angle);
-  const sk = z.skin, dk = shade(sk, -0.4);
-  ctx.fillStyle = dk; ellipse(sway - 4 * s, -8 * s, 6 * s, 4 * s); ellipse(-sway - 4 * s, 8 * s, 6 * s, 4 * s);
-  ctx.strokeStyle = sk; ctx.lineWidth = 5 * s; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(0, -12 * s); ctx.lineTo(18 * s + sway, -14 * s); ctx.moveTo(0, 12 * s); ctx.lineTo(18 * s - sway, 14 * s); ctx.stroke();
-  ctx.fillStyle = "#e8dcc8"; for (const yy of [-14, 14]) for (let c = -1; c <= 1; c++) poly([[19 * s, (yy + c * 2) * s], [25 * s, (yy + c * 3) * s], [19 * s, (yy + c * 2 + 1.5) * s]], "#e8dcc8");
-  ctx.fillStyle = sk; ellipse(0, 0, 11 * s, 16 * s);
-  ctx.fillStyle = dk; ctx.fillRect(-6 * s, -12 * s, 2 * s, 24 * s);
-  ctx.fillStyle = shade(sk, 0.1); circle(6 * s, 0, 8 * s);
-  ctx.fillStyle = "#2a1a14"; poly([[2 * s, -7 * s], [-6 * s, -14 * s], [5 * s, -10 * s]], "#2a1a14"); poly([[2 * s, 7 * s], [-6 * s, 14 * s], [5 * s, 10 * s]], "#2a1a14");
-  ctx.shadowColor = "#ffb030"; ctx.shadowBlur = 8; ctx.fillStyle = "#ffcf40"; circle(11 * s, -3 * s, 1.8 * s); circle(11 * s, 3 * s, 1.8 * s); ctx.shadowBlur = 0;
-  if (z.flash > 0) { ctx.globalAlpha = 0.55; ctx.fillStyle = "#fff"; ellipse(0, 0, 11 * s, 16 * s); ctx.globalAlpha = 1; }
-  ctx.restore();
-}
 // detalhes por cima dos zumbis humanos especiais
 function drawZombieExtra(z) {
   if (z.hp <= 0 || z.boss) return;

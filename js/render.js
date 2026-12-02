@@ -462,7 +462,7 @@ function drawCorpse(c) {
   const active = lootSpotActive(c);
   const kind = c.bossId === "santa_natal" ? "santa" : c.table === "alce_natal" ? "alce" : null;
   const bug = !!BOSSES[c.bossId]?.bug;
-  if (active) { ctx.save(); if (!kind && !bug) ctx.filter = LOOT_YELLOW_FILTER; }
+  if (active) { ctx.save(); if (!kind && !bug && c.table !== "boss") ctx.filter = LOOT_YELLOW_FILTER; }
   if (kind) drawChristmasCorpse(c, kind);
   else if (bug) { if (!drawBugCorpse(c)) drawCorpseBase(c); }
   else drawCorpseBase(c);
@@ -476,6 +476,7 @@ function drawCorpseBase(c) {
     const age = Number.isFinite(c.deathTime) ? Math.max(0, game.time - c.deathTime) : 900;
     if (drawReaperFrame(c.x + c.w / 2, c.y + c.h / 2, c.ang || 0, "fall", Math.min(8, Math.floor(age / 100)))) return;
   }
+  if (c.table === "boss" && drawFallenBoss(c)) return;
   if (c.dsheet && typeof drawZombieDeath === "function" && drawZombieDeath(c)) return;
   ctx.save(); ctx.translate(c.x + c.w / 2, c.y + c.h / 2); ctx.rotate(c.ang);
   const s = c.w / 26;
@@ -1553,7 +1554,12 @@ function drawZombieFx(z) {
   }
   if (z.stun > 0) for (let i = 0; i < 3; i++) { const a = game.time / 150 + i * 2.1; txt("✦", z.x + Math.cos(a) * z.r, z.y - z.r - 4 + Math.sin(a) * 4, 11, "#ffe66a", "center", true); }
   if (z.windT > 0) { ctx.strokeStyle = "rgba(255,60,40,0.8)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(z.x, z.y); ctx.lineTo(z.x + Math.cos(z.chargeAng) * 120, z.y + Math.sin(z.chargeAng) * 120); ctx.stroke(); }
-  if (z.slamT > 0) { ctx.strokeStyle = `rgba(255,80,40,${0.3 + 0.5 * (1 - z.slamT / 500)})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(z.x, z.y, 115 * (1 - z.slamT / 500), 0, 6.283); ctx.stroke(); }
+  if (z.blastT > 0) {
+    const progress = clamp(1 - z.blastT / ABOMINATION_WINDUP_MS, 0, 1);
+    ctx.strokeStyle = `rgba(255,105,49,${.25 + .55 * progress})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(z.x, z.y, ABOMINATION_BLAST_RADIUS * (.35 + .65 * progress), 0, Math.PI * 2); ctx.stroke();
+  }
 }
 function drawDog(z) {
   const s = z.r / 11;
@@ -1597,8 +1603,9 @@ function drawZombie(z) {
   if (z.type === "alce_natal") { drawChristmasBoss(z, "alce"); drawZombieFx(z); return; }
   if (z.boss && z.bossId) { drawBoss(z); return; }
   if (!z.boss && z.type === "dog") { drawZombieFx(z); if (drawZombieSprite(z)) return; }  // cão 3D (spritesheet)
-  if (!z.boss && (z.type === "dog" || z.type === "mutant" || z.type === "abomination" || z.type === "demon")) {
-    if (z.type === "dog") drawDog(z); else if (z.type === "demon") drawDemon(z); else drawMonster(z);
+  if (!z.boss && (z.type === "dog" || z.type === "abomination")) {
+    if (z.type === "dog") drawDog(z);
+    else if (!drawEnemyAtlas(z, z.type)) drawMonster(z);
     drawZombieFx(z);
     if (z.alertT > 0) txt("!", z.x, z.y - z.r - 8, 20, "#e03a2f", "center", true);
     if (z.hp < z.maxHp) {
@@ -1802,8 +1809,8 @@ function drawProjectiles() {
     ctx.globalCompositeOperation = "source-over";
   }
   for (const s of game.spits) {
-    ctx.fillStyle = "rgba(143,209,79,0.35)"; circle(s.x, s.y, 9);
-    ctx.fillStyle = "#a6e05a"; circle(s.x, s.y, 5);
+    ctx.fillStyle = s.orb ? "rgba(145,86,239,.45)" : "rgba(143,209,79,0.35)"; circle(s.x, s.y, s.orb ? 14 : 9);
+    ctx.fillStyle = s.orb ? "#d9b4ff" : "#a6e05a"; circle(s.x, s.y, s.orb ? 7 : 5);
   }
   for (const p of game.parts) {
     ctx.globalAlpha = Math.min(1, p.life / (p.max * 0.5));

@@ -84,24 +84,25 @@ function cellCode(cx, cy) { return `${colName(cx)}${cy + 1}`; }
 // Postos seguros (loja, banco, clínica, missões e viagem rápida)
 const OUTPOSTS = [
   { id: 0, name: "Base 1 · Refúgio",   cx: 3,  cy: 15 },
-  { id: 1, name: "Base 2 · Ferrovia",  cx: 8,  cy: 11 },
-  { id: 2, name: "Base 3 · Forte",     cx: 12, cy: 18 },
-  { id: 3, name: "Base 4 · Bastião",   cx: 15, cy: 12 },
+  { id: 1, name: "Base 2 · Ferrovia",  cx: 4,  cy: 3 },
+  { id: 2, name: "Base 3 · Forte",     cx: 13, cy: 27 },
+  { id: 3, name: "Base 4 · Bastião",   cx: 18, cy: 6 },
   { id: 4, name: "Base 5 · Muralha",   cx: 20, cy: 17 },
   { id: 5, name: "Base 6 · Sentinela", cx: 23, cy: 21 },
   { id: 6, name: "Base 7 · Setor Negro", cx: 26, cy: 14, layout: 1 }
 ];
+const LEGACY_OUTPOST_CODES = { 1: "I12", 2: "M19", 3: "P13" };
 // Faixas de dificuldade (cores do mapa): hp/dmg = multiplicadores dos zumbis · loot = chance de cada raridade
 const REGIONS = [
   { name: "Azul",           diff: "Muito fácil",   desc: "para quem está começando",                color: "#4a7ad8", hp: 1,   dmg: 0.9, spawn: 0.9,  loot: [75, 22, 3, 0, 0] },
   { name: "Verde",          diff: "Fácil",         desc: "corredores e os primeiros cães",          color: "#4fae4f", hp: 1.4, dmg: 1,   spawn: 1,    loot: [62, 29, 8, 1, 0] },
   { name: "Amarela",        diff: "Médio",         desc: "cuspidores, contaminados e infectados",   color: "#c8c048", hp: 2,   dmg: 1.15, spawn: 1.1,  loot: [46, 33, 16, 5, 0] },
   { name: "Laranja",        diff: "Médio+",        desc: "brutamontes · leve uma arma melhor",      color: "#e0902f", hp: 2.8, dmg: 1.35, spawn: 1.2,  loot: [30, 35, 24, 9, 2] },
-  { name: "Vermelha",       diff: "Difícil",       desc: "tóxicos e mutantes · para experientes",   color: "#d8443a", hp: 3.8, dmg: 1.55, spawn: 1.3,  loot: [18, 32, 30, 16, 4] },
-  { name: "Vermelho-escura", diff: "Difícil+",     desc: "demônios · precisa de implantes",         color: "#9a2424", hp: 4.8, dmg: 1.75, spawn: 1.35, loot: [10, 26, 34, 23, 7] },
+  { name: "Vermelha",       diff: "Difícil",       desc: "tóxicos · para experientes",              color: "#d8443a", hp: 3.8, dmg: 1.55, spawn: 1.3,  loot: [18, 32, 30, 16, 4] },
+  { name: "Vermelho-escura", diff: "Difícil+",     desc: "infectados e tóxicos · precisa de implantes", color: "#9a2424", hp: 4.8, dmg: 1.75, spawn: 1.35, loot: [10, 26, 34, 23, 7] },
   { name: "Preta",          diff: "Muito difícil", desc: "abominações · implantes e coletes bons",  color: "#2a2a2e", hp: 6,   dmg: 2,   spawn: 1.4,  loot: [5, 20, 35, 28, 12] },
   { name: "Roxa",           diff: "Extrema",       desc: "o pior da cidade · vá preparado",         color: "#7a3ac8", hp: 7.5, dmg: 2.25, spawn: 1.5,  loot: [2, 14, 34, 34, 16] },
-  { name: "Cinza",          diff: "Zona Morta",    desc: `só a partir do nível ${GRAY_LEVEL}`,      color: "#8a8a8a", hp: 6.75, dmg: 2.55, spawn: 1.55, loot: [0, 10, 30, 38, 22] }
+  { name: "Cinza",          diff: "Zona Morta",    desc: `só a partir do nível ${GRAY_LEVEL}`,      color: "#8a8a8a", hp: 5.0625, dmg: 2.55, spawn: 1.55, loot: [0, 10, 30, 38, 22] }
 ];
 const REGION_ROWS = 3;                       // cada faixa de cor tem 3 níveis de zona
 const MAX_ZONE = REGIONS.length * REGION_ROWS - 1;
@@ -181,11 +182,7 @@ const ZTYPES = {
   brute:   { name: "Brutamontes", plural: "brutamontes", hp: 3,   spd: 0.62, dmg: 1.9, r: 19, from: 9, weight: 2,  xp: 3, group: "Especial" },
   // tóxicos
   toxic:   { name: "Tóxico",      plural: "tóxicos",     hp: 1.6, spd: 0.9,  dmg: 1.2, r: 14, from: 12, weight: 1.5, xp: 2.2, puddle: true, acidDeath: true, energyResistance: 20, group: "Tóxico" },
-  // mutantes
-  mutant:  { name: "Mutante",     plural: "mutantes",    hp: 5,   spd: 1.05, dmg: 2.4, r: 22, from: 13, weight: 1.5, xp: 5, charge: true, group: "Mutante" },
-  // demônios
-  demon:   { name: "Demônio",     plural: "demônios",    hp: 3.2, spd: 1.6,  dmg: 2.2, r: 17, from: 15, weight: 1.2, xp: 5, group: "Demônio" },
-  abomination: { name: "Abominação", plural: "abominações", hp: 9, spd: 0.75, dmg: 3.4, r: 27, from: 18, weight: 1, xp: 9, slam: true, energyResistance: 20, group: "Mutante" },
+  abomination: { name: "Abominação", plural: "abominações", hp: 9, spd: 0.75, dmg: 3.4, r: 27, from: 18, weight: 1, xp: 9, energyResistance: 20, group: "Mutante" },
   // Companheiro do Papai Noel: não pode nascer como zumbi aleatório.
   alce_natal: { name: "Rena Zumbi", plural: "renas zumbis", hp: 3, spd: 1.65, dmg: 1.5, r: 24, from: 999, weight: 0, xp: 4, group: "Evento Natalino" }
 };
@@ -193,7 +190,7 @@ const ZTYPES = {
 const BOSSES = {
   acougueiro: { name: "O Açougueiro", tiers: [0, 1, 2],    healthByTier: [2500, 7500, 7500],    spd: 1,    r: 28, skin: "#c08a7a", cloth: "#d8d0c0", drop: "Arma rara + colete" },
   matriarca:  { name: "A Matriarca",  tiers: [2, 3],       healthByTier: [15000, 30000], spd: 0.65, r: 33, skin: "#b07a6a", cloth: "#6a3a3a", drop: "Implante + colete" },
-  capataz:    { name: "O Capataz",    tiers: [2, 3, 4],    healthByTier: [7500, 15000, 20000],  spd: 0.85, r: 27, skin: "#8a8a8a", cloth: "#2a2c30", drop: "Equipamento de alto nível" },
+  capataz:    { name: "O Capataz",    tiers: [2, 3, 4],    healthByTier: [7500, 15000, 20000],  spd: 0.85, r: 27, skin: "#8a8a8a", cloth: "#2a2c30", drop: "4 Capatazes · 1 item por abate" },
   pestilento: { name: "O Pestilento", tiers: [4, 5],       healthByTier: [20000, 30000],  spd: 0.9,  r: 28, skin: "#8a4a3a", cloth: "#4a2a20", drop: "Itens especiais" },
   carrasco:   { name: "O Carrasco",   tiers: [4, 5],       healthByTier: [30000, 100000],  spd: 0.95, r: 28, skin: "#a07060", cloth: "#1a1a1a", drop: "Arma única" },
   necromante: { name: "O Necromante", tiers: [5, 6],       healthByTier: [30000, 100000],    spd: 0.9,  r: 24, skin: "#5a6a4a", cloth: "#1e2a1e", drop: "Implantes raros" },

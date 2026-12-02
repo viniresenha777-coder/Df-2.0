@@ -45,6 +45,93 @@ function pushOut(e, r) {
     }
   }
 }
+function enemyBlocksPlayer(z) { return z.hp > 0 && holidayEnemyActive(z); }
+function stopAtBody(x, y, dx, dy, body, min) {
+  const ox = x - body.x, oy = y - body.y;
+  const a = dx * dx + dy * dy;
+  const b = ox * dx + oy * dy;
+  if (a === 0 || b >= 0) return 1;
+  const c = ox * ox + oy * oy - min * min;
+  const discriminant = b * b - a * c;
+  if (discriminant <= 0) return 1;
+  return clamp((-b - Math.sqrt(discriminant)) / a, 0, 1);
+}
+function pushZombieByContact(z, x, y, distance, enemies) {
+  if (!enemyBlocksPlayer(z) || isBossXpTarget(z) || distance <= 0) return;
+  const angle = Math.atan2(z.y - y, z.x - x);
+  const min = game.inside ? 56 : z.r;
+  const candidate = {
+    x: z.x + Math.cos(angle) * distance,
+    y: z.y + Math.sin(angle) * distance,
+  };
+  if (candidate.x < min || candidate.y < min || candidate.x > IW() - min || candidate.y > IH() - min) return;
+  const { x: tx, y: ty } = candidate;
+  pushOut(candidate, z.r);
+  if (Math.hypot(candidate.x - tx, candidate.y - ty) > .01) return;
+  if (enemies.some(other => {
+    if (other === z || !enemyBlocksPlayer(other)) return false;
+    const gap = Math.hypot(tx - other.x, ty - other.y);
+    return gap < z.r + other.r && gap < Math.hypot(z.x - other.x, z.y - other.y) - .01;
+  })) return;
+  if (Math.hypot(tx - player.x, ty - player.y) < player.r + z.r - .01 &&
+      Math.hypot(tx - player.x, ty - player.y) < Math.hypot(z.x - player.x, z.y - player.y)) return;
+  z.x = tx; z.y = ty;
+}
+function playerBodyContact(x, y, dx, dy, enemies) {
+  let fraction = 1, target = null;
+  for (const z of enemies) {
+    const min = player.r + z.r;
+    if (Math.abs(x - z.x) > min + Math.abs(dx) ||
+        Math.abs(y - z.y) > min + Math.abs(dy) || !enemyBlocksPlayer(z)) continue;
+    const stop = stopAtBody(x, y, dx, dy, z, min);
+    if (stop < fraction && losClear(x, y, z.x, z.y)) { fraction = stop; target = z; }
+  }
+  return { fraction, target };
+}
+function stepPlayerAroundEnemies(dx, dy, enemies) {
+  const fromX = player.x, fromY = player.y;
+  player.x += dx; player.y += dy;
+  pushOut(player, player.r);
+  const stepX = player.x - fromX, stepY = player.y - fromY;
+  let { fraction, target } = playerBodyContact(fromX, fromY, stepX, stepY, enemies);
+  player.x = fromX; player.y = fromY;
+  if (target && !isBossXpTarget(target)) {
+    const pushShare = clamp(.7 - target.r * .015, .2, .55);
+    const push = Math.min(4, Math.hypot(stepX, stepY) * (1 - fraction) * pushShare);
+    if (fmWorld.isFollower()) {
+      if (push > .1) fmWorld.reportBodyContact(target);
+    } else {
+      pushZombieByContact(target, fromX, fromY, push, enemies);
+      ({ fraction } = playerBodyContact(fromX, fromY, stepX, stepY, enemies));
+    }
+  }
+  player.x += stepX * fraction; player.y += stepY * fraction;
+}
+function clearPlayerEnemyOverlap() {
+  const enemies = Zs();
+  const overlaps = (x, y, z) => enemyBlocksPlayer(z) &&
+    Math.hypot(x - z.x, y - z.y) < player.r + z.r - .01 && losClear(x, y, z.x, z.y);
+  const contact = enemies.find(z => overlaps(player.x, player.y, z));
+  if (!contact) return;
+  // Recupera posições sobrepostas ao entrar na área ou receber um novo estado remoto.
+  const fromX = player.x, fromY = player.y;
+  const away = Math.atan2(fromY - contact.y, fromX - contact.x);
+  const maxX = game.inside ? IW() - 56 : WORLD_W - player.r;
+  const maxY = game.inside ? IH() - 56 : WORLD_H - player.r;
+  const min = game.inside ? 56 : player.r;
+  for (let radius = 4; radius <= 128; radius += 4) {
+    for (let i = 0; i < 12; i++) {
+      const angle = away + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 6;
+      const point = { x: clamp(fromX + Math.cos(angle) * radius, min, maxX),
+        y: clamp(fromY + Math.sin(angle) * radius, min, maxY) };
+      pushOut(point, player.r);
+      if (point.x < min || point.x > maxX || point.y < min || point.y > maxY ||
+          !losClear(fromX, fromY, point.x, point.y) || enemies.some(z => overlaps(point.x, point.y, z))) continue;
+      player.x = point.x; player.y = point.y;
+      return;
+    }
+  }
+}
 function blocked(x, y) { return !!hitObstacle(x, y); }
 // Tiros e cuspe passam por cima do que é mais baixo que o personagem (caçamba, caixote, barril, corpo,
 // chafariz, cerca e postes decorativos). Param em casa, carro, árvore e objetos altos (contêiner, ruína, torre...).
@@ -88,7 +175,7 @@ function carExplode(c) {
     if (z.hp <= 0 || d > r + z.r) continue;
     const a = Math.atan2(z.y - cy, z.x - cx);
     hurt(z, (260 + reg * 180) * (1 - d / (r * 1.4)), a, true, { burn: 25 + reg * 15 },
-      holidayKnockback(z, Math.cos(a) * 30, Math.sin(a) * 30));
+      bossKnockback(z, Math.cos(a) * 30, Math.sin(a) * 30));
     if (!z.boss && !isHolidayEnemy(z)) { z.x += Math.cos(a) * 30; z.y += Math.sin(a) * 30; }
   }
   game.killSrc = null;
@@ -193,19 +280,47 @@ function finishReload() {
   const take = Math.min(w.mag - it.ammo, player.reserve[w.ammo]);
   it.ammo += take; spendAmmo(w.ammo, take);
 }
-function explode(x, y, r, dmg) {
-  for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) {
-    const angle = Math.atan2(z.y - y, z.x - x);
-    hurt(z, dmg, angle, true, null, holidayKnockback(z, Math.cos(angle) * 30, Math.sin(angle) * 30));
-  }
-  if (!game.inside) for (const o of world.obs.query(x - r, y - r, x + r, y + r)) if (o.kind === "car") carHit(o, dmg * 2);
+function explosionEffect(x, y, r) {
   for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, s = rand(1, 6); game.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(250, 550), max: 550, color: pick(["#ffd96a", "#ff8a3a", "#e05a2a", "#8fb3ff"]), size: rand(2, 4.5), fr: 0.85 }); }
   game.flashes.push({ x, y, r: r * 2.2, t: 220 });
   embers(x, y, 14); scorch(x, y, r * 0.55);
   game.shake = Math.min(14, game.shake + 6);
-  makeNoise(x, y, NOISE_R, 1);
   // Explosão espacial do pacote Military_Free; fallback ao som original.
   if (!fmPlaySample("explosion", {x,y,volume:.90})) sfx.shot({cat:"shotguns"});
+}
+function explode(x, y, r, dmg) {
+  for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) {
+    const angle = Math.atan2(z.y - y, z.x - x);
+    hurt(z, dmg, angle, true, null, bossKnockback(z, Math.cos(angle) * 30, Math.sin(angle) * 30));
+  }
+  if (!game.inside) for (const o of world.obs.query(x - r, y - r, x + r, y + r)) if (o.kind === "car") carHit(o, dmg * 2);
+  explosionEffect(x, y, r);
+  makeNoise(x, y, NOISE_R, 1);
+}
+const ABOMINATION_BLAST_RADIUS = 115, ABOMINATION_WINDUP_MS = 500;
+function abominationBlast(z) {
+  explosionEffect(z.x, z.y, 59);
+  if (Math.hypot(player.x - z.x, player.y - z.y) < ABOMINATION_BLAST_RADIUS &&
+      losClear(z.x, z.y, player.x, player.y)) damagePlayer(z.dmg * 1.2);
+}
+function abominationAttack(z, dt, distance) {
+  if (z.blastT > 0) {
+    z.blastT = Math.max(0, z.blastT - dt);
+    if (z.blastT === 0) {
+      abominationBlast(z);
+      if (typeof fmWorld !== "undefined") fmWorld.publishAbominationBlast(z);
+      // Autodestruição não conta como um abate do jogador.
+      z.dead = true; z.hp = 0;
+      makeNoise(z.x, z.y, NOISE_R, 1);
+    }
+    return true;
+  }
+  const nearPlayer = distance < 95 && losClear(z.x, z.y, player.x, player.y);
+  const nearPeer = !nearPlayer && typeof fmSocial !== "undefined" && fmSocial.inSector().some(p =>
+    p.active !== false && Math.hypot(p.x - z.x, p.y - z.y) < 95 && losClear(z.x, z.y, p.x, p.y));
+  if (!nearPlayer && !nearPeer) return false;
+  z.blastT = ABOMINATION_WINDUP_MS;
+  return true;
 }
 function isHolidayEnemy(z) { return z.bossId === "santa_natal" || z.type === "alce_natal" || !!BOSSES[z.bossId]?.bug; }
 function holidayEnemyActive(z) {
@@ -215,8 +330,8 @@ function holidayEnemyActive(z) {
     return typeof fmNatalActive === "function" ? fmNatalActive() : EVENTO_NATAL.ativo;
   return true;
 }
-function holidayKnockback(z, x, y) {
-  return isHolidayEnemy(z) && z.hp > 0 && z.hp < z.maxHp * 0.2 ? { x, y } : null;
+function bossKnockback(z, x, y) {
+  return isBossXpTarget(z) && z.hp > 0 && z.hp < z.maxHp * .30 ? { x, y } : null;
 }
 function hurt(z, dmg, ang, quiet, fx, knockback = null) {
   if (typeof holidayEnemyActive === "function" && !holidayEnemyActive(z)) return 0;
@@ -250,6 +365,7 @@ function hurt(z, dmg, ang, quiet, fx, knockback = null) {
   z.hp -= d; z.flash = 90;
   if (knockback && z.hp > 0) { z.x += knockback.x; z.y += knockback.y; }
   if (z.type === "alce_natal") rememberReindeer(z);
+  if (z.capatazSlot) rememberCapataz(z);
   if (player.fx.leech) player.hp = Math.min(player.maxHp, player.hp + Math.min(player.maxHp * 0.05, d * player.fx.leech / 100));
   if (fx && z.hp > 0) {
     if (fx.burn) { z.burn = 3000; z.burnDps = fx.burn * (1 + player.fx.firepower / 100); }
@@ -279,13 +395,16 @@ function traceThunder(x, y, dx, dy, range) {
     last = sample;
   }
 }
-function fireThunder(x, y, angle, damage, weapon) {
+function fireThunder(x, y, angle, damage, weapon, close = false) {
   const dx = Math.cos(angle), dy = Math.sin(angle);
   const trace = traceThunder(x, y, dx, dy, THUNDER_RANGE);
   const hits = [];
-  if (trace.range > 0) for (const zombie of Zs()) {
+  if (trace.range > 0 || close) for (const zombie of Zs()) {
     if (zombie.hp <= 0) continue;
-    const center = zCenter(zombie), offsetX = center.x - x, offsetY = center.y - y;
+    const center = close && zProjectileHits(zombie, x, y, 0)
+      ? { x, y } : zBeamContact(zombie, x, y, dx, dy, trace.range, THUNDER_HALF_WIDTH);
+    if (!center) continue;
+    const offsetX = center.x - x, offsetY = center.y - y;
     const forward = offsetX * dx + offsetY * dy;
     const lateral = -offsetX * dy + offsetY * dx;
     if (forward < 0 || forward > trace.range + 1e-6 || Math.abs(lateral) > THUNDER_HALF_WIDTH) continue;
@@ -305,6 +424,37 @@ function fireThunder(x, y, angle, damage, weapon) {
       area: game.inside || world.cell, seed: Math.floor(Math.random() * 0x100000000) });
   }
 }
+function muzzlePathClear(x, y, endX, endY) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(endX - x, endY - y) / 2));
+  if (!losClear(x, y, endX, endY)) return false;
+  for (let i = 0; i <= steps; i++) {
+    if (hitObstacle(x + (endX - x) * i / steps, y + (endY - y) * i / steps)) return false;
+  }
+  return true;
+}
+function closeAimTarget(x, y) {
+  const chest = chestPoint();
+  return Zs().some(z => enemyBlocksPlayer(z) &&
+    Math.hypot(z.x - player.x, z.y - player.y) <= player.r + z.r + 14 &&
+    zProjectileHits(z, x, y, 4) && muzzlePathClear(chest.x, chest.y, x, y));
+}
+function shotOrigin(muzzle, angle) {
+  const chest = chestPoint();
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  let closest = Infinity, contact = null;
+  for (const z of Zs()) {
+    const distance = Math.hypot(z.x - player.x, z.y - player.y);
+    if (distance > player.r + z.r + 14 || distance >= closest || !enemyBlocksPlayer(z)) continue;
+    const point = zCenter(z);
+    const x = point.x - chest.x, y = point.y - chest.y;
+    const forward = x * dx + y * dy, lateral = Math.abs(y * dx - x * dy);
+    if (forward <= 0 || lateral > forward * .66 + 4) continue;
+    if (!muzzlePathClear(chest.x, chest.y, point.x, point.y)) continue;
+    closest = distance; contact = point;
+  }
+  if (contact) return { ...contact, close: true };
+  return muzzlePathClear(chest.x, chest.y, muzzle.x, muzzle.y) ? muzzle : chest;
+}
 function attack() {
   const w = curW(), it = curInst(), st = wStat(it);
   if (w.passOnly) return firePassWeapon(w, it, st, player.passBurst?.single && !!w.burst);
@@ -320,7 +470,7 @@ function attack() {
       const zc = zCenter(z); // mira no meio do corpo desenhado
       if (Math.abs(angDiff(Math.atan2(zc.y - player.y, zc.x - player.x), player.angle)) > w.arc && Math.abs(angDiff(Math.atan2(z.y - player.y, z.x - player.x), player.angle)) > w.arc) continue;
       const push = w.knock ? 34 : 8, x = Math.cos(player.angle) * push, y = Math.sin(player.angle) * push;
-      const d = hurt(z, st.dmg * dmgMult(w), player.angle, false, w, holidayKnockback(z, x, y));
+      const d = hurt(z, st.dmg * dmgMult(w), player.angle, false, w, bossKnockback(z, x, y));
       if (w.lifesteal) player.hp = Math.min(player.maxHp, player.hp + d * w.lifesteal);
       if (!z.boss && !isHolidayEnemy(z) && z.hp > 0) { z.x += x; z.y += y; }
     }
@@ -333,24 +483,25 @@ function attack() {
   let my = player.y + Math.sin(aim) * (w.len + 12);
   if (w.dual) player.dualSide = !player.dualSide;   // alterna o tiro entre a mão direita e a esquerda
   const mz = muzzlePoint(w.thunder ? 2 : undefined);
-  if (mz) { mx = mz.x; my = mz.y; }
+  const origin = shotOrigin(mz || { x: mx, y: my }, aim);
+  mx = origin.x; my = origin.y;
   player.shotAng = aim;
   const n = w.pellets || 1;
   if (w.thunder) {
     // Cone total de 9,6 graus; a proficiência é requisito, não multiplica novamente o dano base.
     const shotAngle = aim + (Math.random() * 2 - 1) * thunderSpread(st);
-    fireThunder(mx, my, shotAngle, st.dmg, w);
+    fireThunder(mx, my, shotAngle, st.dmg, w, origin.close);
     player.shotAng = shotAngle;
   }
   else if (w.vindicator) {
     const a = aim + (Math.random() * 2 - 1) * thunderSpread(st);
-    bullets.push({ x: mx, y: my, px: mx, py: my, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, max: w.life, dmg: st.dmg, hit: [], big: true, fx: { ...w, shotCrit: Math.random() * 100 < vindicatorCritChance() }, color: RARITY[w.rar].color });
+    bullets.push({ x: mx, y: my, px: mx, py: my, close: origin.close, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, max: w.life, dmg: st.dmg, hit: [], big: true, fx: { ...w, shotCrit: Math.random() * 100 < vindicatorCritChance() }, color: RARITY[w.rar].color });
     player.shotAng = a;
   }
   else for (let i = 0; i < n; i++) {
     const a = aim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
     const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
-    bullets.push({ x: mx, y: my, px: mx, py: my, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
+    bullets.push({ x: mx, y: my, px: mx, py: my, close: origin.close, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
       dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
       grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
   }
@@ -371,7 +522,8 @@ function attack() {
 
 function firePassWeapon(w, it, st, single) {
   const aim = player.angle, n = w.pellets || 1, shotTargets = new Set();
-  const muzzle = muzzlePoint(0) || { x: player.x + Math.cos(aim) * (w.len + 12), y: player.y + Math.sin(aim) * (w.len + 12) };
+  const muzzle = shotOrigin(muzzlePoint(0) || { x: player.x + Math.cos(aim) * (w.len + 12),
+    y: player.y + Math.sin(aim) * (w.len + 12) }, aim);
   const halfCone = passWeaponSpread(st);
   const center = aim + (Math.random() * 2 - 1) * halfCone;
   const range = w.effectiveMeters ? w.effectiveMeters * MODEL_K : null;
@@ -379,7 +531,7 @@ function firePassWeapon(w, it, st, single) {
   for (let i = 0; i < n; i++) {
     const angle = pelletFanAngle(center, w.pelletSpread || 0, i, n);
     const life = range ? 1500 : w.life;
-    bullets.push({ x:muzzle.x, y:muzzle.y, px:muzzle.x, py:muzzle.y, vx:Math.cos(angle)*w.speed, vy:Math.sin(angle)*w.speed,
+    bullets.push({ x:muzzle.x, y:muzzle.y, px:muzzle.x, py:muzzle.y, close:muzzle.close, vx:Math.cos(angle)*w.speed, vy:Math.sin(angle)*w.speed,
       life, max:life, dmg:st.dmg * dmgMult(w) * (single ? w.burst : 1), hit:[], fx, range, travel:0, shotTargets,
       bolt:!!w.burst, infernal:true, big:true, color:w.color });
   }
@@ -451,7 +603,16 @@ function makeNoise(x, y, radius, chance) {
 function idleProps(x, y) {
   return { state: "idle", tx: x, ty: y, wt: 0, rest: 0, wspeed: 0.3 + Math.random() * 0.15, lose: 0, alertT: 0, seen: false, blind: 0 };
 }
-function moveZ(z, ang, step) { z.x += Math.cos(ang) * step; z.y += Math.sin(ang) * step; }
+function moveZ(z, ang, step) {
+  const dx = Math.cos(ang) * step, dy = Math.sin(ang) * step;
+  const min = player.r + z.r;
+  let fraction = 1;
+  if (Math.abs(player.x - z.x) <= min + Math.abs(dx) && Math.abs(player.y - z.y) <= min + Math.abs(dy)) {
+    const stop = stopAtBody(z.x, z.y, dx, dy, player, min);
+    if (stop < 1 && losClear(z.x, z.y, player.x, player.y)) fraction = stop;
+  }
+  z.x += dx * fraction; z.y += dy * fraction;
+}
 
 // O caminho é compartilhado pelos zumbis do mesmo andar e tamanho.
 const INTERIOR_NAV_STEP = 20;
@@ -577,13 +738,12 @@ function makeZombie(x, y, type, zone) {
   const LOOK = {
     hazmat:   { skin: "#8aa06a", cloth: "#c9a820" },
     infected: { skin: pick(["#c9a07a", "#b08a6a", "#d8b08a"]), cloth: pick(ZCLOTHES) },
-    toxic:    { skin: "#7ad04a", cloth: "#3a5a2a" },
-    demon:    { skin: "#9a2a22", cloth: "#2a0a0a" }
+    toxic:    { skin: "#7ad04a", cloth: "#3a5a2a" }
   }[type];
   const z = Object.assign({
     netId: crypto.randomUUID(), x, y, r: t.r, type, zone, row: zone, pveArmor: enemyArmorForZone(zone, false), hp, maxHp: hp, dmg: (8 + sub) * t.dmg * R.dmg, hitDelay: t.hitDelay || 750,
     speed: Math.min(2.9, (0.7 + Math.random() * 0.35 + reg * 0.1 + sub * 0.02) * t.spd) * (type === "dog" ? 0.8 : 1), hitCd: 0, angle: Math.random() * 6.283,
-    burn: 0, bleed: 0, stun: 0, chargeCd: 2000 + Math.random() * 2000, chargeT: 0, windT: 0, slamCd: 1500, slamT: 0,
+    burn: 0, bleed: 0, stun: 0, chargeCd: 2000 + Math.random() * 2000, chargeT: 0, windT: 0,
     skin: pick(ZSKIN), cloth: pick(ZCLOTHES), anim: Math.random() * 10, flash: 0, spitCd: 1500 + Math.random() * 1500,
     stuckT: 0, detourT: 0, detourDir: 1, stains: [Math.random(), Math.random(), Math.random()], lunge: 0
   }, idleProps(x, y));
@@ -647,8 +807,10 @@ function spawnBoss(x, y, zone, forceId, encounter = null) {
 }
 
 function cleanReindeerStates(states, zone) {
+  return cleanBossPackStates(states, Math.round(natalBossHp(zone) * 0.28));
+}
+function cleanBossPackStates(states, maxHp) {
   if (!Array.isArray(states)) return null;
-  const maxHp = Math.round(natalBossHp(zone) * 0.28);
   return Array.from({ length: 4 }, (_, index) => {
     const state = states[index];
     if (!state || ![state.hp, state.x, state.y, state.angle].every(Number.isFinite) ||
@@ -735,15 +897,69 @@ function spawnReindeerPack(cell) {
   restoreReindeerCorpses(cell);
   return spawned;
 }
+const CAPATAZ_KEYS = ["grupo0", "grupo1", "grupo2", "grupo3"];
+function capatazMaxHp(zone) { return regionalBossHp("capataz", regionOf(zone)) / CAPATAZ_KEYS.length; }
+function cleanCapatazStates(states, zone) {
+  return cleanBossPackStates(states, capatazMaxHp(zone));
+}
+function rememberCapataz(z) {
+  const cell = world.cell, index = CAPATAZ_KEYS.indexOf(z.capatazSlot);
+  if (game.inside || index < 0 || z.bossEncounter !== cell.bossEncounter || cell.boss !== "capataz" ||
+      cell.capatazes?.[index]?.hp === 0 || fmWorld.isFollower()) return;
+  (cell.capatazes ??= [null, null, null, null])[index] = {
+    x: clamp(z.x, 0, WORLD_W), y: clamp(z.y, 0, WORLD_H), angle: z.angle, hp: Math.max(0, z.hp)
+  };
+}
+function rememberCapatazPositions() {
+  if (world?.cell.boss === "capataz" && !game.inside)
+    for (const z of zombies) if (z.capatazSlot) rememberCapataz(z);
+}
+function capatazLootKey(encounter, slot) { return encounter + ":" + slot; }
+function restoreCapatazCorpses(cell) {
+  if (!cell.capatazes || game.inside || world.cell !== cell) return;
+  const corpses = curCorpses(), B = BOSSES.capataz;
+  for (const [index, state] of cell.capatazes.entries()) {
+    if (state?.hp !== 0) continue;
+    const id = capatazLootKey(cell.bossEncounter, CAPATAZ_KEYS[index]);
+    if (corpses.some(c => c.netId === id)) continue;
+    corpses.push({ x: state.x - 22, y: state.y - 22, w: 44, h: 44, kind: "corpse",
+      table: "boss", bossId: "capataz", bossEncounter: id, netId: id, name: B.name, opened: false,
+      life: Infinity, ang: state.angle, deathTime: game.time - 600, radius: B.r, zone: cell.zone,
+      skin: B.skin, cloth: B.cloth });
+  }
+}
+function spawnCapatazPack(cell) {
+  restoreCapatazCorpses(cell);
+  if (cell.capatazes?.every(state => state?.hp === 0)) return 0;
+  const maxHp = capatazMaxHp(cell.zone);
+  const spawns = reindeerRoadSpawns();
+  if (spawns.length < CAPATAZ_KEYS.length && !cell.capatazes?.every(Boolean)) return 0;
+  let count = 0;
+  for (const [index, slot] of CAPATAZ_KEYS.entries()) {
+    const state = cell.capatazes?.[index];
+    if (state?.hp === 0) continue;
+    const { x, y } = state || spawns[index];
+    const z = spawnBoss(x, y, cell.zone, "capataz", cell.bossEncounter);
+    if (!z) continue;
+    const oldHp = Number.isFinite(cell.bossHp) ? cell.bossHp / CAPATAZ_KEYS.length : maxHp;
+    Object.assign(z, { capatazSlot: slot, netId: capatazLootKey(cell.bossEncounter, slot),
+      hp: state?.hp ?? Math.min(maxHp, oldHp), maxHp, angle: state?.angle ?? z.angle });
+    alertZombie(z);
+    rememberCapataz(z);
+    count++;
+  }
+  return count;
+}
 const BOSS_XP_BY_REGION = [1000, 2500, 4000, 6000, 9000, 12000, 16000, 20000, 25000];
 function isBossXpTarget(z) { return z.boss || z.type === "alce_natal"; }
 function zombieXpTotal(z) {
-  if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : 1);
+  if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : z.capatazSlot ? CAPATAZ_KEYS.length : 1);
   return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1);
 }
+const BOSS_XP_KEYS = ["boss", ...REINDEER_KEYS, ...CAPATAZ_KEYS];
 function cleanBossXp(progress) {
   const clean = {};
-  for (const key of ["boss", "alce0", "alce1", "alce2", "alce3"]) {
+  for (const key of BOSS_XP_KEYS) {
     const value = progress?.[key];
     if (Number.isFinite(value) && value >= 0 && value <= 1) clean[key] = value;
   }
@@ -754,13 +970,13 @@ function bossDamageXp(z, damage, hpBefore = z.hp) {
   const encounter = z.bossEncounter || z.xpEncounter;
   const cell = world.cell;
   if (encounter && cell.bossEncounter !== encounter) return;
-  const key = z.boss ? "boss" : z.xpTarget;
-  if (encounter && !["boss", "alce0", "alce1", "alce2", "alce3"].includes(key)) return;
+  const key = z.capatazSlot || (z.boss ? "boss" : z.xpTarget);
+  if (encounter && !BOSS_XP_KEYS.includes(key)) return;
   const progress = encounter ? (cell.bossXp ??= {}) : (z.bossXp ??= {});
   const before = Math.min(1, hpBefore / z.maxHp);
   const after = Math.max(0, (hpBefore - damage) / z.maxHp);
   // Dano só paga XP ao reduzir a vida abaixo do menor valor já alcançado neste encontro.
-  const eligible = Math.min(before, progress[key] ?? 1) - after;
+  const eligible = Math.min(before, progress[key] ?? (z.capatazSlot ? progress.boss ?? 1 : 1)) - after;
   if (eligible <= 0) return;
   progress[key] = after;
   gainXp(zombieXpTotal(z) * eligible);
@@ -791,7 +1007,7 @@ function killZombie(z, passWeapon) {
   const kw = curW();
   stat("kills");
   if (z.type === "dog") stat("dogs");
-  if (z.type === "mutant" || z.type === "abomination") stat("monsters");
+  if (z.type === "abomination") stat("monsters");
   if (kw.melee) stat("meleeKills");
   if (kw.cat === "rifles") stat("rifleKills");
   if (kw.burn || kw.fire || z.burn > 0) stat("fireKills");
@@ -816,13 +1032,18 @@ function killZombie(z, passWeapon) {
   const corpses = curCorpses(), zx = ZTYPES[z.type].xp;
   if (z.boss) {
     missionProgress("boss", 1);
-    if (!game.inside && z.bossEncounter && world.cell.bossEncounter === z.bossEncounter) {
+    if (!game.inside && !z.capatazSlot && z.bossEncounter && world.cell.bossEncounter === z.bossEncounter) {
       world.cell.bossHp = null;
       world.cell.bossRespawnAt = bossNow() + BOSS_RESPAWN_MS;
     }
     game.score += 150;   // XP do chefe já veio pelo dano (xpForDamage)
-    corpses.push({ x: z.x - 22, y: z.y - 22, w: 44, h: 44, kind: "corpse", table: "boss", bossId: z.bossId, bossEncounter: z.bossEncounter, name: z.bossName || "Chefe", opened: false, life: Infinity,
+    corpses.push({ x: z.x - 22, y: z.y - 22, w: 44, h: 44, kind: "corpse", table: "boss", bossId: z.bossId, bossEncounter: z.capatazSlot ? z.netId : z.bossEncounter, name: z.bossName || "Chefe", opened: false, life: Infinity,
       netId: z.netId, ang: z.angle, deathTime: game.time, radius: z.r, zone: z.zone, skin: z.skin, cloth: z.cloth });
+    if (z.capatazSlot) {
+      rememberCapataz(z);
+      checkpoint("Capataz derrotado");
+      fmWorld.publishZombiesNow();
+    }
     game.banner = { text: `${z.bossName || "Chefe"} derrotado!`,
       sub: BOSSES[z.bossId]?.bug ? "Vasculhe (E): 25% material do evento · demais: arma ou colete" : "Vasculhe o corpo (E): arma ou colete", t: 3000, gold: true };
     return;
@@ -895,7 +1116,11 @@ function updateBullets(dt, k) {
     b.px = b.x; b.py = b.y;
     if (b.ghost) { ghostBullet(b, list, dt, k); continue; }     // tiro de outro jogador: só o visual
     for (let s = 0; s < 2 && b.life > 0; s++) {
-      advanceBullet(b, k);
+      const fromX = b.x, fromY = b.y;
+      // Testa o contato à queima-roupa antes de avançar até uma parede atrás do alvo.
+      const close = b.close;
+      b.close = false;
+      if (!close) advanceBullet(b, k);
       const ob = hitObstacle(b.x, b.y);
       if (ob) {
         b.life = 0;
@@ -907,7 +1132,7 @@ function updateBullets(dt, k) {
         break;
       }
       for (const z of list) {
-        if (!bulletTouchesZombie(b, z, zDist)) continue;
+        if (!bulletTouchesZombie(b, z, zProjectileHits, fromX, fromY)) continue;
         if (b.grenade) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg); break; }
         const enhanced = b.fx?.enhancedKnockback;
         const first = !enhanced || !b.shotTargets.has(z);
@@ -920,7 +1145,7 @@ function updateBullets(dt, k) {
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
         const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
         hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 },
-          kb ? holidayKnockback(z, b.vx * kb, b.vy * kb) : null);
+          kb ? bossKnockback(z, b.vx * kb, b.vy * kb) : null);
         if (b.explode) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg * 0.5); break; }
         if (b.pierce) { b.hit.push(z); b.dmg *= 0.8; } else { b.life = 0; break; }
       }
@@ -935,9 +1160,10 @@ function updateBullets(dt, k) {
 // (o dano nos zumbis já chega pelo canal dos zumbis).
 function ghostBullet(b, list, dt, k) {
   for (let s = 0; s < 2 && b.life > 0; s++) {
+    const fromX = b.x, fromY = b.y;
     advanceBullet(b, k);
     let stop = !!hitObstacle(b.x, b.y);
-    if (!stop && !b.fire && !b.pierce) stop = list.some(z => z.hp > 0 && zDist(z, b.x, b.y) < z.r + 3);
+    if (!stop && !b.fire && !b.pierce) stop = list.some(z => z.hp > 0 && zProjectileHits(z, b.x, b.y, 3, fromX, fromY));
     if (stop || (b.range && b.travel >= b.range - 1e-6)) {
       b.life = 0;
       if (b.explode) {
@@ -950,10 +1176,30 @@ function ghostBullet(b, list, dt, k) {
   }
   b.life -= dt;
 }
-function spit(z) {
-  const a = Math.atan2(player.y - z.y, player.x - z.x);
-  game.spits.push({ x: z.x + Math.cos(a) * 14, y: z.y + Math.sin(a) * 14, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, life: 1400, dmg: z.dmg * 1.1 });
+function spit(z, a = Math.atan2(player.y - z.y, player.x - z.x)) {
+  game.spits.push({ x: z.x + Math.cos(a) * 14, y: z.y + Math.sin(a) * 14, vx: Math.cos(a) * 5.5, vy: Math.sin(a) * 5.5, life: 1400, dmg: z.dmg * 1.1, orb: z.bossId === "necromante" });
   sfx.spit();
+}
+const NECROMANCER_CAST_MS = 500;
+function necromancerCast(z, distance, dt) {
+  if (z.castT > 0) {
+    z.castT = Math.max(0, z.castT - dt);
+    z.angle = z.castAngle;
+    if (z.castT === 0) {
+      spit(z, z.castAngle);
+      z.castId = (z.castId || 0) + 1;
+      z.castDrawUntil = game.time + 250;
+    }
+    return true;
+  }
+  z.spitCd -= dt * ZOMBIE_ATTACK_RATE;
+  if (z.atkT > 0 || distance <= zReach(z) + 16 || distance >= 330 || z.spitCd > 0 ||
+      !losClear(z.x, z.y, player.x, player.y)) return false;
+  z.castAngle = Math.atan2(player.y - z.y, player.x - z.x);
+  z.angle = z.castAngle;
+  z.castT = NECROMANCER_CAST_MS;
+  z.spitCd = 900;
+  return true;
 }
 function updateSpits(dt, k) {
   for (const s of game.spits) {
@@ -1049,9 +1295,9 @@ function bossAbility(z, d, dt, k) {
       z.abilT = REINDEER_WINDUP_MS; z.abil = 2100; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true;
     } break;
     case "acougueiro": if (d < 90) { z.abilT = 450; z.abil = 2400; z.angle = Math.atan2(player.y - z.y, player.x - z.x); return true; } break;
-    case "matriarca": if (minions() < 8) { summon("walker", 2); z.abil = 6000; } break;
+    case "matriarca": if (minions() < 8) { summon("walker", 2); z.abil = 6000; z.artCueAt = game.time; } break;
     case "capataz": if (d < 100) { z.abilT = 600; z.abil = 4500; return true; } break;
-    case "pestilento": addHazard(z.x, z.y, 34, 6000, 8 + reg * 4, "poison"); z.abil = 900; break;
+    case "pestilento": addHazard(z.x, z.y, 34, 6000, 8 + reg * 4, "poison"); z.abil = 900; z.artCueAt = game.time; break;
     case "carrasco": if (d < 150) { z.abilT = 1400; z.abil = 5500; return true; } break;
     case "necromante": if (minions() < 9) { summon(reg >= 3.3 ? "infected" : "walker", 3); game.flashes.push({ x: z.x, y: z.y, r: 90, t: 200 }); z.abil = 7000; } break;
     case "alfa": if (minions() < 6) { summon("dog", 3); z.abil = 10000; toast("O Alfa uivou: cães a caminho!"); } break;
@@ -1085,7 +1331,7 @@ function wanderDuringPause(dt) {
     z.state = "idle";
     z.seen = false;
     z.alertT = z.lose = z.blind = z.atkT = z.lunge = 0;
-    z.chargeT = z.windT = z.slamT = z.abilT = z.phase = 0;
+    z.chargeT = z.windT = z.abilT = z.phase = 0;
     z.recoilT = z.dodgeT = z.stuckT = z.detourT = 0;
     if (adm.freeze) continue;
     if (z.stun > 0) { z.stun -= dt; continue; }
@@ -1125,20 +1371,8 @@ function updateZombies(dt, k) {
     if (adm.freeze) continue;
     const zt = ZTYPES[z.type];
     const closeLineClear = !game.inside || d >= Math.max(115, zReach(z)) || losClear(z.x, z.y, player.x, player.y);
-    // pancada no chão da abominação (área)
-    if (zt.slam && z.state === "chase") {
-      z.slamCd -= dt * ZOMBIE_ATTACK_RATE;
-      if (z.slamT > 0) {
-        z.slamT -= dt;
-        if (z.slamT <= 0) {
-          game.flashes.push({ x: z.x, y: z.y, r: 130, t: 220 }); game.shake = Math.min(14, game.shake + 7);
-          for (let i = 0; i < 14; i++) { const a = Math.random() * 6.283; game.parts.push({ x: z.x + Math.cos(a) * 30, y: z.y + Math.sin(a) * 30, vx: Math.cos(a) * 4, vy: Math.sin(a) * 4, life: 400, max: 400, color: "#6a5a4a", size: 4, fr: 0.85 }); }
-          if (d < 115 && closeLineClear) damagePlayer(z.dmg * 1.2);
-        }
-        continue;
-      }
-      if (d < 95 && closeLineClear && z.slamCd <= 0) { z.slamT = 500; z.slamCd = 3200; continue; }
-    }
+    if (z.type === "abomination" && abominationAttack(z, dt, d)) continue;
+    if (z.bossId === "necromante" && (z.castT > 0 || z.state === "chase") && necromancerCast(z, d, dt)) continue;
     // chefe anuncia quando te vê
     if (z.boss && z.state === "chase" && !z.announced) {
       z.announced = true;
@@ -1149,7 +1383,7 @@ function updateZombies(dt, k) {
       z.nextSpeedUpdate = game.time + 1000;
     }
     if ((z.boss || z.type === "alce_natal") && z.state === "chase" && bossAbility(z, d, dt, k)) continue;
-    // investida (mutante, chefes) e salto (demônio, Alfa)
+    // Investidas de chefes e salto do Alfa.
     const chg = !z.boss
       ? (zt.charge ? { w: 380, t: 650, m: 3.4, cd: 3800, min: 70, max: 300 } : zt.leap ? { w: 220, t: 330, m: 4.4, cd: 2600, min: 90, max: 240 } : null)
       : z.bossId === "alfa" ? { w: 250, t: 380, m: 4.2, cd: 2400, min: 80, max: 300 }
@@ -1203,7 +1437,7 @@ function updateZombies(dt, k) {
           z.dodgeT = 260; z.dodgeDir = Math.random() < 0.5 ? -1 : 1; z.dodgeCd = 1800 + Math.random() * 800;
         }
       }
-      if ((ZTYPES[z.type].ranged && !z.boss) || z.bossId === "necromante") {
+      if (zt.ranged && !z.boss) {
         z.spitCd -= dt * ZOMBIE_ATTACK_RATE;
         if (d < 330 && losClear(z.x, z.y, player.x, player.y)) {
           if (d < 170) step = -z.speed * 0.6 * k; else if (d < 290) step = 0;
@@ -1221,8 +1455,6 @@ function updateZombies(dt, k) {
         } else step = 0;
       }
       if (step !== 0) moveZ(z, ang, step);
-      const touch = z.r + player.r + 8;
-      if (d < touch && closeLineClear) { z.x -= (dx / d) * (touch - d) * 0.5; z.y -= (dy / d) * (touch - d) * 0.5; }
       z.angle = target && step > 0 ? ang : Math.atan2(dy, dx);
       z.lose = d > 560 && !target ? z.lose + dt : 0;
       if (z.lose > 6000) { z.state = "idle"; z.wt = 0; }
@@ -1249,8 +1481,8 @@ function updateZombies(dt, k) {
     z.anim += Math.abs(step) * 0.12;
     z.hitCd -= dt * ZOMBIE_ATTACK_RATE * chill;
     // Colosso: você empurra os infectados comuns; correndo, derruba (e corta o cuspe)
-    if (player.flags.jugger && !z.boss && d < z.r + player.r + 4 && closeLineClear) {
-      z.x -= (dx / d) * 3; z.y -= (dy / d) * 3;
+    if (player.flags.jugger && !isBossXpTarget(z) && d < z.r + player.r + 4 && closeLineClear) {
+      pushZombieByContact(z, player.x, player.y, 3, list);
       if (player.sprinting) { z.stun = 700; z.spitCd = Math.max(z.spitCd || 0, 1500); z.hitCd = Math.max(z.hitCd, 400); continue; }
     }
     const reach = zReach(z);
@@ -1276,11 +1508,15 @@ function updateZombies(dt, k) {
     }
   }
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
-    const a = list[i], b = list[j], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, min = a.r + b.r;
-    if (d < min) {
-      const p = (min - d) / 2, nx = (a.x - b.x) / d, ny = (a.y - b.y) / d;
-      a.x += nx * p; a.y += ny * p; b.x -= nx * p; b.y -= ny * p;
-    }
+    const a = list[i], b = list[j], min = a.r + b.r;
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (d >= min || !enemyBlocksPlayer(a) || !enemyBlocksPlayer(b)) continue;
+    const bossA = isBossXpTarget(a), bossB = isBossXpTarget(b);
+    if (bossA && bossB) continue;
+    const angle = d ? Math.atan2(a.y - b.y, a.x - b.x) : a.angle;
+    const push = (min - d) / (bossA || bossB ? 1 : 2);
+    if (!bossA) { moveZ(a, angle, push); pushOut(a, a.r); }
+    if (!bossB) { moveZ(b, angle + Math.PI, push); pushOut(b, b.r); }
   }
 }
 
