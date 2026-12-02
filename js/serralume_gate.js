@@ -63,8 +63,19 @@ function drawSerralumeCardArt(x, y, width) {
 const SERRALUME_CARD_RADIUS = 2;
 const serralumeCardPositions = new WeakMap();
 
+function serralumePlayerSeed() {
+  const id = fmCloud.userId() || save.name || "local";
+  let hash = 2166136261;
+  for (const char of id) hash = Math.imul(hash ^ char.codePointAt(0), 16777619);
+  return hash >>> 0;
+}
+
 function serralumeCardSectors() {
-  if (!MAP.serralumeCardSectors) {
+  const home = OUTPOSTS[0];
+  if (fmCloud.isAdmin() && save.name?.trim().toLowerCase() === "marcos adm")
+    return new Set([cellAt(home.cx, home.cy)]);
+  const seed = serralumePlayerSeed();
+  if (MAP.serralumeCardSectors?.seed !== seed) {
     const sectors = new Set();
     for (const base of OUTPOSTS) {
       const nearby = [];
@@ -74,19 +85,20 @@ function serralumeCardSectors() {
           if (cell && cell.op == null && !sectors.has(cell)) nearby.push(cell);
         }
       }
-      const random = mulberry(MAP.seed + base.cx * 7381 + base.cy * 1777);
+      const random = mulberry(seed + MAP.seed + base.cx * 7381 + base.cy * 1777);
       if (nearby.length) sectors.add(nearby[Math.floor(random() * nearby.length)]);
     }
-    MAP.serralumeCardSectors = sectors;
+    MAP.serralumeCardSectors = { seed, sectors };
   }
-  return MAP.serralumeCardSectors;
+  return MAP.serralumeCardSectors.sectors;
 }
 
 function serralumeCardPosition() {
   if (!world || game.inside || game.hub || save.serralumeAccessCard ||
       !serralumeCardSectors().has(world.cell)) return null;
-  if (!serralumeCardPositions.has(world)) {
-    const random = mulberry(world.cell.seed + 30671);
+  const seed = serralumePlayerSeed();
+  if (serralumeCardPositions.get(world)?.seed !== seed) {
+    const random = mulberry(seed + world.cell.seed + 30671);
     const candidates = [];
     for (let y = 96; y < WORLD_H - 96; y += 48) {
       for (let x = 96; x < WORLD_W - 96; x += 48) {
@@ -95,9 +107,15 @@ function serralumeCardPosition() {
           y + 30 > o.y && y - 30 < o.y + o.h)) candidates.push({ x, y });
       }
     }
-    serralumeCardPositions.set(world, candidates[Math.floor(random() * candidates.length)] ?? null);
+    if (world.cell.op === OUTPOSTS[0].id && world.outposts[0]) {
+      const entrance = doorFront(world.outposts[0]);
+      const distance = p => Math.hypot(p.x - entrance.x, p.y - entrance.y);
+      candidates.sort((a, b) => distance(a) - distance(b));
+      candidates.splice(1);
+    }
+    serralumeCardPositions.set(world, { seed, position: candidates[Math.floor(random() * candidates.length)] ?? null });
   }
-  return serralumeCardPositions.get(world);
+  return serralumeCardPositions.get(world).position;
 }
 
 function nearSerralumeCard(card) {
