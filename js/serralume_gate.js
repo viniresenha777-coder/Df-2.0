@@ -41,3 +41,97 @@ function drawSerralumeGate() {
   if (nearbySerralumeGate()) txt("E · Tentar atravessar", 0, 59, 13, "#ffcd77", "center", true);
   ctx.restore();
 }
+
+const SERRALUME_CARD_NAME = "Cartão de Acesso a Serralume";
+const serralumeCardArt = new Image();
+serralumeCardArt.src = "img/serralume-access-card.png";
+
+function drawSerralumeCardArt(x, y, width) {
+  const height = width * 854 / 1432;
+  ctx.save();
+  rr(x, y, width, height, width * 0.052);
+  if (serralumeCardArt.naturalWidth) {
+    ctx.clip();
+    ctx.drawImage(serralumeCardArt, 53, 80, 1432, 854, x, y, width, height);
+  } else {
+    ctx.fillStyle = "#ffd65b";
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+const SERRALUME_CARD_RADIUS = 2;
+const serralumeCardPositions = new WeakMap();
+
+function serralumeCardSectors() {
+  if (!MAP.serralumeCardSectors) {
+    const sectors = new Set();
+    for (const base of OUTPOSTS) {
+      const nearby = [];
+      for (let dy = -SERRALUME_CARD_RADIUS; dy <= SERRALUME_CARD_RADIUS; dy++) {
+        for (let dx = -SERRALUME_CARD_RADIUS; dx <= SERRALUME_CARD_RADIUS; dx++) {
+          const cell = cellAt(base.cx + dx, base.cy + dy);
+          if (cell && cell.op == null && !sectors.has(cell)) nearby.push(cell);
+        }
+      }
+      const random = mulberry(MAP.seed + base.cx * 7381 + base.cy * 1777);
+      if (nearby.length) sectors.add(nearby[Math.floor(random() * nearby.length)]);
+    }
+    MAP.serralumeCardSectors = sectors;
+  }
+  return MAP.serralumeCardSectors;
+}
+
+function serralumeCardPosition() {
+  if (!world || game.inside || game.hub || save.serralumeAccessCard ||
+      !serralumeCardSectors().has(world.cell)) return null;
+  if (!serralumeCardPositions.has(world)) {
+    const random = mulberry(world.cell.seed + 30671);
+    const candidates = [];
+    for (let y = 96; y < WORLD_H - 96; y += 48) {
+      for (let x = 96; x < WORLD_W - 96; x += 48) {
+        if (Math.abs(x - MID_X) > 90 && Math.abs(y - MID_Y) > 90) continue;
+        if (!world.obstacles.some(o => x + 30 > o.x && x - 30 < o.x + o.w &&
+          y + 30 > o.y && y - 30 < o.y + o.h)) candidates.push({ x, y });
+      }
+    }
+    serralumeCardPositions.set(world, candidates[Math.floor(random() * candidates.length)] ?? null);
+  }
+  return serralumeCardPositions.get(world);
+}
+
+function nearSerralumeCard(card) {
+  return Math.hypot(player.x - card.x, player.y - card.y) <= 58;
+}
+
+function collectSerralumeCard() {
+  const card = serralumeCardPosition();
+  if (!card || !nearSerralumeCard(card)) return false;
+  save.serralumeAccessCard = true;
+  toast(SERRALUME_CARD_NAME + " obtido!");
+  checkpoint("cartão de acesso a Serralume").then(saved => {
+    if (saved) void fmChat.announceSerralumeCard();
+  });
+  return true;
+}
+
+function drawSerralumeCard() {
+  const card = serralumeCardPosition();
+  if (!card || !inView(card.x - 90, card.y - 90, 180, 180)) return;
+  const pulse = 0.86 + 0.14 * Math.sin(performance.now() / 210);
+  ctx.save();
+  ctx.translate(card.x, card.y);
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 81);
+  glow.addColorStop(0, "#fff4ab");
+  glow.addColorStop(0.30, "rgba(255,195,35,0.8)");
+  glow.addColorStop(1, "rgba(255,156,15,0)");
+  ctx.globalAlpha = pulse;
+  ctx.fillStyle = glow;
+  ctx.fillRect(-81, -81, 162, 162);
+  ctx.globalAlpha = 1;
+  ctx.rotate(-0.17);
+  drawSerralumeCardArt(-26, -15.5, 52);
+  ctx.restore();
+  if (nearSerralumeCard(card))
+    txt("E · Pegar " + SERRALUME_CARD_NAME, card.x, card.y + 38, 14, "#fff3a4", "center", true);
+}

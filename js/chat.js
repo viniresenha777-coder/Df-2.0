@@ -10,6 +10,8 @@ const fmChat = (() => {
   let box = null, log = null, input = null, open = false, started = false, channel = null;
   let rendered = -1, wasOpen = false, entradaSolicitada = false;
   const lines = [];
+  const cardNoticeText = "achou um Cartão de Acesso a Serralume!";
+  let cardNotices;
   const db = () => fmCloud.socialClient();
 
   function build() {
@@ -40,11 +42,14 @@ const fmChat = (() => {
     setInterval(render, 500);          // apaga as mensagens velhas quando o chat está fechado
   }
 
-  function add(m, mine) {
+  function add(m, mine, live = true) {
     if (!m || typeof m.texto !== "string") return;
     if (m.id != null && lines.some((l) => l.id === m.id)) return;
+    const cardNotice = m.texto === cardNoticeText && m.nome && m.jogador;
+    const text = cardNotice ? `O jogador ${m.nome} ${cardNoticeText}` : m.texto;
+    if (cardNotice && live) showCardNotice(text);
     const honor = m.tipo === "entrada_passe";
-    lines.push({ id: m.id, name: String(m.nome || ""), text: m.texto, at: performance.now(), mine: !!mine, sys: !!m.sys || honor, alerta: !!m.alerta, honor });
+    lines.push({ id: m.id, name: String(m.nome || ""), text, at: performance.now(), mine: !!mine, sys: !!m.sys || honor || !!cardNotice, alerta: !!m.alerta, honor });
     while (lines.length > MAX_LINES) lines.shift();
     render(true);
   }
@@ -94,7 +99,7 @@ const fmChat = (() => {
         .order("criado_em", { ascending: false }).limit(30);
       if (error) throw error;
       const me = fmCloud.userId();
-      (data || []).reverse().forEach((m) => { add(m, m.jogador === me); });
+      (data || []).reverse().forEach((m) => { add(m, m.jogador === me, false); });
       lines.forEach((l) => { l.at = -1e9; });     // histórico só aparece com o chat aberto
       channel = db().channel("fm-chat-global")
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "fm_chat" },
@@ -118,6 +123,44 @@ const fmChat = (() => {
       if (data?.tipo === "entrada_passe") add(data, true);
     } catch (error) {
       console.warn("Aviso de entrada do passe indisponível:", error);
+    }
+  }
+
+
+  function showCardNotice(text) {
+    if (!cardNotices) {
+      const stage = document.querySelector(".stage");
+      if (!stage) return;
+      cardNotices = document.createElement("div");
+      cardNotices.setAttribute("aria-live", "polite");
+      cardNotices.style.cssText = "position:absolute;bottom:18%;left:50%;transform:translateX(-50%);width:min(452px,90%);z-index:30;display:grid;gap:5px;pointer-events:none";
+      stage.appendChild(cardNotices);
+    }
+    const notice = document.createElement("div");
+    notice.className = "fm-serralume-notice";
+    notice.style.cssText = "position:relative;padding:9px 36px 9px 14px;border:1.5px solid #ffb55a;border-radius:7px;background:rgba(22,12,4,.94);color:#ffd27a;text-align:center;font:bold 14px sans-serif";
+    notice.textContent = text;
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      notice.animate([{borderColor:"#b87842"},{borderColor:"#ffcc7a"}], {duration:650,direction:"alternate",iterations:Infinity});
+    const close = document.createElement("button");
+    close.type = "button";
+    close.textContent = "×";
+    close.setAttribute("aria-label", "Fechar anúncio do cartão");
+    close.style.cssText = "position:absolute;right:6px;top:50%;transform:translateY(-50%);width:25px;height:25px;padding:0;border:0;background:transparent;color:inherit;font:20px sans-serif;cursor:pointer;pointer-events:auto";
+    const expiry = setTimeout(() => notice.remove(), 60000);
+    close.addEventListener("click", () => { clearTimeout(expiry); notice.remove(); });
+    notice.append(close);
+    cardNotices.append(notice);
+  }
+
+  async function announceSerralumeCard() {
+    if (!fmCloud.isActive() || !db()) return;
+    try {
+      const { data, error } = await db().from("fm_chat").insert({ texto: cardNoticeText }).select("id,nome,texto,jogador").single();
+      if (error) throw error;
+      add(data, true);
+    } catch (error) {
+      console.warn("Anúncio do cartão de Serralume indisponível:", error);
     }
   }
 
@@ -156,5 +199,5 @@ const fmChat = (() => {
     }
   }
   function alert(text) { build(); add({ texto: text, sys: true, alerta: true }); }
-  return { start, open: openChat, close, typing: () => open, system, alert };
+  return { start, announceSerralumeCard, open: openChat, close, typing: () => open, system, alert };
 })();

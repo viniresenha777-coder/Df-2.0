@@ -262,6 +262,7 @@ function drawWorld() {
   for (const b of world.buildings) if (inView(b.x, b.y, b.w, b.h, 20)) { if (b.hidden) drawDoor(b); else drawBuildingGround(b); } // paredes e telhado: drawTall()
   drawAreaEdges();
   drawSerralumeGate();
+  drawSerralumeCard();
 }
 // bordas da área: com passagem mostram a cor e o nome da vizinha; sem passagem, escombros
 function drawAreaEdges() {

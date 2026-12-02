@@ -851,6 +851,18 @@ function drawInventory() {
   INV.zones = []; INV.hover = null;
   menuFrame("Inventário", `$${game.money}  ·  Mochila ${packUsed()}/${packCapacity()}  ·  ${playerName()} · nível ${player.level}`);
 
+  if (save.serralumeAccessCard) {
+    ctx.fillStyle = "rgba(22,16,6,.96)";
+    ctx.strokeStyle = "#ae8238";
+    ctx.lineWidth = 1;
+    rr(39, 61, 196, 28, 5);
+    ctx.fill();
+    ctx.stroke();
+    drawSerralumeCardArt(44, 65, 33);
+    txt(SERRALUME_CARD_NAME, 83, 73, 9, "#ffe399", "left", true, 146);
+    txt("Acesso à área Serralume (em desenvolvimento)", 83, 84, 9, "#ccb780", "left", false, 146);
+  }
+
   // ---- implantes (esquerda)
   txt("Implantes", 40, 100, 14, "#e5e0c8", "left", true);
   txt(`${save.installed.length}/${IMPL_SLOTS}`, 234, 100, 12, "#ffd96a", "right", true);

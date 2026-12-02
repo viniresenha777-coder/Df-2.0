@@ -7,7 +7,7 @@ const SAVE_KEY = "fronteira-morta";
 const save = {
   bank: 0, vault: [], vaultRows: 5, installed: [], implantPresets: [], implantRecovery: [], pendingRewardMaterials: {}, credits: 0, gm: false, vipUntil: 0, trindadeUntil: 0, shopFreeUntil: 0, missions: [], receivedGifts: [], inbox: [],
   giftVests: {}, passBackpacks: {}, passBackpackEquipped: null, vest: -1, fmInventoryOrder: [], clothing: { jacket: "cl_moletom", pants: "cl_pants_cargo_futurista", boots: "cl_boots_sapatos_couro" }, roupaInicial: true, outposts: OUTPOSTS.map((o, i) => i === 0), muted: false, hud: 0, skin: 0, cape: 0, prof: null, name: "", classicChar: false, vestDur: {}, vestUpgrades: {}, vestShow: true, music: true, gfx: 2, ambientVolume: 0.55, brightness: 1.0,
-  stats: {}, bossLootClaims: {}, bossFightAttempts: {}, respawnOutpost: null, story: 0, ach: {}, daily: null, coll: [], vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
+  stats: {}, serralumeAccessCard: false, bossLootClaims: {}, bossFightAttempts: {}, respawnOutpost: null, story: 0, ach: {}, daily: null, coll: [], vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
   char: { level: 1, xp: 0, points: 0, wpoints: 0, weaponPointDebt: 0, skillCurve: WEAPON_CURVE, attrs: defaultAttrs() },
   retVer: 1   // jogo novo: desconta sozinho o dinheiro que o servidor reteve (evita reter duas vezes)
 };
@@ -87,6 +87,7 @@ function loadSave() {
     if (!s) return;
     save.pendingRewardMaterials = Object.fromEntries(Object.entries(s.pendingRewardMaterials || {}).filter(([id, qty]) =>
       Object.hasOwn(MATS, id) && Number.isSafeInteger(qty) && qty > 0));
+    save.serralumeAccessCard = s.serralumeAccessCard === true;
     save.bank = s.bank || 0;
     save.saleTotal = Number(s.saleTotal) || 0;
     save.run = s.run && s.run.v === 1 ? s.run : null; // checkpoint da partida
