@@ -85,7 +85,7 @@ const FOOD_Q = {
 function rollFoodQ(zone) {
   const r = regionOf(zone), x = Math.random();
   const fresh = 0.06 + r * 0.05, rotten = Math.max(0.06, 0.4 - r * 0.05);
-  return x < fresh ? "fresca" : x < fresh + rotten ? "podre" : "comum";
+  return x < fresh ? "fresca" : r !== 8 && x < fresh + rotten ? "podre" : "comum";
 }
 function addFood(q, n) { player.foodQ[q] = (player.foodQ[q] || 0) + n; player.food += n; }
 function eat() {

@@ -24,8 +24,8 @@ function fixture() {
   mouse: {}, rowAt: () => 0, deadZoneDrop: () => null, TOKEN_LOJA_CHANCE: 0,
   checkpoint: reason => events.push(reason), toast: message => events.push(message), missionProgress() {},
   stat: id => events.push(id), sfx: { pickup() {}, empty() {} } });
-  vm.runInContext(section(config, 'const BOSSES =', 'const BOSS_SPEED =') +
-    section(items, 'const REGULAR_LEGENDARY_REGION', 'function rollRarity(') +
+  vm.runInContext(config.match(/^const GRAY_LEVEL = [^;]+;/m)[0] + section(config, 'const REGIONS =', 'const REGION_ROWS =') + section(config, 'const BOSSES =', 'const BOSS_SPEED =') +
+    section(items, 'const REGULAR_LEGENDARY_REGION', 'function randomWeaponDrop(') +
     source.slice(0, source.indexOf('function makeInterior(')), context);
   return { context, events, game };
 }
@@ -183,10 +183,10 @@ test('armas lendárias respeitam a área mínima de cada fonte e a exceção VIP
   ctx.TABLES.airdrop = { weapon: 1 };
   ctx.TABLES.boss = {};
   vm.runInContext([
-    section(config, 'const REGIONS =', 'function rowAt('),
+    section(config, 'const REGION_ROWS =', 'const BOSS_ARMOR_BY_REGION'),
     section(items, 'const AMMO =', 'const SLOT_N ='),
     section(items, 'function newInst(', 'function wStat('),
-    section(items, 'function rollRarity(', 'const FOOD_SPR'),
+    section(items, 'function randomWeaponDrop(', 'const FOOD_SPR'),
   ].join('\n'), ctx);
   const isLegendary = inst => ['ak_ouro', 'espadaserra', 'pistolalamina'].includes(inst.id);
   const highRoll = () => 0.99999;

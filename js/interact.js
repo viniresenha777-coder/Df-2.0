@@ -128,8 +128,18 @@ function lootAmt(e) { return e[1] + Math.floor(Math.random() * (e[2] - e[1] + 1)
 function upChance() { return 0.25 * (1 + player.fx.mcChance / 100); }                 // arma já vir com melhorias
 function upBonus() { return player.flags && player.flags.mc ? 2 : 0; }
 function ammoMult() { return Math.max(0.2, 1 + player.fx.ammoLoot / 100); }
-// colete achado no saque (só os que se compram com dinheiro; regiões piores dão coletes melhores)
+// Na Roxa e na Cinza a raridade é sorteada antes do modelo do colete.
+const HIGH_REGION_VEST_POOL = {
+  1: [2, 3], // Colete Reforçado e Armadura de Assalto
+  3: [7, 8], // Armaduras de Segurança de Elite e Tática Avançada
+  4: [9]     // Armadura de Assalto Pesada
+};
+const HIGH_REGION_VEST_RARITIES = [1, 3, 4];
 function lootVest(zone) {
+  if (regionOf(zone) >= HIGH_REGION_EQUIPMENT) {
+    const rarity = rollRarity(zone, 0, null, 4, HIGH_REGION_VEST_RARITIES);
+    return { type: "vest", idx: pick(HIGH_REGION_VEST_POOL[rarity]), mcArmor: player.flags.mc ? 6 : 0 };
+  }
   const ids = VESTS.map((v, i) => i).filter((i) => VESTS[i].price), max = Math.min(ids.length - 1, 1 + regionOf(zone));
   return { type: "vest", idx: ids[Math.floor(Math.random() * (max + 1))], mcArmor: player.flags.mc ? 6 : 0 };
 }
@@ -137,6 +147,14 @@ function vestChance(t) { return (t.weapon || 0) * 0.3 * (1 + player.fx.armorFind
 function lootAmmo(boxes, zone) {
   const ammo = randomAmmoDrop(zone);
   return { type: "ammo", ammo, amt: Math.round(boxes * AMMO[ammo].box * (vipActive() ? 2 : 1) * ammoMult()) };
+}
+const GRAY_FOOD_SPR = ["beans", "tuna"];
+const GRAY_MED_SPR = ["medkit", "bandage"];
+function lootSupplySprite(type, zone) {
+  const gray = regionOf(zone) === 8;
+  if (type === "food") return pick(gray ? GRAY_FOOD_SPR : FOOD_SPR);
+  if (type === "med") return pick(gray ? GRAY_MED_SPR : MED_SPR);
+  return Math.random() < 0.5 ? "soda" : null;
 }
 function lootEntry(cat, t, table, zone, maxWeaponRarity = 4) {
   if (cat === "weapon") {
@@ -154,9 +172,9 @@ function lootEntry(cat, t, table, zone, maxWeaponRarity = 4) {
     return { type: "mat", id, amt: id === "nucleo" ? 1 : 1 + Math.floor(Math.random() * 2) };
   }
   if (cat === "implant") { const im = randomImplant(); return im ? { type: "implant", im } : { type: "cash", amt: lootCash(lootAmt([1, CASH_MIN, CASH_MAX]), zone) }; }
-  if (cat === "food") return { type: "food", amt: lootAmt(t.food), q: rollFoodQ(zone), spr: pick(FOOD_SPR) };
+  if (cat === "food") return { type: "food", amt: lootAmt(t.food), q: rollFoodQ(zone), spr: lootSupplySprite(cat, zone) };
   if (cat === "anti") return { type: "anti", amt: lootAmt(t.anti), spr: "pills" };
-  return { type: cat, amt: lootAmt(t[cat]), spr: cat === "med" ? pick(MED_SPR) : Math.random() < 0.5 ? "soda" : null };
+  return { type: cat, amt: lootAmt(t[cat]), spr: lootSupplySprite(cat, zone) };
 }
 // Implantes têm um bônus próprio e exigem um resultado de raridade Lendária.
 function lootImplantDrop(t, zone, k, boost) {
@@ -281,7 +299,10 @@ function weaponBetween(minR, maxR) {
   const list = WLIST.filter((d) => d.rar >= minR && d.rar <= maxR && !d.craftOnly && !d.noLoot && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
   return pick(list).id;
 }
-function bossVest(a, b) { return { type: "vest", idx: a + Math.floor(Math.random() * (b - a + 1)), mcArmor: player.flags.mc ? 6 : 0 }; }
+function bossVest(a, b, zone) {
+  if (regionOf(zone) >= HIGH_REGION_EQUIPMENT) return lootVest(zone);
+  return { type: "vest", idx: a + Math.floor(Math.random() * (b - a + 1)), mcArmor: player.flags.mc ? 6 : 0 };
+}
 function upgrades(n) { const up = {}; for (let i = 0; i < n; i++) { const s = pick(UP_STATS).id; up[s] = Math.min(UP_MAX, (up[s] || 0) + 1); } return up; }
 const SANTA_GORRO_CHANCE = 0.35;
 const BUG_BOSS_MATERIAL_CHANCE = 0.25;
@@ -306,13 +327,13 @@ function bossLoot(id, zone) {
   const special = () => ({ type: "weapon", inst: newInst(pick(["serra", "lancachamas"])) });
   let out;
   switch (id) {
-    case "acougueiro": out = [Wp(2, 2), bossVest(1, 3)]; break;
-    case "matriarca":  out = [Wp(2, 4, upgrades(1 + upBonus())), bossVest(2, 4)]; break;
-    case "capataz":    out = [Wp(2, 3), bossVest(4, 6)]; break;
+    case "acougueiro": out = [Wp(2, 2), bossVest(1, 3, zone)]; break;
+    case "matriarca":  out = [Wp(2, 4, upgrades(1 + upBonus())), bossVest(2, 4, zone)]; break;
+    case "capataz":    out = [Wp(2, 3), bossVest(4, 6, zone)]; break;
     case "pestilento": out = [special(), Wp(2, 4, upgrades(1 + upBonus()))]; break;
     case "carrasco":   out = [Wp(3, 3, upgrades(3 + Math.floor(Math.random() * 4) + upBonus())), Wp(2, 3)]; break;
     case "necromante": out = [Wp(2, 4, upgrades(1 + upBonus())), Wp(2, 4, upgrades(1 + upBonus()))]; break;
-    case "alfa":       out = [Wp(3, 4), bossVest(5, 6)]; break;
+    case "alfa":       out = [Wp(3, 4), bossVest(5, 6, zone)]; break;
     case "ceifador":   out = [Wp(4, 4), Wp(2, 4, upgrades(1 + upBonus()))]; break;
     case "santa_natal": {
       // Usar a mesma tabela de raridade da cor (REGIONS[tier].loot), sem
@@ -326,7 +347,7 @@ function bossLoot(id, zone) {
       // Boss dá itens úteis em todas as cores; qualidade escala pelo loot do mapa.
       break;
     }
-    default:           out = [Wp(2, 3), bossVest(1, 4)];
+    default:           out = [Wp(2, 3), bossVest(1, 4, zone)];
   }
   return [pick(out)];
 }
@@ -360,9 +381,9 @@ function rollLootFull(table, zone) {
     let amt = e[1] + Math.floor(Math.random() * (e[2] - e[1] + 1));
     if (k === "cash") out.push({ type: "cash", amt: lootCash(amt, zone) });
     else if (k === "ammo") out.push(lootAmmo(amt, zone));
-    else if (k === "food") out.push({ type: "food", amt, q: table === "airdrop" ? (Math.random() < 0.6 ? "fresca" : "comum") : rollFoodQ(zone), spr: pick(FOOD_SPR) });
+    else if (k === "food") out.push({ type: "food", amt, q: table === "airdrop" ? (Math.random() < 0.6 ? "fresca" : "comum") : rollFoodQ(zone), spr: lootSupplySprite(k, zone) });
     else if (k === "anti") out.push({ type: "anti", amt, spr: "pills" });
-    else out.push({ type: k, amt, spr: k === "med" ? pick(MED_SPR) : Math.random() < 0.5 ? "soda" : null });
+    else out.push({ type: k, amt, spr: lootSupplySprite(k, zone) });
   }
   if (Math.random() < (MAT_CHANCE[table] != null ? MAT_CHANCE[table] : 0.06) * (1 + player.fx.scavenger / 100) * miscLootMult()) {
     const r = Math.random(), id = table === "boss" ? "nucleo" : table === "chest" && r < 0.06 ? "nucleo" : r < 0.5 ? "sucata" : r < 0.78 ? "pecas" : "eletronicos";
@@ -1099,14 +1120,14 @@ function travelCost(id) {
   const origin = world.cell, destination = OUTPOSTS[id];
   const cell = opCell(id);
   const distance = Math.abs(destination.cx - origin.cx) + Math.abs(destination.cy - origin.cy);
-  return (ECON[cell?.tier] ?? ECON[0]).travel + distance * TRAVEL_COST_PER_BLOCK;
+  return 2 * ((ECON[cell?.tier] ?? ECON[0]).travel + distance * TRAVEL_COST_PER_BLOCK);
 }
 function travelTo(id) {
   const cell = opCell(id);
   if (!save.outposts[id]) { toast("Você ainda não descobriu esse posto"); return; }
   if (game.inside && game.inside.outpost === id) { toast("Você já está aqui"); return; }
   const cost = travelCost(id);
-  if (game.money < cost) { toast(`A viagem custa $${cost} (dinheiro da mochila)`); return; }
+  if (game.money < cost) { toast(`A viagem custa ${bankMoney(cost)} (dinheiro da mochila)`); return; }
   game.menu = null;
   startLocationLoad(() => {
     game.money -= cost; logMoney("Viagem", "posto " + id, -cost); stat("travels");
@@ -1114,7 +1135,7 @@ function travelTo(id) {
     gotoCell(cell, (wd) => doorFront(wd.outposts[id]));
     const b = world.outposts[id];
     enterHouse(b);
-    toast(`Viagem até ${b.name} · -$${cost}`);
+    toast(`Viagem até ${b.name} · -${bankMoney(cost)}`);
   }, "viagem entre bases");
 }
 // admin: vai para a primeira área com esse nível de perigo

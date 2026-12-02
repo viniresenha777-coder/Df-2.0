@@ -398,7 +398,8 @@ function randomAmmoDrop(zone) {
 // sorteia a raridade pela região (VIP puxa para raridades maiores) e depois uma arma dessa raridade
 const REGULAR_LEGENDARY_REGION = 4; // Vermelha
 const NATAL_LEGENDARY_REGION = 3;   // Laranja
-function rollRarity(zone, boost, minLegendaryRegion = null, maxRarity = 4) {
+const HIGH_REGION_EQUIPMENT = 7;  // Roxa e Cinza
+function rollRarity(zone, boost, minLegendaryRegion = null, maxRarity = 4, eligible = null) {
   const region = regionOf(zone);
   const weaponDrop = minLegendaryRegion !== null;
   const earlyVip = weaponDrop && region < 2 && vipActive();
@@ -418,17 +419,22 @@ function rollRarity(zone, boost, minLegendaryRegion = null, maxRarity = 4) {
     w[4] = 0;
   }
   w.length = Math.min(w.length, maxRarity + 1);
+  if (weaponDrop && region >= HIGH_REGION_EQUIPMENT) w[0] = 0;
+  if (eligible) w = w.map((weight, rarity) => eligible.includes(rarity) ? weight : 0);
   let r = Math.random() * w.reduce((a, b) => a + b, 0);
-  for (let i = 0; i < w.length; i++) { r -= w[i]; if (r <= 0) return i; }
-  return 0;
+  for (let i = 0; i < w.length; i++) {
+    if (w[i] > 0 && (r -= w[i]) <= 0) return i;
+  }
+  return eligible?.[0] ?? (weaponDrop && region >= HIGH_REGION_EQUIPMENT ? 1 : 0);
 }
 function randomWeaponDrop(zone, boost, minLegendaryRegion = REGULAR_LEGENDARY_REGION, maxRarity = 4) {
   let rar = rollRarity(zone, boost || 0, minLegendaryRegion, maxRarity);
-  for (; rar >= 0; rar--) {
+  const minimum = regionOf(zone) >= HIGH_REGION_EQUIPMENT ? 1 : 0;
+  for (; rar >= minimum; rar--) {
     const list = WLIST.filter((d) => d.rar === rar && !d.passOnly && !d.noLoot && !d.craftOnly && !d.eventOnly && !d.fists && d.id !== "pistola" && (d.rar !== 4 || ["espadaserra", "ak_ouro", "pistolalamina"].includes(d.id)));
     if (list.length) return pick(list).id;
   }
-  return "colt";
+  return minimum ? "mp5" : "colt";
 }
 const FOOD_SPR = ["beans", "tuna", "soup", "cereal", "chocobar", "meat", "fishcan", "potatoes"];
 const MED_SPR = ["medkit", "pills", "bandage", "syringes"];
@@ -776,6 +782,11 @@ for (const id of Object.keys(MATS)) if (MATS[id].blueprint) { const im=new Image
 for (const id of ["sucata", "pecas"]) { const im = new Image(); im.src = `img/mats/${id}.png?v=20261120-mats03`; MAT_ART[id] = im; }
 { const im = new Image(); im.src = "img/token_loja.webp?v=20261121-token01"; MAT_ART.token_loja = im; }
 { const im = new Image(); im.src = "img/mats/gorro_natal.webp?v=20261123-natal1"; MAT_ART.gorro_natal = im; }
+{
+  const art = new Image();
+  art.src = "img/mats/cofre.png";
+  for (const id of SAFE_IDS) MAT_ART[id] = art;
+}
 // Token da Loja: raríssimo em qualquer saque (chance fixa, nenhum bônus do jogo aumenta). Arrastado até o
 // personagem, deixa a Loja da base de graça por 1 dia.
 const TOKEN_LOJA_CHANCE = 1 / 100000, TOKEN_LOJA_MS = 24 * 3600 * 1000;

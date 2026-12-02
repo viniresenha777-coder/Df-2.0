@@ -2047,7 +2047,8 @@ function drawTravel() {
     rowClick(180, y, 600, 52, game.cur === i, () => { game.cur = i; }, () => travelTo(o.id));
     txt(known ? o.name : "??? (não descoberta)", 200, y + 22, 17, known ? "#e5e0c8" : "#6d6a58", "left", true);
     txt(`Área ${cl.code} · ${RG.name} · ${RG.diff}`, 200, y + 41, 13, RG.color === "#2a2a2e" ? "#9a9aa0" : RG.color);
-    txt(here ? "você está aqui" : known ? `$${travelCost(o.id)}` : "explore para achar", 764, y + 32, 16, here ? "#6fae4f" : known ? (game.money >= travelCost(o.id) ? "#ffd96a" : "#c0392b") : "#6d6a58", "right", true);
+    const price = travelCost(o.id);
+    txt(here ? "você está aqui" : known ? bankMoney(price) : "explore para achar", 764, y + 32, 16, here ? "#6fae4f" : known ? (game.money >= price ? "#ffd96a" : "#c0392b") : "#6d6a58", "right", true);
   });
   txt("Dica: as bases aparecem como ⌂ no mapa (N). Descubra entrando nelas.", W / 2, 470, 14, "#a9a58f", "center");
   hint("W/S escolhe · Enter viaja · E ou Esc fecha");
