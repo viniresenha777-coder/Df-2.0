@@ -1532,8 +1532,8 @@ function drawPlayer() {
   ctx.fillStyle = "rgba(255,255,255,0.1)"; circle(3, -3, 3);
   ctx.restore();
   if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
-    const tx = p.x + Math.cos(p.angle) * (w.len + 14), ty = p.y + Math.sin(p.angle) * (w.len + 14);
-    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(tx, ty); ctx.rotate(p.angle);
+    const muzzle = muzzlePoint();
+    ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(muzzle.x, muzzle.y); ctx.rotate(p.shotAng ?? p.angle);
     ctx.fillStyle = "rgba(255,220,120,0.9)"; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(16, 0); ctx.lineTo(0, 6); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();
     ctx.fillStyle = "rgba(255,255,220,0.9)"; circle(2, 0, 4);
     ctx.restore();

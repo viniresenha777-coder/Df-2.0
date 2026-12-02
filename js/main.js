@@ -431,13 +431,12 @@ function update(dt) {
   // o frame de atraso entre ponteiro, cano da arma e projétil.
   updateCam(dt);
   const ox = cam.x, oy = cam.y;
-  // Zona morta da mira em torno do tronco: quando o mouse encosta no
-  // personagem, mantém a última direção válida. O pivô visual fica
-  // acima dos pés, onde o corpo realmente está desenhado.
-  const aimDX = viewMouseX() + ox - player.x;
-  const aimDY = viewMouseY() + oy - (player.y - 14);
+  // Só o centro do pivô conserva a direção anterior. O cursor pode girar
+  // sobre o tronco sem ficar preso na direção do último disparo.
+  const aimX = viewMouseX() + ox, aimY = viewMouseY() + oy;
+  const aimDX = aimX - player.x, aimDY = aimY - (player.y - 14);
   const aimDistance = Math.hypot(aimDX, aimDY);
-  if (aimDistance > 34 || (aimDistance > 1 && closeAimTarget(viewMouseX() + ox, viewMouseY() + oy))) {
+  if (aimDistance > 1) {
     player.angle = Math.atan2(aimDY, aimDX);
   }
   // quadril: o tronco gira com a mira até 60° para cada lado; passando disso o quadril gira junto e o

@@ -307,24 +307,24 @@ function tintedImg(im, key, hex) {
 // f = filtro de cor para as versões especiais. As outras armas continuam com o desenho 2D.
 const PISTOL_FWD = 4;            // quanto as pistolas avançam na mão (px na tela)
 const WEAPON_3D = {
-  ak47: { m: "w_ak" }, ak_ouro: { m: "w_fm_ak_ouro", grip: 0.36, heldView: true },
+  ak47: { m: "w_ak" }, ak_ouro: { m: "w_fm_ak_ouro", grip: 0.36, muzzleX: 0.984, muzzleY: 0.41, heldView: true },
   m4: { m: "w_m4" }, baioneta: { m: "w_m4" }, fal: { m: "w_fal" }, scar: { m: "w_scar" },
   uzi: { m: "w_uzi" }, vector: { m: "w_vector" }, m249: { m: "w_m249" },
   // MP5 e P90 não tinham modelo: usam o da Vector (P90 esverdeada), em vez do desenho 2D solto da mão
   mp5: { m: "w_vector", f: "grayscale(0.6) brightness(0.9)" }, p90: { m: "w_vector", f: "hue-rotate(60deg) saturate(0.8)" },
-  minigun: { m: "w_minigun" }, minigun_inf: { m: "w_fm_minigun_inf_hd", grip: 0.3, heldView: true },
-  minigun_inf_oficina: { m: "w_fm_minigun_inf_hd", grip: 0.3, heldView: true },
+  minigun: { m: "w_minigun" }, minigun_inf: { m: "w_fm_minigun_inf_hd", grip: 0.3, muzzleX: 0.986, heldView: true },
+  minigun_inf_oficina: { m: "w_fm_minigun_inf_hd", grip: 0.3, muzzleX: 0.986, heldView: true },
   canoduplo: { m: "w_canoduplo" },
   // grip: arma com arte própria na mão (img/weapons/<m>_held.png quando heldView), segurada nesse ponto do comprimento
-  choque: { m: "w_fm_mks50", grip: 0.22, heldView: true }, trovao: { m: "w_fm_trovao_hd", grip: 0.3, heldView: true, poseLayer: true, glow: "w_fm_trovao_luz" },
-  pistolalamina: { m: "w_fm_presa", grip: 0.15, heldView: true }, escopeta: { m: "w_fm_escopeta", grip: 0.29, heldView: true },
-  incendiaria: { m: "w_fm_incendiaria_hd", grip: 0.23, heldView: true },
+  choque: { m: "w_fm_mks50", grip: 0.22, muzzleX: 0.984, muzzleY: 0.482, heldView: true }, trovao: { m: "w_fm_trovao_hd", grip: 0.3, heldView: true, poseLayer: true, glow: "w_fm_trovao_luz" },
+  pistolalamina: { m: "w_fm_presa", grip: 0.15, muzzleX: 0.984, muzzleY: 0.502, heldView: true }, escopeta: { m: "w_fm_escopeta", grip: 0.29, muzzleX: 0.984, muzzleY: 0.479, heldView: true },
+  incendiaria: { m: "w_fm_incendiaria_hd", grip: 0.23, muzzleX: 0.986, muzzleY: 0.56, heldView: true },
   spas: { m: "w_spas" }, aa12: { m: "w_aa12" },
   caca: { m: "w_caca" }, sniper: { m: "w_sniper" }, vingador: { m: "w_fm_vingador", grip: 0.3, heldView: true, poseLayer: true }, barrett: { m: "w_barrett" },
   empaladora_rr10: { m: "w_fm_empaladora_rr10", grip: .453, gripY: .531, muzzleX: .725, muzzleY: .357, heldView: true, heldVersion: "3q2", bodyMount: true },
   dominadora_x10: { m: "w_fm_dominadora_x10", grip: .31, gripY: .63, muzzleX: .93, muzzleY: .26, reach: .47, mirrorLeft: true },
-  pistola: { m: "w_fm_pistola", grip: 0.24, heldView: true, poseLayer: true }, glock: { m: "w_fm_glock", grip: 0.24, heldView: true },
-  silenciada: { m: "w_fm_vp9", grip: 0.23, heldView: true }, colt: { m: "w_fm_colt", grip: 0.23, heldView: true, poseLayer: true }, deagle: { m: "w_deagle" },
+  pistola: { m: "w_fm_pistola", grip: 0.24, heldView: true, poseLayer: true }, glock: { m: "w_fm_glock", grip: 0.24, muzzleX: 0.984, muzzleY: 0.244, heldView: true },
+  silenciada: { m: "w_fm_vp9", grip: 0.23, muzzleX: 0.984, muzzleY: 0.348, heldView: true }, colt: { m: "w_fm_colt", grip: 0.23, heldView: true, poseLayer: true }, deagle: { m: "w_deagle" },
   revolver: { m: "w_peacemaker" }, revolver_orn: { m: "w_peacemaker", f: "sepia(0.8) saturate(2.2) brightness(1.1)" },
   katana: { m: "w_katana" }, katana_dragao: { m: "w_fm_katana_dragao", grip: 0.13, heldView: true },
   lamina: { m: "w_fm_lamina", grip: 0.1, heldView: true },
@@ -332,7 +332,7 @@ const WEAPON_3D = {
   marreta: { m: "w_marreta" }, machado: { m: "w_machado" }, faca: { m: "w_utility", grip: 0.26 }, facao: { m: "w_ps1_machete", grip: 0.17 }, serra: { m: "w_serra" },
   lancachamas: { m: "w_flamer" },
   // evento de Natal (modelos 3D enviados pelo criador, fotografados de lado)
-  pistola_natal: { m: "w_fm_pistola_natal" }, dose: { m: "w_fm_dose", grip: 0.27, heldView: true },
+  pistola_natal: { m: "w_fm_pistola_natal" }, dose: { m: "w_fm_dose", grip: 0.27, muzzleX: 0.979, muzzleY: 0.471, heldView: true },
 };
 // foto de cada arma 3D para a loja e o inventário (img/weapons/<m>.png: de lado, cano para a direita)
 const WEAPON_ICON = {};
@@ -575,14 +575,33 @@ function posePt(key, pose) {
 // ângulo vem EXCLUSIVAMENTE da direção do personagem. Isso evita o
 // tiro inverter ao colocar o cursor atrás ou próximo da empunhadura.
 function gunGripAndLength(w) {
-  const pose = weaponSpritePose(w), a = posePt("a", pose), b = posePt("b", pose);
-  return { x: a.x, y: a.y, length: Math.hypot(b.x - a.x, b.y - a.y) * weaponMeters(w) };
+  const pose = weaponSpritePose(w), a = posePt("a", pose), b = posePt("b", pose), u = posePt("u", pose);
+  const thickness = clamp(.5 + 5 * Math.hypot(u.x - a.x, u.y - a.y) / (PSHEET.size / PSHEET.cell * 64), .55, 1);
+  return { x: a.x, y: a.y, length: Math.hypot(b.x - a.x, b.y - a.y) * weaponMeters(w), thickness };
+}
+function hasRotatingHeldArt(w) {
+  const art = WEAPON_3D[w.id];
+  return !w.melee && !w.dual && !w.passOnly && !art?.poseLayer &&
+    art?.grip != null && !!weaponIcon(w, true);
+}
+function heldBarrelOffset(w, grip) {
+  const art = WEAPON_3D[w.id], pistol = w.look === "pistol" || w.look === "revolver";
+  const model = (w.len || 20) + 20, start = pistol ? 10 : 0;
+  const scale = Math.max(.2, grip.length / (model - start));
+  return { x: (model - 2) * ((art.muzzleX ?? .98) - art.grip) * scale + (pistol ? PISTOL_FWD : 0),
+    y: (model - 2) / 2 * ((art.muzzleY ?? .5) - .5) * grip.thickness };
+}
+function aimFromPoint(x, y, aim, minForward, barrelSide = 0) {
+  const dx = viewMouseX() + cam.x - x, dy = viewMouseY() + cam.y - y;
+  return dx * Math.cos(aim) + dy * Math.sin(aim) > minForward ? Math.atan2(dy, dx) - Math.asin(clamp(barrelSide / Math.hypot(dx, dy), -1, 1)) : aim;
 }
 function updateWeaponAim() {
-  // Nunca calcular novamente a direção a partir do cano ou da mão.
-  // A origem continua no cano; a direção é sempre a do corpo/mouse,
-  // estabilizada pela zona morta aplicada no movimento.
   player.gunAngle = player.angle;
+  const w = curW(), art = WEAPON_3D[w.id];
+  if (w.melee || w.dual || w.passOnly || art?.poseLayer || !useSpriteChar()) return;
+  const grip = gunGripAndLength(w);
+  const barrel = hasRotatingHeldArt(w) ? heldBarrelOffset(w, grip) : { x: grip.length, y: 0 };
+  player.gunAngle = aimFromPoint(grip.x, grip.y, player.angle, barrel.x + 12, barrel.y);
 }
 // duas armas (uma em cada mão): escala da arma e ponta do cano de cada mão
 const DUAL_SCALE = 0.8;
@@ -616,8 +635,11 @@ function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, str
   ctx.restore();
 }
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
-  if (!useSpriteChar()) return null;
   const w = curW(); if (w.melee || w.fists) return null;
+  if (!useSpriteChar()) {
+    const reach = (w.len || 20) + 14 - recoil;
+    return { x: player.x + Math.cos(player.angle) * reach, y: player.y + Math.sin(player.angle) * reach };
+  }
   const passFit = passWeaponFit(w, weaponSpritePose(w), recoil);
   if (passFit) return { x: passFit.mx, y: passFit.my };
   if (w.thunder || w.vindicator) {
@@ -638,8 +660,11 @@ function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   const pose = weaponPose(w), fixedGrip = !!WEAPON_3D[w.id]?.poseLayer && !w.thunder;
   const a = fixedGrip ? twistBaseAngle(weaponSpritePose(w), player.sRow | 0, spriteFrame())
     : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle);
-  const L = grip.length + (!fixedGrip && pose === "pistola" ? PISTOL_FWD : 0);
-  return { x: grip.x + Math.cos(a) * L, y: grip.y + Math.sin(a) * L };
+  const held = hasRotatingHeldArt(w);
+  const barrel = held ? heldBarrelOffset(w, grip) :
+    { x: grip.length + (!fixedGrip && pose === "pistola" ? PISTOL_FWD : 0), y: 0 };
+  const x = barrel.x - (held ? recoil : 0), ca = Math.cos(a), sa = Math.sin(a);
+  return { x: grip.x + ca * x - sa * barrel.y, y: grip.y + sa * x + ca * barrel.y };
 }
 function chestPoint() { return useSpriteChar() ? posePt("c") : { x: player.x, y: player.y }; }
 
@@ -832,6 +857,7 @@ function drawHeldWeapon(w, pose) {
     // Rotação contínua da arma 2D enquanto o corpo usa oito poses.
     const fixedGrip = !!WEAPON_3D[w.id]?.poseLayer;
     ctx.rotate(fixedGrip ? ang : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle));
+    if (hasRotatingHeldArt(w) && player.flashT > 0) ctx.translate(-2, 0);
     if (!fixedGrip && (w.look === "pistol" || w.look === "revolver")) ctx.translate(PISTOL_FWD, 0);
     const model = (w.len || 20) + 20, start = w.look === "pistol" || w.look === "revolver" ? 10 : 0;
     ctx.scale(Math.max(0.2, lenPx / (model - start)), thick); ctx.translate(-start, 0);
@@ -997,7 +1023,8 @@ function drawPlayerSprite() {
   }
   // clarão do tiro na ponta do cano
   if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
-    const m = muzzlePoint(), ang = p.shotAng != null ? p.shotAng : (p.gunAngle != null ? p.gunAngle : p.angle);
+    const m = muzzlePoint(), ang = hasRotatingHeldArt(w)
+      ? p.gunAngle ?? p.angle : p.shotAng ?? p.gunAngle ?? p.angle;
     if (m) {
       ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.translate(m.x, m.y); ctx.rotate(ang);
       ctx.fillStyle = "rgba(255,220,120,0.9)"; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(18, 0); ctx.lineTo(0, 6); ctx.lineTo(4, 0); ctx.closePath(); ctx.fill();

@@ -468,12 +468,6 @@ function muzzlePathClear(x, y, endX, endY) {
   }
   return true;
 }
-function closeAimTarget(x, y) {
-  const chest = chestPoint();
-  return Zs().some(z => enemyBlocksPlayer(z) &&
-    Math.hypot(z.x - player.x, z.y - player.y) <= player.r + z.r + 14 &&
-    zProjectileHits(z, x, y, 4) && muzzlePathClear(chest.x, chest.y, x, y));
-}
 function shotOrigin(muzzle, angle) {
   const chest = chestPoint();
   const dx = Math.cos(angle), dy = Math.sin(angle);
@@ -490,6 +484,9 @@ function shotOrigin(muzzle, angle) {
   }
   if (contact) return { ...contact, close: true };
   return muzzlePathClear(chest.x, chest.y, muzzle.x, muzzle.y) ? muzzle : chest;
+}
+function shotDirection(origin, aim) {
+  return origin.close ? aim : aimFromPoint(origin.x, origin.y, aim, 12);
 }
 function attack() {
   const w = curW(), it = curInst(), st = wStat(it);
@@ -511,36 +508,32 @@ function attack() {
     }
     return;
   }
-  // Direção do projétil = direção estável do corpo/arma, NUNCA
-  // vetor da ponta do cano até o mouse (que inverte perto do corpo).
   const aim = player.angle;
-  let mx = player.x + Math.cos(aim) * (w.len + 12);
-  let my = player.y + Math.sin(aim) * (w.len + 12);
-  if (w.dual) player.dualSide = !player.dualSide;   // alterna o tiro entre a mão direita e a esquerda
-  const mz = muzzlePoint(w.thunder ? 2 : undefined);
-  const origin = shotOrigin(mz || { x: mx, y: my }, aim);
-  mx = origin.x; my = origin.y;
-  player.shotAng = aim;
+  if (w.dual) player.dualSide = !player.dualSide;
+  const origin = shotOrigin(muzzlePoint(w.thunder ? 2 : undefined), aim);
+  const { x: mx, y: my } = origin;
+  const bulletAim = shotDirection(origin, aim);
+  player.shotAng = bulletAim;
   const n = w.pellets || 1;
   if (w.thunder) {
     // Cone total de 9,6 graus; a proficiência é requisito, não multiplica novamente o dano base.
-    const shotAngle = aim + (Math.random() * 2 - 1) * thunderSpread(st);
+    const shotAngle = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
     fireThunder(mx, my, shotAngle, st.dmg, w, origin.close);
     player.shotAng = shotAngle;
   }
   else if (w.vindicator) {
-    const a = aim + (Math.random() * 2 - 1) * thunderSpread(st);
+    const a = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
     bullets.push({ x: mx, y: my, px: mx, py: my, close: origin.close, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, max: w.life, dmg: st.dmg, hit: [], big: true, fx: { ...w, shotCrit: Math.random() * 100 < vindicatorCritChance() }, color: RARITY[w.rar].color });
     player.shotAng = a;
   }
   else for (let i = 0; i < n; i++) {
-    const a = aim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
+    const a = bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
     const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
     bullets.push({ x: mx, y: my, px: mx, py: my, close: origin.close, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
       dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
       grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
   }
-  if (typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(mx, my, (w.thunder || w.vindicator) ? player.shotAng : aim, w.id, n, player.fx.silence, !!w.vindicator);   // alt=true mantém alvo único nos clientes antigos
+  if (typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(mx, my, player.shotAng, w.id, n, player.fx.silence, !!w.vindicator);   // alt=true mantém alvo único nos clientes antigos
   if (!w.fire) {
     player.flashT = 60;
     player.thunderFlash = !!w.thunder;
@@ -557,10 +550,9 @@ function attack() {
 
 function firePassWeapon(w, it, st, single) {
   const aim = player.angle, n = w.pellets || 1, shotTargets = new Set();
-  const muzzle = shotOrigin(muzzlePoint(0) || { x: player.x + Math.cos(aim) * (w.len + 12),
-    y: player.y + Math.sin(aim) * (w.len + 12) }, aim);
+  const muzzle = shotOrigin(muzzlePoint(0), aim);
   const halfCone = passWeaponSpread(st);
-  const center = aim + (Math.random() * 2 - 1) * halfCone;
+  const center = shotDirection(muzzle, aim) + (Math.random() * 2 - 1) * halfCone;
   const range = w.effectiveMeters ? w.effectiveMeters * MODEL_K : null;
   const fx = { ...w, shotCrit: !w.noCrit && Math.random() * 100 < passWeaponCrit(w), passWeapon: it };
   for (let i = 0; i < n; i++) {
