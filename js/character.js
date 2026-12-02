@@ -230,7 +230,8 @@ function implantPresetApply(name) {
     if (idx < 0) { toast("Falta o implante " + implantName(template) + " para este esquema."); return false; }
     chosen.push({ actual: remaining.splice(idx, 1)[0], template });
   }
-  if (remaining.length > BAG_MAX) {
+  if (remaining.length > BAG_MAX ||
+      (remaining.length > player.bag.length && packUsed() - player.bag.length + remaining.length > packCapacity())) {
     toast("Não há espaço na mochila para trocar este esquema (precisa de " + remaining.length + ").");
     return false;
   }

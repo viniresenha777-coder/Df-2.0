@@ -160,7 +160,12 @@ const fmGifts = (() => {
     if (g.tipo === "arma" && window.fmBetaAccess?.weapon_gift_ids?.includes(g.id)) return packUsed() < packCapacity();
     if (g.tipo === "arma") return player.slots.includes(null) || packUsed() < packCapacity();
     if (g.tipo === "material") return player.pack.some(it => it.kind === "mat" && it.id === g.item_id && !it.loot) || packUsed() < packCapacity();
-    if (g.tipo === "implante") return player.bag.length < BAG_MAX;
+    if (g.tipo === "implante") return player.bag.length < BAG_MAX && packUsed() < packCapacity();
+    if (g.tipo === "colete") return (!g.validade_dias && save.vestsOwned[Number(g.item_id)]) || packUsed() < packCapacity();
+    if (g.tipo === "roupa") return clothingOwned(g.item_id) || packUsed() < packCapacity();
+    if (g.tipo === "municao") return ammoRoom(g.item_id) >= g.quantidade;
+    if (g.tipo === "suprimento")
+      return (player[g.item_id === "comida" ? "food" : g.item_id] || 0) > 0 || packUsed() < packCapacity();
     if (g.tipo === "vip") return [1, 6, 12].includes(g.quantidade);
     return Number.isInteger(g.quantidade) && g.quantidade > 0;
   }

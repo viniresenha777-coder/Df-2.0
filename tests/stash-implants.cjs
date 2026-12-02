@@ -17,9 +17,11 @@ function stash() {
   let snapshot;
   const context = vm.createContext({
     player, save, game: {}, IMP: { test: { name: 'Implante teste', alloc: { points: 3, opts: [{ key: 'hunter' }] } } },
-    world: { cell: { cx: 0, cy: 0 } }, MAP_VERSION: 1, SLOT_N: 3, PACK_MAX: 39, BAG_MAX: 8, AMMO: {}, AMMO_STACK: 1200,
-    FM_MIMIC_ID: 'mimic', validItem: () => true, cellAt: () => null, recalcImplants() {}, rememberReindeerPositions() {},
+    world: { cell: { cx: 0, cy: 0 } }, MAP_VERSION: 1, SLOT_N: 3, PACK_MAX: 40, BAG_MAX: 8, AMMO: {}, AMMO_STACK: 1200,
+    FM_MIMIC_ID: 'mimic', validItem: () => true, cellAt: () => null, recalcImplants() {}, rememberReindeerPositions() {}, rememberCapatazPositions() {},
     fmBackpackBase: () => 14, atBase: () => true, fieldShelterActive: () => false, MATS: {},
+    packUsed: () => player.pack.length + player.bag.length,
+    packCapacity: () => 14,
     invPackEntries: () => [
       ...player.pack.map(item => ({ type: 'mat', item })),
       ...player.bag.map(item => ({ type: 'implant', item })),
@@ -36,21 +38,22 @@ function stash() {
   return { context, player, save, stored, notices, lastSaved: () => snapshot };
 }
 
-test('retira o nono implante, mantém os equipados e recupera a mochila inteira ao carregar', () => {
+test('retira o oitavo implante, mantém os equipados e recupera a mochila inteira ao carregar', () => {
   const { context, player, save, stored, lastSaved } = stash();
   const installed = save.installed.slice();
+  player.bag.pop();
   context.fmStashSelect(1, 0);
-  context.fmStashSelect(0, 8);
+  context.fmStashSelect(0, 7);
   assert.equal(save.vault.length, 0);
   assert.deepEqual(save.installed, installed);
-  assert.equal(player.bag.length, 9);
+  assert.equal(player.bag.length, 8);
   const { kind, ...implant } = stored;
   assert.deepEqual(lastSaved().p.bag.at(-1), implant);
 
   player.bag = [];
   save.run = lastSaved();
   context.restoreRun();
-  assert.equal(player.bag.length, 9);
+  assert.equal(player.bag.length, 8);
   assert.deepEqual(JSON.parse(JSON.stringify(player.bag.at(-1))), implant);
 });
 
@@ -112,18 +115,19 @@ test('guardar munição por duplo clique empilha apenas na página aberta', () =
   assert.equal(player.tokenAmmo['9mm'], 0);
 });
 
-test('a retirada mantém o implante no baú quando o inventário inferior está cheio', () => {
+test('a retirada mantém o implante no baú quando todos os slots estão cheios', () => {
   const { context, player, save, stored, notices, lastSaved } = stash();
-  player.pack = Array.from({ length: 6 }, () => ({ kind: 'mat', id: 'sucata' }));
+  player.bag.pop();
+  player.pack = Array.from({ length: 7 }, () => ({ kind: 'mat', id: 'sucata' }));
   context.fmStashWithdraw(0);
   assert.equal(save.vault[0], stored);
-  assert.equal(player.bag.length, 8);
+  assert.equal(player.bag.length, 7);
   assert.equal(lastSaved(), undefined);
-  assert.match(notices[0], /Inventário inferior cheio/);
+  assert.match(notices[0], /Inventário e mochila cheios/);
 });
 
 test('o baú mantém posições livres e troca itens entre páginas sem compactar a grade', () => {
-  const { context, save, stored, notices } = stash();
+  const { context, player, save, stored, notices } = stash();
   const other = { kind: 'mat', id: 'sucata', qty: 3 };
   save.vault.push(other);
   save.vaultRows = 6;
@@ -145,6 +149,7 @@ test('o baú mantém posições livres e troca itens entre páginas sem compacta
 
   save.vault = JSON.parse(JSON.stringify(save.vault));
   assert.equal(context.fmVaultLayout()[42].id, 'sucata');
+  player.bag.pop();
   context.fmStashWithdraw(1);
   assert.equal(context.fmVaultLayout()[1], null);
   assert.equal(context.fmVaultLayout()[42].id, 'sucata');
@@ -162,6 +167,17 @@ test('o inventário conta pilhas de 1.200 munições por calibre', () => {
   assert.equal(player.reserve['.50'], 2400);
   assert.equal(context.ammoSlots(), 3);
   assert.equal(context.ammoRoom('9mm'), 0);
+});
+
+test('roupas, acessórios e suprimentos ocupam os mesmos slots das demais pilhas', () => {
+  const { context, player } = stash();
+  context.packCapacity = () => 4;
+  context.fmOtherInventoryEntries = () => [{ type: 'clothing' }, { type: 'vest' }, { type: 'supply' }];
+  player.reserve = { '9mm': 1199 };
+  vm.runInContext(source('survival', 'const AMMO_STACK =', '// ---------- Durabilidade dos coletes'), context);
+  assert.equal(context.packUsed(), 4);
+  assert.equal(context.addAmmo('9mm', 2), 1);
+  assert.equal(context.addAmmo('.50', 1), 0);
 });
 
 test('arrastar no baú só muda a posição ao soltar em um espaço liberado', () => {

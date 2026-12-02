@@ -407,6 +407,7 @@ function clinicAct() {
     toast(`Instalou ${implantName(it.im)}`);
   } else {
     if (player.bag.length >= BAG_MAX) { toast("Mochila de implantes cheia"); return; }
+    if (packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
     save.installed.splice(save.installed.indexOf(it.im), 1); player.bag.push(it.im);
     toast(`Removeu ${implantName(it.im)} (volta para a mochila)`);
   }
@@ -432,6 +433,7 @@ function buyImplant(i) {
   const st = game.stock[i];
   if (!st) return;
   if (player.bag.length >= BAG_MAX) { toast("Mochila de implantes cheia"); return; }
+  if (packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   if (save.credits < st.price) { toast(`Precisa de ${st.price} créditos (compre em $ Compre Créditos)`); return; }
   save.credits -= st.price; sfx.buy();
   const im = newImplant(st.id);
@@ -539,6 +541,10 @@ function fmOpenAdvancedImplantCase(item) {
     toast("Libere espaço para receber o implante.");
     return;
   }
+  if (packUsed() - (item.qty === 1 ? 1 : 0) >= packCapacity()) {
+    toast("Inventário e mochila cheios.");
+    return;
+  }
   const pool = IMP_IDS.filter((id) => IMP[id].kind === 2 && !IMP[id].mimic && !IMP[id].event && !IMP[id].tier);
   const im = newImplant(pick(pool));
   if (--item.qty === 0) player.pack.splice(index, 1);
@@ -563,6 +569,12 @@ function buyCreditImplant(id) {
   const price = fmCreditImplantPrice(id);
   if (save.credits < price) {
     toast("Créditos insuficientes. Necessário: " + price);
+    return;
+  }
+  const needsCaseSlot = id === FM_MIMIC_ID &&
+    !player.pack.some(it => it.kind === "mat" && it.id === FM_ADVANCED_CASE_ID && !it.validadeDias && !it.loot);
+  if (packUsed() + (needsCaseSlot ? 1 : 0) >= packCapacity()) {
+    toast("Inventário e mochila cheios.");
     return;
   }
   if (id === FM_MIMIC_ID && !addMat(FM_ADVANCED_CASE_ID, 2)) {

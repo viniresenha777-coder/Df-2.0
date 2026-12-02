@@ -107,7 +107,10 @@ function eat() {
 // ---------- Pilhas de munição por calibre ----------
 const AMMO_STACK = 1200;
 function ammoSlots() { let n = 0; for (const t in player.reserve) n += Math.ceil(Math.max(0, player.reserve[t]) / AMMO_STACK); return n; }
-function packUsed() { return player.pack.length + ammoSlots(); }
+function packUsed() {
+  const equipmentAndSupplies = typeof fmOtherInventoryEntries === "function" ? fmOtherInventoryEntries().length : 0;
+  return player.pack.length + ammoSlots() + equipmentAndSupplies;
+}
 function ammoRoom(t) {
   const r = player.reserve[t] || 0, partial = Math.ceil(r / AMMO_STACK) * AMMO_STACK - r;
   return partial + Math.max(0, packCapacity() - packUsed()) * AMMO_STACK;

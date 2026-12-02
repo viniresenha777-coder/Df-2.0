@@ -305,10 +305,6 @@ canvas.addEventListener("wheel", (e) => {
     if (!game.input && !game.creditConfirm && e.deltaY) creditShopKey(e.deltaY > 0 ? "arrowdown" : "arrowup");
     return;
   }
-  if (game.menu === "pack" && !INV.confirm && !INV.fmBagPicker && !allocOpen()) {
-    if (e.deltaY) invPackScroll(e.deltaY > 0 ? 1 : -1);
-    return;
-  }
   if (game.menu === "stash") {
     if (e.deltaY) stashKey(e.deltaY > 0 ? "arrowright" : "arrowleft");
     return;

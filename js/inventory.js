@@ -189,13 +189,13 @@ function fmFoundEventValid() {
 function collectVestLoot(entry) {
   const { idx } = entry;
   if (!VESTS[idx]) return false;
+  if ((save.vestsOwned[idx] || save.vest >= 0) && packUsed() >= packCapacity()) {
+    toast("Inventário e mochila cheios. Abra espaço para recolher o colete.");
+    return false;
+  }
   if (!save.vestsOwned[idx]) {
     gainVest(idx, entry.mcArmor || 0, false);
     return true;
-  }
-  if (packUsed() >= packCapacity()) {
-    toast("Inventário e mochila cheios. Abra espaço para recolher o colete.");
-    return false;
   }
   const upgrades = cleanVestUpgrade({ armor: entry.mcArmor || 0 });
   player.pack.push({ kind: "vest", id: idx, dur: 100, upgrades });
@@ -205,6 +205,8 @@ function acceptFound() {
   const e = game.found?.[0];
   if (!e) return true;
   if (!fmFoundEventValid()) return false;
+  if ((e.type === "implant" || (["food", "anti", "water", "med"].includes(e.type) && !(player[e.type] > 0))) &&
+      packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return false; }
   if (e.type === "cash") { game.money += e.amt; logMoney("Saque", e.src || "loot", e.amt); }
   else if (e.type === "food") addFood(e.q || "comum", e.amt);
   else if (e.type === "anti") player.anti += e.amt;
@@ -668,8 +670,6 @@ function packDiscard() {
   requestInventoryDiscard({ area: "pack", type: it.kind, item: it });
 }
 function packKey(k) {
-  if (k === "pageup") { invPackScroll(-1); return; }
-  if (k === "pagedown") { invPackScroll(1); return; }
   if (k === "a" || k === "arrowleft") packMove(-1, 0);
   else if (k === "d" || k === "arrowright") packMove(1, 0);
   else if (k === "w" || k === "arrowup") packMove(0, -1);
@@ -1029,10 +1029,10 @@ function fmStashWithdraw(index) {
         !!item.tokenBound === !!obj.tokenBound,
     );
   const usesPhysicalSpace = duplicateVest || ["weapon", "mat", "ammo"].includes(obj.kind);
-  const existingSupply = (obj.kind === "food" && player.foodQ[obj.id] > 0) ||
+  const existingSupply = (obj.kind === "food" && player.food > 0) ||
     (["water", "med", "anti"].includes(obj.kind) && player[obj.kind] > 0);
-  if (!usesPhysicalSpace && !existingSupply && fmStashAllEntries().length >= fmStashInventoryCapacity()) {
-    toast("Inventário inferior cheio. Guarde um item para liberar espaço.");
+  if (!usesPhysicalSpace && !existingSupply && packUsed() >= packCapacity()) {
+    toast("Inventário e mochila cheios. Guarde um item para liberar espaço.");
     return;
   }
   if (obj.kind === "weapon") {
@@ -1566,6 +1566,7 @@ function buyVest(i) {
   if (v.passOnly) { toast("Este colete é uma recompensa do Passe."); return; }
   if (save.vestsOwned[i]) { save.vest = i; recalcImplants(); persist(); toast(`${v.name} equipado`); return; }
   if (v.craft) { toast("Esse colete só pode ser criado na oficina"); return; }
+  if (save.vest >= 0 && packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   if (v.credits) {
     const cr = vestCredits(v);
     if (save.credits < cr) { toast(`Precisa de ${cr} créditos (compre em $ Compre Créditos)`); return; }

@@ -136,6 +136,7 @@ async function buyCreditClothing(id, quotedPrice) {
   const price = creditClothingPrice(id);
   if (!price) return;
   if (save.credits < price) { toast(`Precisa de ${price.toLocaleString("pt-BR")} créditos (compre em $ Compre Créditos)`); return; }
+  if (packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   save.credits -= price;
   save.clothesOwned = save.clothesOwned || {};
   save.clothesOwned[id] = true;

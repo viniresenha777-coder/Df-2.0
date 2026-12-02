@@ -165,10 +165,10 @@ function portraitMouseUp() {
 
 // ---------------------------------------------------------------- inventário: zonas de arrastar
 // cada quadro registra as zonas (onde soltar) e o que pode ser arrastado
-const INV = { zones: [], drag: null, hover: null, confirm: null, packScroll: 0, showOtherItems: false };
+const INV = { zones: [], drag: null, hover: null, confirm: null };
 const INV_BASE_SLOTS = 30, INV_COLS = 15;
 function invBackpackEnd() { return INV_BASE_SLOTS + (fmBackpackEquipped()?.slots || 0); }
-// Armas, materiais e pilhas de munição ocupam os espaços físicos.
+// Todos os itens carregados usam a mesma grade e as mesmas posições salvas.
 let fmInvCounter = 0;
 function fmInvArrange(items) {
   const counts = {};
@@ -178,11 +178,11 @@ function fmInvArrange(items) {
       const t = it.item.t;
       counts[t] = (counts[t] || 0) + 1;
       it.fmKey = "ammo:" + t + ":" + counts[t];
-    } else {
+    } else if (it.area === "pack" || it.area === "bag") {
       if (!it.item.fmUiId || byKey.has("obj:" + it.item.fmUiId))
         it.item.fmUiId = "i" + ++fmInvCounter + "_" + Math.random().toString(36).slice(2, 9);
       it.fmKey = "obj:" + it.item.fmUiId;
-    }
+    } else it.fmKey = it.type + ":" + (it.item.passInstance ?? it.item.id ?? it.item.i);
     byKey.set(it.fmKey, it);
   }
   const slots = Array(invBackpackEnd()).fill(null);
@@ -205,12 +205,12 @@ function fmInvArrange(items) {
   return slots.concat(unassigned.slice(next));
 }
 function fmSaveInventoryLayout() {
-  save.fmInventoryOrder = fmPhysicalInventory().slice(0, invBackpackEnd()).map((entry) => entry?.fmKey ?? null);
+  save.fmInventoryOrder = invPackEntries().slice(0, invBackpackEnd()).map((entry) => entry?.fmKey ?? null);
 }
 function fmMoveInventoryCell(from, to) {
   if (from == null || to == null || from === to) return;
-  const items = fmPhysicalInventory();
-  if (from < 0 || to < 0 || from >= items.length || to >= invBackpackEnd()) return;
+  const items = invPackEntries();
+  if (from < 0 || to < 0 || from >= invBackpackEnd() || to >= invBackpackEnd()) return;
   if (to >= fmBackpackBase(player.level) && to < INV_BASE_SLOTS) return;
   const source = items[from], target = items[to];
   if (source?.type === "ammo" && target?.type === "ammo" && source.item.t === target.item.t &&
@@ -219,15 +219,15 @@ function fmMoveInventoryCell(from, to) {
   save.fmInventoryOrder = items.slice(0, invBackpackEnd()).map((entry) => entry?.fmKey ?? null);
   checkpoint("organização do inventário");
 }
-function fmCanChangeBackpack(slots) {
+function fmCanChangeBackpack(slots, additionalItems = 0) {
   const old = fmBackpackEquipped()?.slots || 0;
-  if (packUsed() > fmBackpackBase(player.level) + slots) return false;
-  const items = fmPhysicalInventory();
+  if (packUsed() + additionalItems > fmBackpackBase(player.level) + slots) return false;
+  const items = invPackEntries();
   for (let i = INV_BASE_SLOTS + slots; i < INV_BASE_SLOTS + old; i++) if (items[i]) return false;
   return true;
 }
 
-function fmPhysicalInventory() {
+function invPackEntries() {
   const entries = player.pack.map((item, i) => ({
     area: "pack", i, sel: item.kind === "vest" ? null : SLOT_N + i,
     type: item.kind, item
@@ -240,7 +240,7 @@ function fmPhysicalInventory() {
       reserve -= amount;
     }
   }
-  return fmInvArrange(entries);
+  return fmInvArrange(entries.concat(fmOtherInventoryEntries()));
 }
 function fmOtherInventoryEntries() {
   const entries = [];
@@ -267,34 +267,7 @@ function fmOtherInventoryEntries() {
     const n = Math.floor(Number(player[id]) || 0);
     if (n > 0) entries.push({ area: "supply", type: "supply", item: { id, n } });
   }
-  for (const entry of entries) {
-    const item = entry.item;
-    if (entry.area === "bag") {
-      if (!item.fmUiId) item.fmUiId = "i" + ++fmInvCounter + "_" + Math.random().toString(36).slice(2, 9);
-      entry.fmKey = "obj:" + item.fmUiId;
-    } else entry.fmKey = entry.type + ":" + (item.passInstance ?? item.id ?? item.i);
-  }
   return entries;
-}
-function invPackEntries() {
-  return fmPhysicalInventory().concat(fmOtherInventoryEntries());
-}
-function invOtherItems(physical) {
-  return fmOtherInventoryEntries().concat(physical.slice(invBackpackEnd()));
-}
-function invPackScrollMax(entries) {
-  return Math.ceil(Math.max(0, entries.length - INV_BASE_SLOTS) / INV_COLS);
-}
-function invPackScroll(direction) {
-  if (INV.showOtherItems)
-    INV.packScroll = clamp(INV.packScroll + direction, 0, invPackScrollMax(invOtherItems(fmPhysicalInventory())));
-}
-function invJumpToClothing(kind) {
-  const entries = fmOtherInventoryEntries();
-  const idx = entries.findIndex(e => e?.type === "clothing" && e.item.kind === kind);
-  if (idx < 0) return;
-  INV.showOtherItems = true;
-  INV.packScroll = Math.max(0, Math.floor(idx / INV_COLS) - 1);
 }
 
 function invZone(z) { INV.zones.push(z); return z; }
@@ -412,10 +385,10 @@ function equipClothing(item) {
 function unequipClothing(kind) {
   if (!CLOTHING_KINDS.includes(kind) || !save.clothing[kind]) return;
   if (kind === "pack") {
-    if (!fmCanChangeBackpack(0)) { toast("Esvazie os slots extras antes de retirar a mochila."); return; }
+    if (!fmCanChangeBackpack(0, 1)) { toast("Libere espaço no inventário antes de retirar a mochila."); return; }
     if (!save.passBackpackEquipped) save.clothesOwned[save.clothing.pack] = true;
     save.passBackpackEquipped = null;
-  }
+  } else if (packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   save.clothing[kind] = null;
   if (kind === "mask") recalcImplants();
   persist();
@@ -433,7 +406,6 @@ function equippedClothingSlot(x, y, kind) {
     ctx.strokeStyle = "#54534b"; ctx.lineWidth = 1.2;
     ctx.strokeRect(x + 15, y + 16, 28, 25);
     txt("+", x + 29, y + 34, 18, "#9b956e", "center", true);
-    regClick(x, y, 58, 58, () => { invJumpToClothing(kind); });
   }
 }
 function equipVest(i, saveImmediately = true) {
@@ -465,6 +437,7 @@ function equipPackedVest(item) {
 }
 function unequipVest() {
   if (save.vest < 0) return;
+  if (packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   toast(`${vestDefinition(save.vest).name} guardado`);
   save.vest = -1; recalcImplants(); persist();
 }
@@ -479,6 +452,7 @@ function moveImplant(im, to) {
     toast(`Instalou ${implantName(im)}`);
   } else {
     if (player.bag.includes(im)) return;
+    if (packUsed() >= packCapacity() || player.bag.length >= BAG_MAX) { toast("Sem espaço para guardar o implante."); return; }
     save.installed.splice(save.installed.indexOf(im), 1); player.bag.push(im);
     toast(`Removeu ${implantName(im)}`);
   }
@@ -576,7 +550,7 @@ function invDrop(src, dst) {
       if (dst.area === "doll" || src.item.kind === dst.kind) equipClothing(src.item);
       else toast("Essa roupa não serve nesse slot");
     } else if (src.area === "clothes-slot" &&
-        (dst.area === "pack" || dst.area === "clothes-list" || dst.area === "clothes-slot")) {
+        (dst.cell != null || dst.area === "clothes-slot")) {
       if (dst.area === "clothes-slot" && dst.kind !== src.kind) toast("Essa roupa não serve nesse slot");
       else unequipClothing(src.kind);
     }
@@ -585,10 +559,10 @@ function invDrop(src, dst) {
   if (src.type === "vest") {
     if (src.area === "pack" && (dst.area === "vestslot" || dst.area === "doll")) equipPackedVest(src.item);
     else if (src.area === "vests" && (dst.area === "vestslot" || dst.area === "doll")) equipVest(src.item.i);
-    else if (src.area === "vestslot" && (dst.area === "vests" || dst.area === "pack")) unequipVest();
+    else if (src.area === "vestslot" && dst.cell != null) unequipVest();
     return;
   }
-  if (src.type === "implant" && src.area === "installed" && dst.area === "pack") { moveImplant(src.item, "bag"); return; }
+  if (src.type === "implant" && src.area === "installed" && dst.cell != null) { moveImplant(src.item, "bag"); return; }
   if (src.type === "implant") {
     if (dst.area === "doll") openAlloc(src.item);                    // soltar no boneco: distribuir os pontos
     else if (src.area === "bag" && dst.area === "installed") moveImplant(src.item, "installed");
@@ -611,7 +585,7 @@ function invDrop(src, dst) {
       if (packUsed() >= packCapacity()) { toast("Mochila cheia"); return; }
       fmSaveInventoryLayout();
       player.pack.push(src.item); player.slots[src.i] = null; player.reloading = 0;
-      const placed = fmPhysicalInventory();
+      const placed = invPackEntries();
       const from = placed.findIndex((entry) => entry?.item === src.item);
       if (dst.cell != null && from !== dst.cell && !placed[dst.cell]) fmMoveInventoryCell(from, dst.cell);
       else checkpoint("arma guardada no inventário");
@@ -781,7 +755,7 @@ function fmEquipVaultBackpack(bag) {
     toast("Disponível no nível " + bag.level);
     return false;
   }
-  if (!fmCanChangeBackpack(bag.slots)) {
+  if (!fmCanChangeBackpack(bag.slots, previous ? 1 : 0)) {
     toast("Esvazie os slots excedentes antes de trocar de mochila.");
     return false;
   }
@@ -883,40 +857,27 @@ function drawInventory() {
     txt(player.cur === i ? `Arma ${i + 1} · na mão` : `Arma ${i + 1}`, x + 56, y - 4, 10, player.cur === i ? "#ffd96a" : "#a9a58f", "center", true);
   }
 
-  const physical = fmPhysicalInventory();
-  const inventoryEntries = INV.showOtherItems ? invOtherItems(physical) : physical;
-  const maxScroll = INV.showOtherItems ? invPackScrollMax(inventoryEntries) : 0;
-  fmBagPanel(physical);
-  INV.packScroll = clamp(INV.packScroll, 0, maxScroll);
+  const inventoryEntries = invPackEntries();
+  fmBagPanel(inventoryEntries);
   const baseCap = fmBackpackBase(player.level), nextCapacity = baseCap < 30 ? packSlotUnlockLevel(baseCap) : null;
   ctx.fillStyle = "rgba(9,10,9,0.93)";
   rr(31, 439, 901, 118, 8); ctx.fill();
   ctx.strokeStyle = "#49453a"; ctx.lineWidth = 1.4; ctx.stroke();
   ctx.fillStyle = "#1b1c19"; ctx.fillRect(39, 448, 885, 22);
-  txt(INV.showOtherItems ? "OUTROS ITENS" : "INVENTÁRIO", 44, 465, 14, "#d6d1bd", "left", true);
-  if (!INV.showOtherItems) {
-    const occupied = physical.slice(0, baseCap).filter(Boolean).length;
-    txt("Carga " + occupied + "/" + baseCap + (nextCapacity ? " · +2 slots no nível " + nextCapacity : ""),
-        194, 464, 11, "#a7a08b", "left", false, 260);
-  }
-  btn(528, 448, 160, 22, INV.showOtherItems ? "Voltar ao inventário" : "Roupas e outros itens", () => {
-    INV.showOtherItems = !INV.showOtherItems;
-    INV.packScroll = 0;
-  });
-  if (maxScroll > 0) {
-    txt("Role para ver mais", 759, 465, 11, "#d9b95e", "center", true);
-    btn(829, 448, 42, 22, "▲", () => invPackScroll(-1), false, INV.packScroll === 0);
-    btn(878, 448, 42, 22, "▼", () => invPackScroll(1), false, INV.packScroll === maxScroll);
-  }
+  txt("INVENTÁRIO", 44, 465, 14, "#d6d1bd", "left", true);
+  const occupied = inventoryEntries.slice(0, baseCap).filter(Boolean).length;
+  txt("Carga " + occupied + "/" + baseCap + (nextCapacity ? " · +2 slots no nível " + nextCapacity : ""),
+      194, 464, 11, "#a7a08b", "left", false, 260);
+  const pending = inventoryEntries.length - invBackpackEnd();
+  if (pending > 0) txt(`${pending} ${pending === 1 ? "item aguardando" : "itens aguardando"} espaço`, 916, 464, 11, "#d9b95e", "right", true);
 
   for (let i = 0; i < INV_BASE_SLOTS; i++) {
-    const index = i + INV.packScroll * INV_COLS;
-    const cell = INV.showOtherItems ? undefined : index;
+    const index = i, cell = i;
     const col = i % INV_COLS, row = Math.floor(i / INV_COLS);
     const x = 40 + col * 58, y = 475 + row * 38;
     const width = 55, height = 35;
     const entry = inventoryEntries[index];
-    const locked = !entry && (INV.showOtherItems || index >= baseCap);
+    const locked = index >= baseCap;
 
     ctx.fillStyle = locked ? "rgba(11,11,11,0.92)" : "rgba(29,28,25,0.94)";
     rr(x, y, width, height, 3); ctx.fill();
@@ -936,8 +897,7 @@ function drawInventory() {
         { area: "pack", i: player.pack.length, item: null, type: null, cell: index });
     } else {
       ctx.fillStyle = "rgba(0,0,0,0.42)"; ctx.fillRect(x + 3, y + 3, width - 6, height - 6);
-      if (!INV.showOtherItems)
-        txt("NV " + packSlotUnlockLevel(index), x + width / 2, y + 25, 10, "#777164", "center", true);
+      txt("NV " + packSlotUnlockLevel(index), x + width / 2, y + 25, 10, "#777164", "center", true);
     }
     // Moldura reforçada, com índice discreto e acabamento próximo à
     // referência, sem replicar os itens que estavam na fotografia.
