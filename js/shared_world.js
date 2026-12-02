@@ -317,6 +317,7 @@ const fmWorld = (() => {
       z.netToX = d.x;
       z.netToY = d.y;
       z.netAt = now;
+      z.netBodyX = z.netBodyY = 0;
       next.push(z);
     }
     if (!game.inside && Array.isArray(data.bossCorpses)) {
@@ -353,8 +354,8 @@ const fmWorld = (() => {
     for (const z of Zs()) {
       if (!Number.isFinite(z.netAt)) continue;
       const t = Math.min(1, (now - z.netAt) / SNAPSHOT_MS);
-      z.x = z.netFromX + (z.netToX - z.netFromX) * t;
-      z.y = z.netFromY + (z.netToY - z.netFromY) * t;
+      z.x = z.netFromX + (z.netToX - z.netFromX) * t + (z.netBodyX || 0);
+      z.y = z.netFromY + (z.netToY - z.netFromY) * t + (z.netBodyY || 0);
     }
   }
   const BODY_CONTACT_MS = 120;
@@ -380,7 +381,7 @@ const fmWorld = (() => {
         Math.hypot(z.x - p.x, z.y - p.y) > z.r + player.r + 4 ||
         !losClear(p.x, p.y, z.x, z.y)) return;
     bodyContactAt.set(p.uid, now);
-    pushZombieByContact(z, p.x, p.y, clamp(6 - z.r * .15, 2, 4), enemies);
+    pushZombieByContact(z, p.x, p.y, clamp(9 - z.r * .18, 4, 7), enemies);
   }
   function reportHit(zombie, damage, angle, stunMs = 0, knockback = null) {
     if (!isFollower() || !channelReady || !channel || !zombie.netId || !holidayEnemyActive(zombie)) return false;

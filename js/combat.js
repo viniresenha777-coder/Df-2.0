@@ -56,32 +56,55 @@ function stopAtBody(x, y, dx, dy, body, min) {
   if (discriminant <= 0) return 1;
   return clamp((-b - Math.sqrt(discriminant)) / a, 0, 1);
 }
-function pushZombieByContact(z, x, y, distance, enemies) {
-  if (!enemyBlocksPlayer(z) || isBossXpTarget(z) || distance <= 0) return;
-  const angle = Math.atan2(z.y - y, z.x - x);
-  const min = game.inside ? 56 : z.r;
-  const candidate = {
-    x: z.x + Math.cos(angle) * distance,
-    y: z.y + Math.sin(angle) * distance,
-  };
-  if (candidate.x < min || candidate.y < min || candidate.x > IW() - min || candidate.y > IH() - min) return;
-  const { x: tx, y: ty } = candidate;
-  pushOut(candidate, z.r);
-  if (Math.hypot(candidate.x - tx, candidate.y - ty) > .01) return;
-  if (enemies.some(other => {
-    if (other === z || !enemyBlocksPlayer(other)) return false;
-    const gap = Math.hypot(tx - other.x, ty - other.y);
-    return gap < z.r + other.r && gap < Math.hypot(z.x - other.x, z.y - other.y) - .01;
-  })) return;
-  if (Math.hypot(tx - player.x, ty - player.y) < player.r + z.r - .01 &&
-      Math.hypot(tx - player.x, ty - player.y) < Math.hypot(z.x - player.x, z.y - player.y)) return;
-  z.x = tx; z.y = ty;
+// Um empurrão pode se transmitir pela fileira. Valide todo o grupo antes de movê-lo.
+function pushZombieByContact(z, x, y, distance, enemies, predict = false, direction = null) {
+  if (!enemyBlocksPlayer(z) || isBossXpTarget(z) || distance <= 0) return false;
+  const away = z.x === x && z.y === y ? (direction ?? z.angle) : Math.atan2(z.y - y, z.x - x);
+  for (const turn of [0, .55, -.55, 1.05, -1.05, 1.39, -1.39]) {
+    const angle = away + turn, dx = Math.cos(angle) * distance, dy = Math.sin(angle) * distance;
+    const group = new Set([z]);
+    let clear = true;
+    for (const enemy of group) {
+      const min = game.inside ? 56 : enemy.r;
+      const point = { x: enemy.x + dx, y: enemy.y + dy };
+      if (point.x < min || point.y < min || point.x > IW() - min || point.y > IH() - min ||
+          (predict && Math.hypot((enemy.netBodyX || 0) + dx, (enemy.netBodyY || 0) + dy) > 10)) {
+        clear = false; break;
+      }
+      if (stopAtBody(enemy.x, enemy.y, dx, dy, player, player.r + enemy.r) < 1) {
+        clear = false; break;
+      }
+      pushOut(point, enemy.r);
+      if (Math.hypot(point.x - enemy.x - dx, point.y - enemy.y - dy) > .01) {
+        clear = false; break;
+      }
+      for (const other of enemies) {
+        if (group.has(other) || !enemyBlocksPlayer(other)) continue;
+        const gap = enemy.r + other.r;
+        if (Math.abs(point.x - other.x) >= gap || Math.abs(point.y - other.y) >= gap ||
+            stopAtBody(enemy.x, enemy.y, dx, dy, other, gap) === 1) continue;
+        if (isBossXpTarget(other)) { clear = false; break; }
+        group.add(other);
+      }
+      if (!clear) break;
+    }
+    if (!clear) continue;
+    for (const enemy of group) {
+      enemy.x += dx; enemy.y += dy;
+      if (predict) {
+        enemy.netBodyX = (enemy.netBodyX || 0) + dx;
+        enemy.netBodyY = (enemy.netBodyY || 0) + dy;
+      }
+    }
+    return true;
+  }
+  return false;
 }
-function playerBodyContact(x, y, dx, dy, enemies) {
+function playerBodyContact(x, y, dx, dy, enemies, ignored = null) {
   let fraction = 1, target = null;
   for (const z of enemies) {
     const min = player.r + z.r;
-    if (Math.abs(x - z.x) > min + Math.abs(dx) ||
+    if (ignored?.has(z) || Math.abs(x - z.x) > min + Math.abs(dx) ||
         Math.abs(y - z.y) > min + Math.abs(dy) || !enemyBlocksPlayer(z)) continue;
     const stop = stopAtBody(x, y, dx, dy, z, min);
     if (stop < fraction && losClear(x, y, z.x, z.y)) { fraction = stop; target = z; }
@@ -93,19 +116,25 @@ function stepPlayerAroundEnemies(dx, dy, enemies) {
   player.x += dx; player.y += dy;
   pushOut(player, player.r);
   const stepX = player.x - fromX, stepY = player.y - fromY;
-  let { fraction, target } = playerBodyContact(fromX, fromY, stepX, stepY, enemies);
   player.x = fromX; player.y = fromY;
-  if (target && !isBossXpTarget(target)) {
-    const pushShare = clamp(.7 - target.r * .015, .2, .55);
-    const push = Math.min(4, Math.hypot(stepX, stepY) * (1 - fraction) * pushShare);
-    if (fmWorld.isFollower()) {
-      if (push > .1) fmWorld.reportBodyContact(target);
-    } else {
-      pushZombieByContact(target, fromX, fromY, push, enemies);
-      ({ fraction } = playerBodyContact(fromX, fromY, stepX, stepY, enemies));
+  const length = Math.hypot(stepX, stepY);
+  if (!length) return;
+  let contact = playerBodyContact(fromX, fromY, stepX, stepY, enemies);
+  if (contact.target && !isBossXpTarget(contact.target)) {
+    const tried = new Set();
+    const follower = fmWorld.isFollower();
+    while (contact.target && !isBossXpTarget(contact.target)) {
+      const { target, fraction } = contact;
+      tried.add(target);
+      const pushShare = clamp(.82 - target.r * .014, .4, .68);
+      const push = Math.min(4, length * (1 - fraction) * pushShare);
+      if (pushZombieByContact(target, fromX, fromY, push, enemies, follower) && follower)
+        fmWorld.reportBodyContact(target);
+      contact = playerBodyContact(fromX, fromY, stepX, stepY, enemies, tried);
     }
+    contact = playerBodyContact(fromX, fromY, stepX, stepY, enemies);
   }
-  player.x += stepX * fraction; player.y += stepY * fraction;
+  player.x += stepX * contact.fraction; player.y += stepY * contact.fraction;
 }
 function clearPlayerEnemyOverlap() {
   const enemies = Zs();
@@ -1507,16 +1536,25 @@ function updateZombies(dt, k) {
       alertZombie(z); z.atkT = ZATK_MS; z.atkHit = false; z.hitCd = Math.max(z.hitDelay, ZATK_MS + 150);
     }
   }
+  separateZombieCrowd(list);
+}
+function separateZombieCrowd(list) {
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j], min = a.r + b.r;
     const d = Math.hypot(a.x - b.x, a.y - b.y);
     if (d >= min || !enemyBlocksPlayer(a) || !enemyBlocksPlayer(b)) continue;
     const bossA = isBossXpTarget(a), bossB = isBossXpTarget(b);
     if (bossA && bossB) continue;
+    if (bossA || bossB) {
+      const boss = bossA ? a : b, zombie = bossA ? b : a;
+      if (losClear(boss.x, boss.y, zombie.x, zombie.y))
+        pushZombieByContact(zombie, boss.x, boss.y, Math.min(5, min - d), list, false, boss.angle);
+      continue;
+    }
     const angle = d ? Math.atan2(a.y - b.y, a.x - b.x) : a.angle;
-    const push = (min - d) / (bossA || bossB ? 1 : 2);
-    if (!bossA) { moveZ(a, angle, push); pushOut(a, a.r); }
-    if (!bossB) { moveZ(b, angle + Math.PI, push); pushOut(b, b.r); }
+    const push = (min - d) / 2;
+    moveZ(a, angle, push); pushOut(a, a.r);
+    moveZ(b, angle + Math.PI, push); pushOut(b, b.r);
   }
 }
 
