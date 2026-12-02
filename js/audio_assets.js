@@ -209,6 +209,7 @@ function fmPlayExtra(key, opt) {
   gain.gain.value = opt.volume != null ? opt.volume : 1;
   src.connect(gain); gain.connect(SND.master);
   src.start(ac.currentTime + (opt.delay || 0));
+  opt.onSource?.(src);
   return true;
 }
 // grupos de armas pelo jeito (look) de cada uma

@@ -346,9 +346,19 @@ function update(dt) {
   if (game.over || game.shop || game.menu || game.found || game.paused || game.trans || game.hub) { player.glockBurstLeft = 0; player.passBurst = null; }
   if (game.updateSaving) return;
   if (game.trans) return;
-  if (game.over || game.shop || game.menu || game.found) return;
-  if (game.paused) {
-    if (!game.trans && !game.hub && !fmWorld.isFollower()) wanderDuringPause(dt);
+  if (game.over) return;
+  if (game.shop || game.menu || game.found || game.paused) {
+    player.moving = player.sprinting = false;
+    if (!game.hub) {
+      game.time += dt;
+      const k = dt / 16.67;
+      updateBullets(dt, k);
+      updateSpits(dt, k);
+      updateHazards(dt);
+      updateFuses(dt);
+      updateParts(dt, k);
+      tickZombieCombat(dt, k);
+    }
     return;
   }
   const k = dt / 16.67, sec = dt / 1000;
@@ -510,6 +520,10 @@ function update(dt) {
     world.corpses = world.corpses.filter((c) => (c.life -= dt) > 0);
   }
 
+  tickZombieCombat(dt, k);
+}
+
+function tickZombieCombat(dt, k) {
   if (!fmWorld.isFollower()) {
     updateZombies(dt, k);
     landmarkReinforcementsTick(dt);
@@ -671,6 +685,7 @@ function loop(now) {
   fmGifts.expire(now);
   update(dt);
   tickWeaponAudio();
+  tickCreeperScreams();
   missionAutoTick(now);
   if (!game.trans) checkpointTick(dt);
   draw();

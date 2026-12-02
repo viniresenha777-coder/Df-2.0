@@ -2,6 +2,10 @@
 // Fronteira Morta 2.2 - relógio/clima global e zumbis compartilhados por setor.
 // Enquanto há jogadores no setor, o navegador eleito simula os zumbis e envia
 // snapshots aos demais. Isso NÃO é um servidor autoritativo antitrapaça.
+function canCoordinateZombies() {
+  return !(document.hidden || game.over || game.hub || game.trans || game.updateSaving || game.quitting);
+}
+
 const fmWorld = (() => {
   const BASE_EPOCH = Date.UTC(2026, 10, 16, 0, 0, 0);
   const WEATHER_PERIOD_MS = 240000; // O clima muda globalmente a cada 4 minutos reais.
@@ -77,10 +81,10 @@ const fmWorld = (() => {
   function leader() {
     const mine = id();
     if (!mine || !world || !game || game.hub) return null;
-    const mineActive = !(document.hidden || game.paused || game.menu || game.shop || game.over || game.found);
+    const mineActive = canCoordinateZombies();
     const players = mineActive ? [{ uid: mine, since: typeof fmSocial !== "undefined" ? fmSocial.mySectorSince() : 0 }] : [];
     // O jogador que entrou primeiro na rua coordena o setor. Quem está com o jogo parado
-    // (aba minimizada, menu aberto) ou sem dar sinal há mais de 7 s não coordena: senão os
+    // (aba minimizada, troca de setor) ou sem dar sinal há mais de 7 s não coordena: senão os
     // zumbis ficam congelados para todos na área.
     const now = performance.now();
     if (typeof fmSocial !== "undefined") for (const p of fmSocial.online()) {
@@ -468,7 +472,7 @@ const fmWorld = (() => {
   // O jogador que não é líder ainda pode sofrer dano ao encostar nos
   // zumbis compartilhados. A IA e as posições não são recalculadas localmente.
   function localZombieThreats(dt) {
-    if (!isFollower() || game.trans || game.paused || game.menu) return;
+    if (!isFollower() || game.trans || game.over) return;
     for (const z of Zs()) {
       if (z.hp <= 0 || !holidayEnemyActive(z) || z.type === "abomination" || ZTYPES[z.type].screams) continue;
       if (isHolidayEnemy(z)) {

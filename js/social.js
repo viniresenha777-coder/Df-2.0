@@ -101,7 +101,7 @@ const fmSocial = (() => {
       // aparência de combate: arma na mão, tronco girado, pernas, mira, camadas (capa/máscara/colete) e lanterna
       w: curW().id, ts: weaponPose(curW()) === TW.pose ? TW.suf : "", sr: player.sRow | 0, ga: Math.round((Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle || 0) * 100) / 100,
       g: typeof playerGear === "function" ? playerGear().slice(0, 8) : [], fl: !!(typeof flashlightActive === "function" && flashlightActive()),
-      moving: !!player.moving, active: !(document.hidden || game.paused || game.menu || game.shop || game.over || game.found || game.hub), since: sectorSince, sent: (lastStateSent = Math.max(Date.now(), lastStateSent + 1))
+      moving: !!player.moving, active: canCoordinateZombies(), since: sectorSince, sent: (lastStateSent = Math.max(Date.now(), lastStateSent + 1))
     };
   }
   function refreshLocation() {
