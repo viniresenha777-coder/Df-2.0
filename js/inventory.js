@@ -186,6 +186,24 @@ function fmFoundEventValid() {
   toast("Encontro encerrado: o saque pendente expirou.");
   return false;
 }
+function collectVestLoot(entry) {
+  const { idx } = entry;
+  if (!VESTS[idx]) return false;
+  if (!save.vestsOwned[idx]) {
+    gainVest(idx, entry.mcArmor || 0, false);
+    return true;
+  }
+  // O inventário guarda um exemplar por modelo. O baú guarda cada colete separadamente.
+  const slot = fmVaultLayout().indexOf(null);
+  if (slot < 0) {
+    toast("Baú da Base cheio. Não há espaço para outro colete desse modelo.");
+    return false;
+  }
+  const upgrades = cleanVestUpgrade({ armor: entry.mcArmor || 0 });
+  save.vault.push({ kind: "vest", id: idx, dur: 100, upgrades, fmVaultSlot: slot });
+  toast(`${VESTS[idx].name} guardado no Baú da Base`);
+  return true;
+}
 function acceptFound() {
   const e = game.found?.[0];
   if (!e) return true;
@@ -215,8 +233,9 @@ function acceptFound() {
   } else if (e.type === "implant") {
     if (player.bag.length >= BAG_MAX) { toast("Mochila de implantes cheia"); sfx.empty(); return false; }
     player.bag.push(e.im);
-  } else if (e.type === "vest") gainVest(e.idx, e.mcArmor || 0, false);
-  else if (e.type === "credit") { save.credits += e.amt; sfx.level(); }
+  } else if (e.type === "vest") {
+    if (!collectVestLoot(e)) { sfx.empty(); return false; }
+  } else if (e.type === "credit") { save.credits += e.amt; sfx.level(); }
   sfx.pickup();
   stat("itemsTaken");
   recordChampionshipLoot(e);
