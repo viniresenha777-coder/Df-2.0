@@ -102,26 +102,20 @@ function fmSplitInstalledImplants(list) {
   return { installed, displaced };
 }
 // Preserva o exemplar e seus metadados ao corrigir um save antigo/inconsistente.
-// A fila só é necessária durante carregamento sem mochila salva e com o baú lotado.
+// A fila mantém os implantes até a mochila de implantes ter espaço.
 function fmNormalizeInstalledImplants(bag = typeof player !== "undefined" && Array.isArray(player.bag) ? player.bag : null) {
   const normalized = fmSplitInstalledImplants(save.installed);
   save.installed = normalized.installed;
   const pending = [...(Array.isArray(save.implantRecovery) ? save.implantRecovery : []), ...normalized.displaced];
   save.implantRecovery = [];
-  if (!Array.isArray(save.vault)) save.vault = [];
-  const vaultMax = typeof VAULT_MAX === "number" ? VAULT_MAX : 400;
   const liveBag = typeof player !== "undefined" && bag === player.bag;
-  // Sem checkpoint ainda, o baú/fila mantém a recuperação durável no save.
+  // Sem checkpoint, a fila mantém a recuperação durável no save.
   const canUseBag = bag && (!liveBag || save.run?.p);
   let bagChanged = false;
   for (const im of pending) {
     if (!im || !IMP[im.id]) continue;
-    // Recuperação pode ultrapassar a lotação normal da bolsa, mas nunca apaga itens.
-    if (canUseBag && (bag.length < BAG_MAX || save.vault.length >= vaultMax)) { bag.push(im); bagChanged = true; }
-    else if (save.vault.length < vaultMax) {
-      save.vault.push({ ...im, kind: "implant" });
-      save.vaultRows = Math.min(50, Math.max(Number(save.vaultRows) || 5, Math.ceil(save.vault.length / 8)));
-    } else save.implantRecovery.push(im);
+    if (canUseBag && bag.length < BAG_MAX) { bag.push(im); bagChanged = true; }
+    else save.implantRecovery.push(im);
   }
   if (bagChanged && liveBag) save.run.p.bag = bag;
   return normalized.displaced.length;

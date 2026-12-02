@@ -2119,9 +2119,30 @@ function drawHudWeapon(w, x, y) {
   drawWeaponSide(w, x, y, 0.5);
 }
 
+function drawCashExitWarning(now = performance.now()) {
+  const remaining = game.cashExitWarningUntil - now;
+  if (!(remaining > 0) || game.over || inSafe()) return;
+  const atRisk = Math.max(0, game.money - cashProtection());
+  const pulse = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ? 1 : 0.85 + 0.15 * Math.cos((CASH_EXIT_WARNING_MS - remaining) * Math.PI / 600);
+  const width = 452, top = H - 99;
+  ctx.save();
+  ctx.fillStyle = "rgba(22,12,4,.94)";
+  rr(W / 2 - width / 2, top, width, 38, 7);
+  ctx.fill();
+  ctx.globalAlpha = pulse;
+  ctx.strokeStyle = "#ffb55a";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  hudT("ATENÇÃO · " + bankMoney(game.money) + " na mochila", W / 2, top + 15, 14, "#ffd27a", "center", true, width - 20);
+  hudT(atRisk ? `${bankMoney(atRisk)} sem proteção · Deposite no banco da base.`
+    : "Seu cofre protege o saldo atual.", W / 2, top + 30, 11, "#fff1d7", "center", true, width - 20);
+  ctx.restore();
+}
 function drawHUD() {
   const compact = save.hud === 1;
   ctx.globalAlpha = 1;
+  drawCashExitWarning();
   // nome em cima do personagem
   if (!game.over) hudT(playerName(), (player.x - cam.x) * VIEW_ZOOM, (player.y - cam.y - (useSpriteChar() ? 54 : 28)) * VIEW_ZOOM, 11, "#8fe08a", "center", true);
   // prédio do resgate: "SOS" piscando em cima do telhado (por cima da luz)
@@ -2140,8 +2161,9 @@ function drawHUD() {
   [l, c] = hudLevel(player.thirst / 100, 0.25, 0.6, ["HIDRATADO", "COM SEDE", "DESIDRATADO"]);
   hudStat(2, "sede", l, player.thirst, 100, c);
   const used = packUsed();
-  [l, c] = hudLevel(1 - used / PACK_MAX, 0, 0.5, ["ESPAÇOSA", "QUASE CHEIA", "CHEIA"]);
-  hudStat(3, "mochila", l, used, PACK_MAX, c);
+  const capacity = packCapacity();
+  [l, c] = hudLevel(1 - used / capacity, 0, 0.5, ["ESPAÇOSA", "QUASE CHEIA", "CHEIA"]);
+  hudStat(3, "mochila", l, used, capacity, c);
   const inf = player.infect || 0;
   [l, c] = inf < 30 ? ["LIMPO", "#6fd06a"] : inf < 70 ? ["INFECTADO", "#e0c341"] : inf < 100 ? ["GRAVE", "#e05a4a"] : ["TERMINAL", "#ff3b2f"];
   // ---- linhas de texto embaixo das barras ----

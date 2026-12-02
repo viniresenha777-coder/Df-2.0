@@ -32,6 +32,7 @@ function storeWrite(str) {
 
 function runSnapshot() {
   if (typeof fmNormalizeInstalledImplants === "function") fmNormalizeInstalledImplants();
+  if (typeof fmSaveInventoryLayout === "function") fmSaveInventoryLayout();
   rememberReindeerPositions();
   rememberCapatazPositions();
   const house = game.inside;

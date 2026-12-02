@@ -196,11 +196,12 @@ const MATS = {
   bateria_implante:   { name: "Bateria de implante",    price: 0 },
   sucata_rara:        { name: "Sucata de metal raro",   price: 0 },
   coracao_demonio:    { name: "Coração do Demônio",     price: 0 },
-  cofre10k:    { name: "Cofre 10.000", price: 1000, cashProtection: 10000 },
-  cofre100k:   { name: "Cofre 100.000", price: 10000, cashProtection: 100000 },
-  cofre500k:   { name: "Cofre 500.000", price: 50000, cashProtection: 500000 }
+  cofre10k:    { name: "Cofre 10.000", price: 1000, shop: 1250000, cashProtection: 10000 },
+  cofre100k:   { name: "Cofre 100.000", price: 10000, shop: 2550000, cashProtection: 100000 },
+  cofre500k:   { name: "Cofre 500.000", price: 50000, shop: 4350000, cashProtection: 500000 },
+  cofre1m:     { name: "Cofre 1.000.000", credits: 350, cashProtection: 1000000 }
 };
-const SAFE_IDS = ["cofre10k", "cofre100k", "cofre500k"];
+const SAFE_IDS = ["cofre10k", "cofre100k", "cofre500k", "cofre1m"];
 function cashProtection(pack = player.pack) {
   return pack.reduce((limit, it) => Math.max(limit,
     it && it.kind === "mat" && it.qty > 0 ? (MATS[it.id] && MATS[it.id].cashProtection) || 0 : 0), 0);
@@ -279,7 +280,7 @@ function vestSpeedBonus() { return vestUpgrade().speed + (vestDefinition(save.ve
 
 // ---------- Instâncias de armas ----------
 // Inventário: 14 espaços iniciais, +2 a cada 5 níveis, máximo de 30 no nível 40.
-const SLOT_N = 3, PACK_MAX = 39, VAULT_MAX = 400;
+const SLOT_N = 3, PACK_MAX = 40, VAULT_MAX = 400; // 30 espaços base e até 10 na mochila equipada
 function packCapacity(level = player.level) {
   const lv = Math.max(1, Number.isFinite(Number(level)) ? Math.floor(Number(level)) : 1);
   return Math.min(PACK_MAX, fmBackpackBase(lv) + (fmBackpackEquipped()?.slots || 0));
@@ -841,7 +842,7 @@ function drawMatIcon(id, cx, cy, s) {
     ctx.fillStyle = "#59646b"; rr(-28, -24, 56, 48, 5); ctx.fill();
     ctx.fillStyle = "#2d373d"; rr(-21, -18, 42, 36, 3); ctx.fill();
     ctx.strokeStyle = "#b7c3ca"; ctx.lineWidth = 3; ctx.strokeRect(-21, -18, 42, 36);
-    ctx.fillStyle = id === "cofre500k" ? "#e0c341" : id === "cofre100k" ? "#73ceff" : "#b7c3ca";
+    ctx.fillStyle = MATS[id].cashProtection >= 500000 ? "#e0c341" : id === "cofre100k" ? "#73ceff" : "#b7c3ca";
     circle(2, 0, 9); ctx.fillStyle = "#2d373d"; circle(2, 0, 3);
     ctx.fillStyle = "#b7c3ca"; ctx.fillRect(-19, -10, 4, 20);
   } else if (id === "sucata") {

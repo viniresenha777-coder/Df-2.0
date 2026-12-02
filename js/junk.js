@@ -106,6 +106,7 @@ function ammoSellPrice(t) { return Math.max(0.5, ammoPackPrice(t) / AMMO_PACK_SI
 function junkEquipmentAvailable(e) {
   if (e.kind === "weapon") return weaponSellable(e.it) && player.pack.includes(e.it) && !fmStashItemEquipped({ type: "weapon", item: e.it });
   if (e.kind === "implant") return player.bag.includes(e.im) && !fmStashItemEquipped({ type: "implant", item: e.im });
+  if (e.kind === "vest" && e.it) return player.pack.includes(e.it);
   if (e.kind === "vest") return (e.gift ? save.giftVests[e.idx] === e.gift && isPassVest(e.gift) && vestDur(e.idx) > 0
     : !!save.vestsOwned[e.idx]) && !fmStashItemEquipped({ type: "vest", item: { i: e.idx } });
   return true;
@@ -128,6 +129,8 @@ function junkItems() {
       if (weaponSellable(it)) L.push({ kind: "weapon", it, where: "pack", name: instName(it), unit: weaponSellPrice(it), qty: 1, rare: WDEF[it.id].rar >= 2, sub: "mochila" });
     }
     else if (it.kind === "mat") L.push({ kind: "mat", it, name: MATS[it.id].name, unit: matSellPrice(it.id), qty: it.qty, rare: it.id === "nucleo" || it.id === "placa", sub: "material" });
+    else if (it.kind === "vest" && VESTS[it.id]) L.push({ kind: "vest", it, idx: it.id, name: VESTS[it.id].name,
+      unit: vestSellPrice(it.id, vestCondition(it.dur), cleanVestUpgrade(it.upgrades)), qty: 1, rare: VESTS[it.id].rar >= 2, sub: vestDurDisplay(it.id, it.dur).text });
   });
   for (const t of Object.keys(AMMO)) if (sellableAmmo(t) > 0) L.push({ kind: "ammo", t, name: `Munição ${t}`, unit: ammoSellPrice(t), qty: sellableAmmo(t), rare: false, sub: "balas" });
   for (const q of ["fresca", "comum", "podre"]) if (player.foodQ[q] > 0) L.push({ kind: "food", q, name: FOOD_Q[q].name[0].toUpperCase() + FOOD_Q[q].name.slice(1), unit: JUNK_CONS[q], qty: player.foodQ[q], sub: "comida" });
@@ -162,7 +165,7 @@ function sellEntry(e, n, confirmation) {
   if (e.kind === "mat" && e.it.qty < n) { toast("A quantidade mudou. Confira o item e tente novamente."); return; }
   if (confirmation) game.jconfirm = null;
   const total = e.kind === "weapon" ? weaponSellPrice(e.it) :
-    e.kind === "vest" ? Math.max(1, vestSellPrice(e.idx)) : Math.max(1, Math.round(e.unit * n));
+    e.kind === "vest" && !e.it ? Math.max(1, vestSellPrice(e.idx)) : Math.max(1, Math.round(e.unit * n));
   switch (e.kind) {
     case "weapon": player.pack.splice(player.pack.indexOf(e.it), 1); break;
     case "mat": e.it.qty -= n; if (e.it.qty <= 0) player.pack.splice(player.pack.indexOf(e.it), 1); break;
@@ -173,6 +176,7 @@ function sellEntry(e, n, confirmation) {
     case "anti": player.anti -= n; break;
     case "implant": player.bag.splice(player.bag.indexOf(e.im), 1); break;
     case "vest":
+      if (e.it) { player.pack.splice(player.pack.indexOf(e.it), 1); break; }
       if (e.gift) { delete save.giftVests[e.idx]; delete save.vestUpgrades[e.idx]; }
       else save.vestsOwned[e.idx] = false;
       if (save.vestDur) delete save.vestDur[e.idx];
@@ -187,25 +191,17 @@ function dismantle(e) {
   const p = weaponParts(e.it);
   if (!Object.keys(p).length) { toast("Esta arma não rende materiais na desmontagem."); return; }
   if (dismantleBonus(e, p) && Math.random() < 0.20) p.nucleo++;
-  const pack = player.pack, vault = save.vault;
-  const copyMaterials = list => list.map(it => it?.kind === "mat" ? { ...it } : it);
-  player.pack = copyMaterials(pack);
-  save.vault = copyMaterials(vault);
+  const pack = player.pack;
+  player.pack = pack.map(it => it?.kind === "mat" ? { ...it } : it);
   player.pack.splice(pack.indexOf(e.it), 1);
-  let toVault = false;
   for (const k in p) {
     if (addMat(k, p[k])) continue;
-    if (addMat(k, p[k], save.vault, VAULT_MAX)) {
-      toVault = true;
-      continue;
-    }
     player.pack = pack;
-    save.vault = vault;
-    toast("Libere espaço na mochila ou no baú para desmontar a arma.");
+    toast("Libere espaço no inventário ou na mochila para desmontar a arma.");
     return;
   }
   sfx.reload(); checkpoint("desmontagem no Ferro Velho");
-  toast(`Desmontou ${e.name}: ${partsText(p)}${toVault ? " (parte foi para o baú)" : ""}`);
+  toast(`Desmontou ${e.name}: ${partsText(p)}`);
   game.jcur = Math.max(0, Math.min(game.jcur, junkItems().length - 1));
 }
 // itens raros pedem confirmação

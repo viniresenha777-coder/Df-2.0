@@ -19,7 +19,7 @@ function stash() {
     player, save, game: {}, IMP: { test: { name: 'Implante teste', alloc: { points: 3, opts: [{ key: 'hunter' }] } } },
     world: { cell: { cx: 0, cy: 0 } }, MAP_VERSION: 1, SLOT_N: 3, PACK_MAX: 39, BAG_MAX: 8, AMMO: {}, AMMO_STACK: 1200,
     FM_MIMIC_ID: 'mimic', validItem: () => true, cellAt: () => null, recalcImplants() {}, rememberReindeerPositions() {},
-    fmBackpackBase: () => 14, fieldShelterActive: () => false, MATS: {},
+    fmBackpackBase: () => 14, atBase: () => true, fieldShelterActive: () => false, MATS: {},
     invPackEntries: () => [
       ...player.pack.map(item => ({ type: 'mat', item })),
       ...player.bag.map(item => ({ type: 'implant', item })),

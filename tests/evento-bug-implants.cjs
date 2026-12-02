@@ -153,20 +153,20 @@ test('recálculo corrige combinação incompatível, preserva os exemplares e n�
   assert.equal(run('player.fx.hunter'), 35);
 });
 
-test('normalização usa baú quando a bolsa está cheia e nunca perde itens com ambos lotados', () => {
+test('normalização mantém o implante em recuperação enquanto a bolsa está cheia', () => {
   const { run } = gameContext();
   run(`player.bag = Array.from({length:BAG_MAX}, () => newImplant('x_hyper'));
     save.installed = [newImplant('${initial}'), newImplant('${advanced}')]; recalcImplants();`);
   assert.equal(run('player.bag.length'), 8);
-  assert.equal(run('save.vault[0].id'), advanced);
-  assert.equal(run('save.vault[0].kind'), 'implant');
-  run(`save.vault = Array.from({length:VAULT_MAX}, () => ({kind:'mat',id:'sucata',qty:1}));
-    save.installed.push(newImplant('${advanced}')); fmNormalizeInstalledImplants(null);`);
+  assert.equal(run('save.vault.length'), 0);
+  assert.equal(run('save.implantRecovery[0].id'), advanced);
+  run('fmNormalizeInstalledImplants(); fmNormalizeInstalledImplants(null)');
   assert.equal(run('save.implantRecovery.length'), 1);
-  run('fmNormalizeInstalledImplants()');
+  run('player.bag.pop(); fmNormalizeInstalledImplants(); fmNormalizeInstalledImplants()');
   assert.equal(run('save.implantRecovery.length'), 0);
-  assert.equal(run('player.bag.length'), 9);
-  assert.equal(run('player.bag[8].id'), advanced);
+  assert.equal(run('player.bag.length'), 8);
+  assert.equal(run('player.bag[7].id'), advanced);
+  assert.equal(run('save.vault.length'), 0);
 });
 
 test('carregar e salvar preserva variantes conflitantes na mochila salva, sem duplicar no próximo carregamento', () => {
@@ -183,15 +183,19 @@ test('carregar e salvar preserva variantes conflitantes na mochila salva, sem du
   assert.equal(run('save.vault.length + save.implantRecovery.length'), 0);
 });
 
-test('persistência recupera a bolsa mesmo com snapshot defasado e usa baú antes do primeiro checkpoint', () => {
+test('persistência recupera a bolsa com snapshot defasado e mantém a fila antes do primeiro checkpoint', () => {
   const { run, json } = gameContext();
   run(`save.run.p.bag = []; player.bag = [newImplant('x_hyper')];
     save.installed = [newImplant('${initial}'), newImplant('${advanced}')]; persist();`);
   assert.deepEqual(json('snapshots.at(-1).run.p.bag.map(i => i.id)'), ['x_hyper', advanced]);
   assert.deepEqual(json('snapshots.at(-1).installed.map(i => i.id)'), [initial]);
   run(`save.run = null; save.installed.push(newImplant('${advanced}')); persist();`);
-  assert.equal(run('snapshots.at(-1).vault[0].id'), advanced);
+  assert.equal(run('snapshots.at(-1).vault.length'), 0);
+  assert.equal(run('snapshots.at(-1).implantRecovery[0].id'), advanced);
   assert.equal(run('player.bag.length'), 2);
+  run('checkpoint("primeiro checkpoint")');
+  assert.equal(run('snapshots.at(-1).implantRecovery.length'), 0);
+  assert.equal(run('snapshots.at(-1).run.p.bag.at(-1).id'), advanced);
 });
 
 test('bônus sazonal usa o calendário novo, mantendo fallback para loader legado', () => {

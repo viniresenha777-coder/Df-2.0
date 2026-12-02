@@ -1076,11 +1076,15 @@ function enterHouse(h) {
 function leaveHouse() {
   startLocationLoad(leaveHouseNow, "saída do prédio");
 }
+const CASH_EXIT_WARNING_THRESHOLD = 500000;
+const CASH_EXIT_WARNING_MS = 30000;
 function leaveHouseNow() {
   game.fieldSeal = null; game.fieldShelter = null;
   game.floorPursuers = []; // perseguições pendentes não atravessam prédios.
   game.search = null; game.hub = false; game.menu = null; game.shop = false;
   const h = game.inside;
+  if (h?.safe) game.cashExitWarningUntil = game.money > CASH_EXIT_WARNING_THRESHOLD
+    ? performance.now() + CASH_EXIT_WARNING_MS : 0;
   if (h && h.levels) { saveLevel(h); mountLevel(h, 0); }
   game.inside = null; player.x = game.exitPos.x; player.y = game.exitPos.y;
   if (game.escort) { game.escort.x = player.x - 20; game.escort.y = player.y + 24; }

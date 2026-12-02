@@ -91,19 +91,38 @@ function ensureDaily() {
 function dailyVal(d) { return S(d.stat) - ((save.daily.base && save.daily.base[d.stat]) || 0); }
 
 // ---------- Recompensas ----------
+function collectPendingRewardMaterials() {
+  let changed = false;
+  for (const [id, qty] of Object.entries(save.pendingRewardMaterials)) {
+    if (!addMat(id, qty)) continue;
+    delete save.pendingRewardMaterials[id];
+    changed = true;
+  }
+  return changed;
+}
 function giveReward(rw, title, sub) {
   const parts = [];
   if (rw.money) { save.bank += rw.money; logMoney("Recompensa", title, rw.money); parts.push(`$${rw.money} no banco`); }
   if (rw.xp) { gainXp(rw.xp); parts.push(`${rw.xp} XP`); }
   if (rw.food) { player.food += rw.food; parts.push(`${rw.food} comida`); }
   if (rw.med) { player.med += rw.med; parts.push(`${rw.med} kit médico`); }
-  for (const m in rw.mats || {}) { if (!addMat(m, rw.mats[m], save.vault, VAULT_MAX)) addMat(m, rw.mats[m]); parts.push(`${rw.mats[m]} ${MATS[m].name.toLowerCase()} (baú)`); }
-  game.banner = { text: title, sub: sub || parts.join(" · "), t: 3600, gold: true };
-  sfx.level(); persist();
+  for (const [id, qty] of Object.entries(rw.mats || {})) {
+    save.pendingRewardMaterials[id] = (save.pendingRewardMaterials[id] || 0) + qty;
+    parts.push(`${qty} ${MATS[id].name.toLowerCase()}`);
+  }
+  collectPendingRewardMaterials();
+  const pending = Object.keys(rw.mats || {}).some((id) => save.pendingRewardMaterials[id] > 0);
+  const summary = sub || parts.join(" · ");
+  game.banner = { text: title, sub: pending ? `${summary} · Materiais aguardam espaço na mochila` : summary, t: 3600, gold: true };
+  sfx.level(); checkpoint("recompensa recebida");
 }
 
 // ---------- Checagem periódica ----------
 function objectivesTick() {
+  if (collectPendingRewardMaterials()) {
+    toast("Materiais pendentes recebidos no inventário.");
+    checkpoint("materiais pendentes recebidos");
+  }
   ensureDaily();
   const h = Math.floor(game.clock / 60) % 24;
   if (game.lastHour != null && game.lastHour < 6 && h >= 6 && game.time > 60000) stat("nights");

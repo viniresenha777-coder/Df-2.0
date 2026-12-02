@@ -588,6 +588,23 @@ function creditShopBuy(id) {
     save.credits -= cost; persist(); checkpoint("compra de blueprint"); toast("Blueprint adquirido!");
   } else if (IMP[id]) buyCreditImplant(id);
 }
+function buyCashSafe(id) {
+  const item = MATS[id];
+  const price = game.shop ? item?.shop : item?.credits;
+  if (!atBase() || !item?.cashProtection || !(price > 0)) return;
+  if (game.shop ? game.money < price : save.credits < price) {
+    toast(game.shop ? "Dinheiro insuficiente na mochila." : "Créditos insuficientes.");
+    return;
+  }
+  if (!addMat(id, 1)) { toast("Inventário e mochila cheios."); return; }
+  if (game.shop) {
+    game.money -= price;
+    logMoney("Loja", item.name, -price);
+  } else save.credits -= price;
+  sfx.buy();
+  checkpoint("compra de cofre");
+  toast(item.name + " guardado no inventário.");
+}
 const CREDIT_SHOP_SCENE = new Image();
 CREDIT_SHOP_SCENE.src = "img/fm_loja_creditos.webp";
 const CREDIT_SHOP_SECTIONS = [
@@ -629,7 +646,13 @@ function creditShopRows(section) {
   }
   if (section === "tools") {
     const hammer = MATS[FIELD_HAMMER_ID];
-    return game.shop ? [{ kind: "mat", id: FIELD_HAMMER_ID, title: hammer.name, price: hammer.price, currency }] : [];
+    const safes = SAFE_IDS.flatMap(id => {
+      const item = MATS[id];
+      const price = game.shop ? item.shop : item.credits;
+      return price > 0 ? [{ kind: "mat", id, title: item.name, price, currency }] : [];
+    });
+    if (game.shop) safes.unshift({ kind: "mat", id: FIELD_HAMMER_ID, title: hammer.name, price: hammer.price, currency });
+    return safes;
   }
   if (section === "blueprints") {
     return game.shop ? [] : Object.keys(MATS).filter(id => MATS[id].blueprint && MATS[id].credits > 0)
@@ -697,6 +720,7 @@ function creditShopConfirm() {
       resetStatsWithCredits();
       break;
     case "mat":
+      if (MATS[row.id]?.cashProtection) { buyCashSafe(row.id); break; }
       if (game.shop && row.id === FIELD_HAMMER_ID) {
         const price = MATS[FIELD_HAMMER_ID].price;
         if (game.money < price) { toast("Dinheiro insuficiente."); return; }
@@ -933,6 +957,8 @@ function drawCreditShopServices() {
   );
 }
 function creditShopDescription(row) {
+  if (row.kind === "mat" && MATS[row.id]?.cashProtection)
+    return safeDescription(row.id) + " Carregue no inventário ou na mochila. Vale o cofre de maior capacidade.";
   if (row.kind === "mat" && MATS[row.id]?.description) return MATS[row.id].description;
   if (row.kind === "mat" && MATS[row.id]?.blueprint) return "Lendário · Consumido na Oficina. Drop comum a partir da região vermelha. Negociável no Mercado Negro.";
   switch (row.kind) {
@@ -1285,7 +1311,7 @@ function admGiveImplant(id) {
   else toast("Mochila de implantes cheia");
 }
 function admReset() {
-  save.giftVests = {}; save.bank = 0; save.vault = []; save.installed = []; save.implantRecovery = []; save.credits = 0; save.gm = false; save.missions = [];
+  save.giftVests = {}; save.bank = 0; save.vault = []; save.installed = []; save.implantRecovery = []; save.pendingRewardMaterials = {}; save.credits = 0; save.gm = false; save.missions = [];
   save.vestUpgrades = {}; save.vestDur = {}; save.vest = -1; save.vestsOwned = VESTS.map(() => false); save.outposts = OUTPOSTS.map((o, i) => i === 0);
   save.char = { level: 1, xp: 0, points: 0, wpoints: 0, attrs: defaultAttrs() };
   persist(); resetGame(); toast("Progresso apagado");
