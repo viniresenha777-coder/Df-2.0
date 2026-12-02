@@ -131,10 +131,11 @@ function ammoMult() { return Math.max(0.2, 1 + player.fx.ammoLoot / 100); }
 // Na Roxa e na Cinza a raridade é sorteada antes do modelo do colete.
 const HIGH_REGION_VEST_POOL = {
   1: [2, 3], // Colete Reforçado e Armadura de Assalto
+  2: [4, 5, 6], // Armaduras de Combate Pesada, Tática do Deserto e Combate Urbano
   3: [7, 8], // Armaduras de Segurança de Elite e Tática Avançada
   4: [9]     // Armadura de Assalto Pesada
 };
-const HIGH_REGION_VEST_RARITIES = [1, 3, 4];
+const HIGH_REGION_VEST_RARITIES = [1, 2, 3, 4];
 function lootVest(zone) {
   if (regionOf(zone) >= HIGH_REGION_EQUIPMENT) {
     const rarity = rollRarity(zone, 0, null, 4, HIGH_REGION_VEST_RARITIES);
