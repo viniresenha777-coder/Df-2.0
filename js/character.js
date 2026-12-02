@@ -326,7 +326,18 @@ function attrEffect(id, v) {
 }
 function syncChar(writeImmediately = true) {
   save.char.level = player.level; save.char.xp = player.xp; save.char.points = player.points; save.char.wpoints = player.wpoints; save.char.skillCurve = WEAPON_CURVE;
+  save.char.weaponPointDebt = player.weaponPointDebt;
   if (writeImmediately) persist();
+}
+function creditWeaponPoints(points) {
+  const pending = player.weaponPointDebt || 0;
+  const offset = Math.min(points, pending);
+  player.weaponPointDebt = pending - offset;
+  player.wpoints += points - offset;
+}
+function grantLevelPoints(level) {
+  creditWeaponPoints(weaponPointsForLevel(level));
+  player.points += survivalPointsForLevel(level);
 }
 function gainXp(n, { applyBonus = true } = {}) {
   if (player.level >= MAX_LEVEL) return;
@@ -334,8 +345,7 @@ function gainXp(n, { applyBonus = true } = {}) {
   let up = 0;
   while (player.level < MAX_LEVEL && player.xp >= xpNeed(player.level)) {
     player.xp -= xpNeed(player.level); player.level++;
-    player.wpoints += weaponPointsForLevel(player.level);
-    player.points += survivalPointsForLevel(player.level);
+    grantLevelPoints(player.level);
     up++;
     // O servidor aceita no máximo +3 níveis por revisão. Um ganho grande
     // de XP (boss/evento) precisa salvar etapas intermediárias ANTES que

@@ -469,13 +469,27 @@ function weaponSkillCap(id) {
   if (id === "str") return 100;
   return WEAPON_SKILL_IDS.includes(id) ? 120 : ATTR_MAX;
 }
-// Pontos de arma: 4 por nível do 2 ao 50 e 3 por nível do 51 ao 200 (curva 3).
-// Força consome pontos de atributo; proficiências consomem pontos de arma.
-const WEAPON_CURVE = 4;
+// Aos 200: 590 pontos para armas e 53 pontos extras de Stats.
+const WEAPON_CURVE = 5, WEAPON_POINTS_REALLOCATED = 56, EXTRA_STAT_POINTS = 53;
 let fmWeaponCurveMsg = false;   // a conta passou pela migração (aviso ao entrar)
-function weaponPointsAtLevel(level) {
+function legacyWeaponPointsAtLevel(level) {
   const l = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level)));
   return Math.max(0, Math.min(l, 50) - 1) * 4 + Math.max(0, l - 50) * 3;
+}
+function proportionalPointsAtLevel(level, total) {
+  const l = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level)));
+  return Math.floor((l - 1) * total / (MAX_LEVEL - 1));
+}
+function weaponPointsAtLevel(level) {
+  return legacyWeaponPointsAtLevel(level) - proportionalPointsAtLevel(level, WEAPON_POINTS_REALLOCATED);
+}
+function migrateExtraStatPoints(ch) {
+  const pointsToRemove = proportionalPointsAtLevel(ch.level, WEAPON_POINTS_REALLOCATED);
+  const available = Math.min(pointsToRemove, Math.max(0, ch.wpoints));
+  ch.wpoints -= available;
+  // Proficiências confirmadas ficam intactas. Próximos ganhos de arma compensam a diferença.
+  ch.weaponPointDebt = pointsToRemove - available;
+  ch.points += proportionalPointsAtLevel(ch.level, EXTRA_STAT_POINTS);
 }
 // personagem da curva antiga (8/7 por nível) com mais pontos de arma do que a curva nova dá:
 // devolve os pontos de arma gastos e acerta o total pela curva nova (reset grátis só das armas)
@@ -484,7 +498,7 @@ function migrateWeaponCurve(ch, profId) {
   const start = (id) => (ATTRS.find((a) => a.id === id) || { start: 0 }).start;
   const bonus = PROF_WEAPON[profId] || {};
   const bonusSum = Object.values(bonus).reduce((a, b) => a + b, 0);
-  const budget = weaponPointsAtLevel(ch.level) + bonusSum;
+  const budget = legacyWeaponPointsAtLevel(ch.level) + bonusSum;
   const oldWeaponIds = ["str", ...WEAPON_SKILL_IDS];
   const spent = oldWeaponIds.reduce((a, id) => a + Math.max(0, (ch.attrs[id] || 0) - start(id)), 0);
   if (spent + (ch.wpoints || 0) <= budget) return false;
@@ -504,9 +518,10 @@ function migrateStrengthPool(ch, profId) {
 function weaponPointsForLevel(level) {
   return weaponPointsAtLevel(level) - weaponPointsAtLevel(level - 1);
 }
-// Pontos de sobrevivência são uma reserva SEPARADA dos 700 de armas.
+// Stats mantêm os pontos regulares e recebem a parcela extra de cada nível.
 function survivalPointsForLevel(level) {
-  return level <= 50 ? 3 : level <= 100 ? 2 : 1;
+  const regular = level <= 50 ? 3 : level <= 100 ? 2 : 1;
+  return regular + proportionalPointsAtLevel(level, EXTRA_STAT_POINTS) - proportionalPointsAtLevel(level - 1, EXTRA_STAT_POINTS);
 }
 const ATTRS = [
   { id: "endurance", name: "Endurance (vida)", start: 25 },

@@ -1262,7 +1262,7 @@ async function admLoadBugs() {
 }
 function admSetLevel(n) {
   n = Math.max(1, Math.min(MAX_LEVEL, n));
-  for (let l = player.level + 1; l <= n; l++) { player.points += survivalPointsForLevel(l); player.wpoints += weaponPointsForLevel(l); }
+  for (let l = player.level + 1; l <= n; l++) grantLevelPoints(l);
   player.level = n; player.xp = 0; recalcImplants(); syncChar();
 }
 function admGiveWeapon(id) {
