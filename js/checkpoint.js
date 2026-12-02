@@ -50,8 +50,8 @@ function runSnapshot() {
       outposts: OUTPOSTS.map(({ cx, cy }) => cellCode(cx, cy)),
       cells: allCells().map((cell) => ({
         cx: cell.cx, cy: cell.cy, layout: cell._legacyHospitalLoot ? undefined : cell.layout,
-        ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.reindeer || cell.capatazes || cell.bossRespawnAt || cell.cleared) ? {
-          bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, reindeer: cell.reindeer, capatazes: cell.capatazes,
+        ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.bossLifeId || cell.reindeer || cell.capatazes || cell.bossRespawnAt || cell.cleared) ? {
+          bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, bossLifeId: cell.bossLifeId, reindeer: cell.reindeer, capatazes: cell.capatazes,
           bossRespawnAt: cell.bossRespawnAt, cleared: cell.cleared
         } : {}),
         leftAt: cell.leftAt, visited: !!cell.visited,
@@ -175,6 +175,7 @@ function restoreRun() {
           if (cell.boss === "renas_natal") cell.reindeer = cleanReindeerStates(previous.reindeer, cell.zone);
           if (cell.boss === "capataz") cell.capatazes = cleanCapatazStates(previous.capatazes, cell.zone);
           cell.bossHp = Number.isFinite(previous.bossHp) && previous.bossHp > 0 ? previous.bossHp : null;
+          cell.bossLifeId = typeof previous.bossLifeId === "string" && previous.bossLifeId.length === 36 ? previous.bossLifeId : null;
           cell.bossRespawnAt = Number.isFinite(previous.bossRespawnAt) ? Math.max(0, previous.bossRespawnAt) : 0;
           cell.cleared = !!previous.cleared;
         }

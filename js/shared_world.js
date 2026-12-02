@@ -130,17 +130,22 @@ const fmWorld = (() => {
     if (channel !== next) return;
     channelReady = true;
     lastSnapshot = 0;
-    requestSync();
+    requestSync(true);
   }
-  function requestSync() {
+  function requestSync(reentry = false) {
     if (!channel || !channelReady || !isFollower()) return;
     channel.send({ type: "broadcast", event: "zombie-sync",
-      payload: { cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), from: id() } }).catch(() => {});
+      payload: { cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), from: id(),
+        reentry: reentry && !game.inside && !!world.cell.bossEncounter &&
+          scheduledBossAttempts(world.cell.bossEncounter) < BOSS_ATTEMPT_LIMIT ? world.cell.bossEncounter : null } }).catch(() => {});
   }
   function receiveRequest(event) {
     const p = event && event.payload;
     if (!p || !channelReady || !isAuthority() || !world ||
         !fmSocial.sameLocation(p)) return;
+    if (!game.inside && p.reentry && p.reentry === world.cell.bossEncounter && world.cell.bossRespawnAt > 0 &&
+        fmSocial.online().some(peer => peer.uid === p.from && fmSocial.sameLocation(peer)))
+      spawnScheduledBoss(nowMs(), "peer-reentry");
     sendSnapshot(true);
   }
   function requestRescueHorde(house) {
@@ -183,6 +188,7 @@ const fmWorld = (() => {
       r: z.r, angle: z.angle, state: z.state, anim: z.anim,
       noiseX: z.noiseX, noiseY: z.noiseY, noiseRemaining: Math.max(0, (z.noiseUntil || 0) - performance.now()),
       boss: !!z.boss, bossId: z.bossId || null, bossName: z.bossName || null, bossEncounter: z.bossEncounter || null,
+      ...(z.bossFighters?.length ? { bossFighters: z.bossFighters } : {}),
       capatazSlot: z.capatazSlot || null,
       xpEncounter: z.xpEncounter || null, xpTarget: z.xpTarget || null, roadSpawned: z.roadSpawned === true,
       speed: z.speed, dmg: z.dmg, hitDelay: z.hitDelay,
@@ -212,7 +218,7 @@ const fmWorld = (() => {
       ts: Date.now(), zombies: Zs().filter(z => z.hp > 0 && holidayEnemyActive(z)).slice(0, 100).map(packedZombie),
       bossCorpses: curCorpses().filter(c => c.table === "boss" && c.netId && holidayEnemyActive(c)).slice(-8).map(c => ({
         id: c.netId, bossId: c.bossId, encounter: c.bossEncounter || null,
-        x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime)
+        x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime), fighters: c.bossFighters
       })),
       bossEncounter: world.cell.bossEncounter, bossRespawnAt: world.cell.bossRespawnAt,
       capatazes: game.inside ? null : world.cell.capatazes,
@@ -283,6 +289,10 @@ const fmWorld = (() => {
       const previousTimer = z.abilT;
       const previousCast = z.castId || 0;
       Object.assign(z, d);
+      if (isLimitedScheduledBoss(z)) {
+        z.bossFighters = Array.isArray(d.bossFighters)
+          ? [...new Set(d.bossFighters.filter(uid => typeof uid === "string" && uid.length <= 64))].slice(0, 64) : [];
+      }
       z.artCueAt = Number.isFinite(d.artCueAge) && d.artCueAge >= 0 && d.artCueAge < 440 ? game.time - d.artCueAge : -Infinity;
       if (!wasNew && z.bossId === "necromante" && Number.isInteger(z.castId) &&
           z.castId > previousCast && Number.isFinite(z.castAngle)) {
@@ -320,19 +330,25 @@ const fmWorld = (() => {
       z.netBodyX = z.netBodyY = 0;
       next.push(z);
     }
+    let registeredFight = false;
     if (!game.inside && Array.isArray(data.bossCorpses)) {
       for (const c of data.bossCorpses.slice(-8)) {
         const boss = c && Object.hasOwn(BOSSES, c.bossId) && BOSSES[c.bossId];
         if (!boss || typeof c.id !== "string" || !Number.isFinite(c.x) || !Number.isFinite(c.y) ||
-            !Number.isFinite(c.angle) || !Number.isFinite(c.age) || curCorpses().some(o => o.netId === c.id)) continue;
+            !Number.isFinite(c.angle) || !Number.isFinite(c.age)) continue;
         if (!holidayEnemyActive({ bossId: c.bossId }) || ((boss.bug || boss.natal) && !c.encounter)) continue;
         const groupCorpse = c.bossId === "capataz" && CAPATAZ_KEYS.some(slot =>
           c.encounter === capatazLootKey(cell.bossEncounter, slot) && c.id === c.encounter);
         if (c.encounter != null && (typeof c.encounter !== "string" ||
             (!groupCorpse && !c.encounter.endsWith(`:${world.cell.code}:${c.bossId}`)) || !bossLootEncounterValid(c.encounter))) continue;
+        const fighters = Array.isArray(c.fighters)
+          ? [...new Set(c.fighters.filter(uid => typeof uid === "string" && uid.length <= 64))].slice(0, 64) : [];
+        if (isLimitedScheduledBoss({ bossId: c.bossId, bossEncounter: c.encounter }) &&
+            recordScheduledBossFight(c.encounter, c.id, fighters)) registeredFight = true;
+        if (curCorpses().some(o => o.netId === c.id)) continue;
         curCorpses().push({ netId: c.id, x: c.x, y: c.y, ang: c.angle, w: 44, h: 44, kind: "corpse",
           table: "boss", bossId: c.bossId, bossEncounter: c.encounter, name: boss.name, zone: world.cell.zone,
-          radius: boss.r, deathTime: game.time - Math.max(0, c.age), opened: false, life: Infinity });
+          radius: boss.r, deathTime: game.time - Math.max(0, c.age), opened: false, life: Infinity, bossFighters: fighters });
       }
     }
     if (!game.inside && cell.boss === "capataz") restoreCapatazCorpses(cell);
@@ -344,8 +360,11 @@ const fmWorld = (() => {
       const cell = world.cell;
       const live = next.find(z => z.bossEncounter === cell.bossEncounter);
       cell.bossRespawnAt = Math.max(cell.bossRespawnAt, data.bossRespawnAt);
+      if (live && isLimitedScheduledBoss(live)) cell.bossLifeId = live.netId;
+      else if (cell.boss !== "capataz") cell.bossLifeId = null;
       if (cell.boss !== "capataz") cell.bossHp = live?.hp || null;
     }
+    if (registeredFight) checkpoint("participação em abate de chefe registrada");
   }
   // A interpolação é apenas visual. Nunca simula IA separadamente em seguidores.
   function smoothZombies() {
@@ -415,6 +434,7 @@ const fmWorld = (() => {
     if (!shooter) return;
     const z = Zs().find(x => x.netId === p.netId && x.hp > 0);
     if (!z || !holidayEnemyActive(z) || Math.hypot(shooter.x - z.x, shooter.y - z.y) > 1000) return;
+    noteScheduledBossHit(z, p.uid);
     if (isBossXpTarget(z) && typeof p.xpRequest === "string" && p.xpRequest.length === 36) {
       channel.send({ type: "broadcast", event: "boss-hit-confirmed", payload: {
         request: p.xpRequest, uid: p.uid, leader: id(), netId: p.netId,

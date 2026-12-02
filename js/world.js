@@ -115,7 +115,7 @@ function syncBossSchedule(now = bossNow()) {
     if (cell.bossEncounter === encounter) continue;
     if (world?.cell === cell && cell.bossEncounter && (BOSSES[cell.boss]?.natal || BOSSES[cell.boss]?.bug || cell.boss === "capataz"))
       zombies = zombies.filter(z => z.bossEncounter !== cell.bossEncounter && z.xpEncounter !== cell.bossEncounter);
-    cell.boss = id; cell.bossEncounter = encounter; cell.bossXp = null; cell.bossHp = null; cell.reindeer = null; cell.capatazes = null; cell.bossRespawnAt = 0; cell.cleared = false;
+    cell.boss = id; cell.bossEncounter = encounter; cell.bossXp = null; cell.bossHp = null; cell.bossLifeId = null; cell.reindeer = null; cell.capatazes = null; cell.bossRespawnAt = 0; cell.cleared = false;
   }
   MAP.bossCycle = cycle;
   MAP.bossScheduleKey = scheduleKey;
@@ -634,11 +634,11 @@ function randomInRow(r, minDist) { return randomInArea(minDist); }
 function bossAlive() { const c = world.cell; return !!c.boss; }
 // chega na área: zumbis aparecem; numa área de chefe, todos vêm atrás de você
 const ZOMBIE_MULT = 1.3;   // +30% de zumbis em cada área (na chegada e no limite de quem vai aparecendo)
-function activateArea() {
+function activateArea(reentering = false) {
   const cell = world.cell;
   if (world.pop) return;
   world.pop = true;
-  if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) { fmWorld.requestSync(); return; }
+  if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) { fmWorld.requestSync(reentering); return; }
   for (const o of world.lootList) if (o.opened && game.time - o.openedAt > 300000) {
     o.opened = false; o.preparedLoot = null;
   } // saques voltam depois de 5 min
@@ -654,12 +654,18 @@ function activateArea() {
   if (boss) {
     for (const m of zombies.slice(before)) { m.wave1 = !cell.cleared; alertZombie(m); }
     world.wave1N = cell.cleared ? 0 : zombies.length - before;
-    spawnScheduledBoss();
+    spawnScheduledBoss(bossNow(), reentering ? "reentry" : null);
   }
 }
-function spawnScheduledBoss(now = bossNow()) {
+function spawnScheduledBoss(now = bossNow(), reason = null) {
   const cell = world.cell;
-  if (!cell.bossEncounter || !bossEventActive(cell.boss, now) || cell.bossRespawnAt > now || zombies.some(z => z.bossEncounter && z.hp > 0)) return;
+  if (!cell.bossEncounter || !bossEventActive(cell.boss, now) || zombies.some(z => z.bossEncounter && z.hp > 0)) return;
+  const individual = cell.boss !== "capataz" && cell.boss !== "renas_natal";
+  const localEligible = !individual || scheduledBossAttempts(cell.bossEncounter) < BOSS_ATTEMPT_LIMIT;
+  const peers = typeof fmSocial !== "undefined" && fmSocial.online().some(p => p.uid && fmSocial.sameLocation(p));
+  if (!localEligible && !peers) return;
+  const reentry = individual && ((reason === "reentry" && localEligible) || reason === "peer-reentry");
+  if (!reentry && cell.bossRespawnAt > now) return;
   if (cell.boss === "renas_natal") {
     if (zombies.some(z => z.xpEncounter === cell.bossEncounter && z.hp > 0)) return;
     if (cell.reindeer?.every(state => state?.hp === 0)) { restoreReindeerCorpses(cell); return; }
@@ -670,6 +676,7 @@ function spawnScheduledBoss(now = bossNow()) {
     const p = randomInArea(520) || { x: MID_X, y: MID_Y };
     const boss = spawnBoss(p.x, p.y, cell.zone, cell.boss, cell.bossEncounter);
     if (!boss) return;
+    boss.netId = cell.bossLifeId ||= crypto.randomUUID();
     alertZombie(boss);
   }
   game.banner = { text: `☠ ${BOSSES[cell.boss].name}`, sub: cell.cleared ? "O chefe está aqui · menos zumbis nesta área" : "O chefe sentiu sua presença: todos os zumbis da área vêm atrás de você!", t: 4200, color: "#e04a4a" };
@@ -754,7 +761,7 @@ function gotoCell(cell, pos) {
   game.snapCam = true;
   const RG = REGIONS[cell.tier];
   game.banner = { text: `${cell.code} · ${cell.name}`, sub: `Área ${RG.name} · ${RG.diff}${cell.op != null ? " · posto seguro" : ""}`, t: 2600, color: RG.color };
-  activateArea();
+  activateArea(true);
   if (!game.restoring && cell.op == null) spawnNatalBoxes();   // evento de Natal
   if (!game.restoring && !game.trans) checkpoint("troca de zona");
 }

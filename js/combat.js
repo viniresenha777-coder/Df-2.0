@@ -373,6 +373,7 @@ function moveAfterAttack(z, knockback) {
 }
 function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = null) {
   if (typeof holidayEnemyActive === "function" && !holidayEnemyActive(z)) return 0;
+  if (isLimitedScheduledBoss(z) && scheduledBossAttempts(z.bossEncounter) >= BOSS_ATTEMPT_LIMIT) return 0;
   const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg, {
     boss: isBossXpTarget(z), bossId: z.bossId, angle: z.angle,
     pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
@@ -400,6 +401,7 @@ function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = nul
     return d;
   }
   const displacement = attackKnockback(z, knockback);
+  if (d > 0) noteScheduledBossHit(z);
   xpForDamage(z, d);
   z.hp -= d; z.flash = 90;
   if (displacement && deferredKnockbacks) deferredKnockbacks.push({ z, displacement });
@@ -983,6 +985,36 @@ function spawnCapatazPack(cell) {
 }
 const BOSS_XP_BY_REGION = [1000, 2500, 4000, 6000, 9000, 12000, 16000, 20000, 25000];
 function isBossXpTarget(z) { return z.boss || z.type === "alce_natal"; }
+const BOSS_ATTEMPT_LIMIT = 3;
+function isLimitedScheduledBoss(z) {
+  return !!z.bossEncounter && z.bossId !== "capataz" && z.bossId !== "renas_natal";
+}
+function bossFightPlayerId() {
+  return typeof fmCloud !== "undefined" ? fmCloud.userId?.() || "local" : "local";
+}
+function cleanBossFightAttempts(lives) {
+  return [...new Set(lives.filter(id => typeof id === "string" && id.length === 36))]
+    .slice(0, BOSS_ATTEMPT_LIMIT);
+}
+function scheduledBossAttempts(encounter) {
+  return save.bossFightAttempts?.[encounter]?.length ?? 0;
+}
+function noteScheduledBossHit(z, uid = bossFightPlayerId()) {
+  if (!isLimitedScheduledBoss(z)) return;
+  const fighters = z.bossFighters ??= [];
+  if (!fighters.includes(uid) && fighters.length < 64) fighters.push(uid);
+}
+function recordScheduledBossFight(encounter, lifeId, fighters) {
+  if (!bossLootEncounterValid(encounter) || typeof lifeId !== "string" || lifeId.length !== 36 ||
+      !Array.isArray(fighters) || !fighters.includes(bossFightPlayerId())) return false;
+  if (scheduledBossAttempts(encounter) >= BOSS_ATTEMPT_LIMIT) return false;
+  const attempts = save.bossFightAttempts ??= {};
+  for (const key of Object.keys(attempts)) if (!bossLootEncounterValid(key)) delete attempts[key];
+  const lives = attempts[encounter] ??= [];
+  if (lives.includes(lifeId)) return false;
+  lives.push(lifeId);
+  return true;
+}
 function zombieXpTotal(z) {
   if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : z.capatazSlot ? CAPATAZ_KEYS.length : 1);
   return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1);
@@ -1023,7 +1055,9 @@ function killZombie(z, passWeapon) {
   z.dead = true; z.hp = Math.min(z.hp, 0);
   // Um pacote atrasado não cria corpo, experiência ou recompensa após o fim.
   if (!holidayEnemyActive(z)) return;
-  if (passWeapon?.passInstance && WDEF[passWeapon.id]?.passOnly) {
+  const canCredit = !isLimitedScheduledBoss(z) ||
+    (scheduledBossAttempts(z.bossEncounter) < BOSS_ATTEMPT_LIMIT && z.bossFighters?.includes(bossFightPlayerId()));
+  if (canCredit && passWeapon?.passInstance && WDEF[passWeapon.id]?.passOnly) {
     const definition = WDEF[passWeapon.id];
     const previous = passWeapon.passKills || 0;
     passWeapon.passKills = Math.min(definition.mastery, previous + 1);
@@ -1033,21 +1067,24 @@ function killZombie(z, passWeapon) {
       checkpoint("maestria de arma concluída");
     }
   }
-  game.kills++;
-  killBounty(z); // dinheiro por abate, conforme a região
-  const kw = curW();
-  stat("kills");
-  if (z.type === "dog") stat("dogs");
-  if (z.type === "abomination") stat("monsters");
-  if (kw.melee) stat("meleeKills");
-  if (kw.cat === "rifles") stat("rifleKills");
-  if (kw.burn || kw.fire || z.burn > 0) stat("fireKills");
-  if (isNight()) stat("nightKills");
-  if (z.horde && game.horde) game.horde.killed++;
-  if (z.boss) { stat("bosses"); if (regionOf(z.zone) >= 6) stat("bossR5"); }
-  if (z.boss || (z.type === "alce_natal" && z.christmasPack)) stat("campeonatoBosses");
-  if (game.killSrc === "car") stat("carKills");
-  if (player.fx.killHeal) player.hp = Math.min(player.maxHp, player.hp + player.fx.killHeal);
+  if (canCredit) {
+    game.kills++;
+    killBounty(z); // dinheiro por abate, conforme a região
+    const kw = curW();
+    stat("kills");
+    if (z.type === "dog") stat("dogs");
+    if (z.type === "abomination") stat("monsters");
+    if (kw.melee) stat("meleeKills");
+    if (kw.cat === "rifles") stat("rifleKills");
+    if (kw.burn || kw.fire || z.burn > 0) stat("fireKills");
+    if (isNight()) stat("nightKills");
+    if (z.horde && game.horde) game.horde.killed++;
+    if (z.boss) { stat("bosses"); if (regionOf(z.zone) >= 6) stat("bossR5"); }
+    if (z.boss || (z.type === "alce_natal" && z.christmasPack)) stat("campeonatoBosses");
+    if (game.killSrc === "car") stat("carKills");
+    if (player.fx.killHeal) player.hp = Math.min(player.maxHp, player.hp + player.fx.killHeal);
+    missionProgress("kill", 1); missionProgress("killcat", 1, kw.cat); missionProgress("killtype", 1, z.type);
+  }
   const zt0 = ZTYPES[z.type];
   if (zt0.gas && !z.boss) { addHazard(z.x, z.y, 70, 4500, 6 + diffOf(z.zone) * 3, "gas"); }
   if (zt0.acidDeath && !z.boss) {
@@ -1056,20 +1093,23 @@ function killZombie(z, passWeapon) {
     if (Math.hypot(player.x - z.x, player.y - z.y) < 70) damagePlayer(z.dmg * 0.8 * 0.65, true);
   }
   if (z.bossId === "matriarca" || z.bossId === "pestilento") addHazard(z.x, z.y, 120, 8000, 15 + diffOf(z.zone) * 5, "acid");
-  missionProgress("kill", 1); missionProgress("killcat", 1, curW().cat); missionProgress("killtype", 1, z.type);
   sfx.kill(z); // morte com distância, panorâmica e abafamento
   bloodSpray(z.x, z.y, Math.random() * 6.283, 14);
   addBlood(z.x, z.y, z.r * 1.4);
   const corpses = curCorpses(), zx = ZTYPES[z.type].xp;
   if (z.boss) {
-    missionProgress("boss", 1);
+    if (canCredit) missionProgress("boss", 1);
     if (!game.inside && !z.capatazSlot && z.bossEncounter && world.cell.bossEncounter === z.bossEncounter) {
       world.cell.bossHp = null;
+      world.cell.bossLifeId = null;
       world.cell.bossRespawnAt = bossNow() + BOSS_RESPAWN_MS;
     }
-    game.score += 150;   // XP do chefe já veio pelo dano (xpForDamage)
+    if (canCredit) game.score += 150;   // XP do chefe já veio pelo dano (xpForDamage)
     corpses.push({ x: z.x - 22, y: z.y - 22, w: 44, h: 44, kind: "corpse", table: "boss", bossId: z.bossId, bossEncounter: z.capatazSlot ? z.netId : z.bossEncounter, name: z.bossName || "Chefe", opened: false, life: Infinity,
-      netId: z.netId, ang: z.angle, deathTime: game.time, radius: z.r, zone: z.zone, skin: z.skin, cloth: z.cloth });
+      netId: z.netId, ang: z.angle, deathTime: game.time, radius: z.r, zone: z.zone, skin: z.skin, cloth: z.cloth,
+      bossFighters: z.bossFighters });
+    if (isLimitedScheduledBoss(z) && recordScheduledBossFight(z.bossEncounter, z.netId, z.bossFighters))
+      checkpoint("abate de chefe registrado");
     if (z.capatazSlot) {
       rememberCapataz(z);
       checkpoint("Capataz derrotado");
