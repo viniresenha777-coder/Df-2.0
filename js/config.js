@@ -134,8 +134,8 @@ const VESTS = [
   { name: "Armadura de Combate Pesada", dur: 190,     armor: 24, price: 160000,  color: "#2f4a6a", rar: 2, slow: 8 },
   { name: "Armadura Tática do Deserto", dur: 230,     armor: 22, price: 240000,  color: "#a08458", rar: 2, acid: 40 },
   { name: "Armadura de Combate Urbano", dur: 260,     armor: 22, price: 320000, color: "#3a3a3e", rar: 2, stealth: 20 },
-  { name: "Armadura de Segurança de Elite", dur: 320, armor: 30, credits: 900, color: "#2a2a2c", rar: 3, hp: 15 },
-  { name: "Armadura Tática Avançada", dur: 380,       armor: 34, credits: 900, color: "#7a6a4a", rar: 3 },
+  { name: "Armadura de Segurança de Elite", dur: 320, armor: 30, credits: 900, color: "#2a2a2c", rar: 3, hp: 15, scrapMultiplier: 0.5 },
+  { name: "Armadura Tática Avançada", dur: 380,       armor: 34, credits: 900, color: "#7a6a4a", rar: 3, scrapMultiplier: 0.5 },
   { name: "Armadura de Assalto Pesada", dur: 500,     armor: 45, craft: true,  color: "#3a4a32", rar: 4, slow: 6, hp: 25, acid: 25 },
   // Colete de Natal (modelo 3D próprio). dur = durabilidade máxima em pontos ·
   // creditsVip = preço para VIP (Membros Gold) · repairLevel = nível mínimo para consertar ·

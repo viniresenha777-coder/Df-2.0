@@ -89,7 +89,8 @@ function implantSellPrice(im) { return IMP[im.id].scrap || 0; }
 function matSellPrice(id) { return { sucata: 300, pecas: 700, eletronicos: 1100, nucleo: 8000, placa: 6000,
   placa_circuito: 20000, interface_implante: 20000, bateria_implante: 20000, sucata_rara: 12000, coracao_demonio: 60000 }[id] || Math.round(((MATS[id] && MATS[id].price) || 0) * SCRAP_RATE) || 100; }
 function vestBaseSellPrice(v) {
-  return v.scrap || Math.round((v.price || (v.credits || 0) * 500) * SCRAP_RATE) || 20;
+  const base = v.scrap || Math.round((v.price || (v.credits || 0) * 500) * SCRAP_RATE) || 20;
+  return base * (v.scrapMultiplier ?? 1);
 }
 // O Natalino mantém a revenda sem desconto por desgaste. O bônus inato do Corrupted não altera a revenda.
 function vestSellPrice(i, dur, upgrades) {

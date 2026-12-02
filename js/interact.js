@@ -136,12 +136,19 @@ const HIGH_REGION_VEST_POOL = {
   4: [9]     // Armadura de Assalto Pesada
 };
 const HIGH_REGION_VEST_RARITIES = [1, 2, 3, 4];
-function lootVest(zone) {
-  if (regionOf(zone) >= HIGH_REGION_EQUIPMENT) {
-    const rarity = rollRarity(zone, 0, null, 4, HIGH_REGION_VEST_RARITIES);
+// Pontos percentuais da chance de colete anterior. Só o peso lendário foi
+// limitado, para aproximadamente 0,30% por busca comum sem bônus.
+const REGULAR_VEST_RARITY_WEIGHTS = {
+  7: [0, 14.286, 34.694, 34.694, 16.132], // Roxa
+  8: [0, 10, 30, 38, 13.217],            // Cinza
+};
+function lootVest(zone, weights = null) {
+  const region = regionOf(zone);
+  if (region >= HIGH_REGION_EQUIPMENT) {
+    const rarity = rollRarity(zone, 0, null, 4, HIGH_REGION_VEST_RARITIES, weights);
     return { type: "vest", idx: pick(HIGH_REGION_VEST_POOL[rarity]), mcArmor: player.flags.mc ? 6 : 0 };
   }
-  const ids = VESTS.map((v, i) => i).filter((i) => VESTS[i].price), max = Math.min(ids.length - 1, 1 + regionOf(zone));
+  const ids = VESTS.map((v, i) => i).filter((i) => VESTS[i].price), max = Math.min(ids.length - 1, 1 + region);
   return { type: "vest", idx: ids[Math.floor(Math.random() * (max + 1))], mcArmor: player.flags.mc ? 6 : 0 };
 }
 function vestChance(t) { return (t.weapon || 0) * 0.3 * (1 + player.fx.armorFind / 100) * (vipActive() ? 1.6 : 1); }
@@ -239,12 +246,15 @@ function rollRegularLoot(zone, lootChance, buildingType) {
   const weaponMultiplier = 0.8 * Math.max(0, 1 + player.fx.hunter / 100);
   const ordinaryWeaponWeight = COMMON_EQUIPMENT_BASE * weaponMultiplier;
   const extraWeaponWeight = buildingBonus * weaponMultiplier;
-  const vestWeight = 0.85 * (COMMON_EQUIPMENT_BASE + buildingBonus) * Math.max(0, 1 + player.fx.armorFind / 100);
+  const region = regionOf(zone);
+  const vestRarityWeights = REGULAR_VEST_RARITY_WEIGHTS[region];
+  const vestScale = vestRarityWeights ? vestRarityWeights.reduce((sum, weight) => sum + weight, 0) / 100 : 1;
+  const vestWeight = 0.85 * (COMMON_EQUIPMENT_BASE + buildingBonus) * Math.max(0, 1 + player.fx.armorFind / 100) * vestScale;
   // Compensa os sorteios de implante que têm prioridade na Cinza para
   // aproximar a média final de equipamentos de 120% da média da Roxa.
-  const regionEquipmentMultiplier = regionOf(zone) === 8 ? 1.23 : 1;
+  const regionEquipmentMultiplier = region === 8 ? 1.23 : 1;
   const equipmentRoll = Math.random() * lootChance / (vip * regionEquipmentMultiplier * REGULAR_EQUIPMENT_CHANCE_MULTIPLIER);
-  if (equipmentRoll < vestWeight) return [lootVest(zone)];
+  if (equipmentRoll < vestWeight) return [lootVest(zone, vestRarityWeights)];
   const weaponRoll = equipmentRoll - vestWeight;
   if (weaponRoll < ordinaryWeaponWeight / 2) {
     // Rejeições de raridade continuam pesando na escolha da arma, sem transformar equipamento em ponto vazio.

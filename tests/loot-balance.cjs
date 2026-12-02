@@ -135,7 +135,8 @@ test('armas e coletes usam 65% da chance anterior nos saques comuns, inclusive c
     Object.assign(ctx.player.fx, { hunter, armorFind });
     const base = 0.0371 + (building ? 0.0028 : 0);
     const multiplier = 0.65 * (vip ? 1.6 : 1) * (zone === 8 ? 1.23 : 1);
-    const vest = base * 0.85 * (1 + armorFind / 100) * multiplier;
+    const vestRarityBudget = zone === 8 ? 0.91217 : 1;
+    const vest = base * 0.85 * (1 + armorFind / 100) * multiplier * vestRarityBudget;
     const equipment = vest + base * 0.8 * (1 + hunter / 100) * multiplier;
     const result = roll => {
       // A Cinza sorteia componentes e blueprints antes do equipamento.

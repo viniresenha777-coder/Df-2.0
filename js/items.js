@@ -399,11 +399,11 @@ function randomAmmoDrop(zone) {
 const REGULAR_LEGENDARY_REGION = 4; // Vermelha
 const NATAL_LEGENDARY_REGION = 3;   // Laranja
 const HIGH_REGION_EQUIPMENT = 7;  // Roxa e Cinza
-function rollRarity(zone, boost, minLegendaryRegion = null, maxRarity = 4, eligible = null) {
+function rollRarity(zone, boost, minLegendaryRegion = null, maxRarity = 4, eligible = null, weights = null) {
   const region = regionOf(zone);
   const weaponDrop = minLegendaryRegion !== null;
   const earlyVip = weaponDrop && region < 2 && vipActive();
-  let w = REGIONS[region].loot.slice();
+  let w = (weights ?? REGIONS[region].loot).slice();
   if (earlyVip) boost = Math.max(1, boost);
   if (player && player.fx && Math.random() * 100 < player.fx.luck) boost++;
   for (let b = 0; b < boost; b++) w = w.map((v, i) => v * 0.65 + (i > 0 ? w[i - 1] * 0.35 : 0));
