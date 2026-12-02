@@ -11,7 +11,7 @@ const weapons = {
 };
 const vests = {'5':{armor:22,price:240000,acid:40,rar:2,dur:230},'6':{armor:22,price:320000,stealth:20,rar:2,dur:260},
   '11':{armor:90,speed:5,acid:50,scrap:250000,mythic:true,noTrade:true,dur:900,upgrades:{speed:24,armor:24}}};
-const packs = {fm_pack_basica:{slots:4,speedPenalty:3,level:25},fm_pack_expedicao:{slots:8,speedPenalty:7,level:120},mochila_black_card:{slots:10,speedPenalty:-8,level:1}};
+const packs = {fm_pack_basica:{slots:4,speedPenalty:3,level:25},fm_pack_expedicao:{slots:8,speedPenalty:7,level:120},mochila_black_card:{slots:10,speedPenalty:-8,level:1,special:true}};
 const implants = {
   x_violence:{tier:3,scrap:30000,fx:{firepower:5}},
   t2_salvage:{tier:2,scrap:21000,fx:{ammoLoot:5,greed:5,hunter:5,armorFind:5}},
@@ -25,11 +25,12 @@ const rarity = ['Comum','Incomum','Rara','Épica','Lendária'];
 const colors = ['#c9c4b4','#6fd06a','#4aa3ff','#b46bff','#ffb030'];
 const rarityGlows = ['','uncommon','rare','epic','legendary'];
 const mythicColor = '#fa60dd';
+const specialColor = '#ff574a';
 const implantRarityIndex = implant => implant.tier === 1 ? 2 : implant.tier === 2 ? 3 : 4;
 const rewardGlows = {
   'mochila:fm_pack_basica':'rare',
   'mochila:fm_pack_expedicao':'epic',
-  'mochila:mochila_black_card':'mythic',
+  'mochila:mochila_black_card':'special',
 };
 export function brilhoRecompensa(reward, color) {
   if (reward.tipo === 'giro') return 'blueprint';
@@ -93,7 +94,9 @@ export function detalhesItem(reward) {
     }
   } else if(reward.tipo==='mochila' && packs[reward.id]) {
     const p=packs[reward.id];
-    add('Tipo','Mochila','blue');add('Espaços','+'+p.slots,'green');add('Velocidade',signed(-p.speedPenalty)+'%',p.speedPenalty>0?'orange':'green');add('Nível mínimo',p.level,'green');add('Ferro-Velho','Não vende','gold');
+    add('Tipo','Mochila','blue');
+    if (p.special) { color=specialColor; add('Classificação','Especial'); }
+    add('Espaços','+'+p.slots,'green');add('Velocidade',signed(-p.speedPenalty)+'%',p.speedPenalty>0?'orange':'green');add('Nível mínimo',p.level,'green');add('Ferro-Velho','Não vende','gold');
   } else if(reward.tipo==='implante' && implants[reward.id]) {
     const i=implants[reward.id];
     const rank=implantRarityIndex(i);

@@ -99,6 +99,9 @@ function inspectionSlot(x,y,w,h,paint) {
   paint();
   ctx.restore();
 }
+function weaponDisplayRarity(weapon) {
+  return weapon.id === "minigun_inf" ? SPECIAL_RARITY : weaponRarity(weapon);
+}
 function inspectionWatch(x,y,w,h,title,color,rows) {
   if (mouse.x>=x && mouse.y>=y && mouse.x<x+w && mouse.y<y+h) {
     inspectionHover={title,color,rows};
@@ -309,8 +312,8 @@ function inspectionWeapons(data) {
   inspectionPanel(x,y,w,158,"armas-equipadas","ARMAS EQUIPADAS");
   for (let i=0;i<3;i++) {
     const id=data.armas?.[i], weapon=id && Object.hasOwn(WDEF,id)?WDEF[id]:null;
-    const yy=y+34+i*39, special=weapon?.id==="minigun_inf";
-    const style=special?SPECIAL_RARITY:weapon?weaponRarity(weapon):null;
+    const yy=y+34+i*39;
+    const style=weapon?weaponDisplayRarity(weapon):null;
     const color=style?.color || "#636558";
     const edge=style?.name==="Mítica"?"#ff3124":color;
     inspectionRow(x+8,yy,w-16,36,121,edge,style?.name);
@@ -331,7 +334,7 @@ function inspectionWeapons(data) {
         const up=Object.fromEntries(UP_STATS.map(({id})=>[id,clamp(details?.[id] || 0,0,max)]));
         const instance={id:weapon.id,up,passKills:details?.abates || 0};
         const rows=[[`Categoria: ${CAT_LABEL[weapon.cat] || CATNAME[weapon.cat] || "Arma"}`,"#8bc9f5"],
-          [special?"Classificação: Especial":`Raridade: ${style.name}`,color],
+          [style===SPECIAL_RARITY?"Classificação: Especial":`Raridade: ${style.name}`,color],
           ...weaponInfoRows(weapon,instance,false).map(([key,value])=>[`${key}: ${value}`,key==="Ferro-Velho"?"#f4c44d":undefined])];
         if (up.acc+up.dmg+up.rel) rows.push([`Melhorias: ${up.acc}.${up.dmg}.${up.rel}`,"#8bed92"]);
         if (weapon.mastery && Number.isFinite(details?.abates)) rows.push([`Maestria: ${inspectionValue(details.abates)} / ${inspectionValue(weapon.mastery)}`,"#f4c44d"]);

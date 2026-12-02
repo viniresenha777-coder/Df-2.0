@@ -1,5 +1,5 @@
 import { criarCheckout } from './checkout.mjs';
-import { ligarTooltips, htmlDetalhes, detalhesItem, brilhoRecompensa } from './item-tooltip.mjs?v=20261130-bordas';
+import { ligarTooltips, htmlDetalhes, detalhesItem, brilhoRecompensa } from './item-tooltip.mjs?v=black-card-premium';
 import { ligarRanking } from './ranking.mjs';
 
 const $ = selector => document.querySelector(selector);
@@ -9,7 +9,6 @@ const dialog = $('#janela'), content = $('#janela-conteudo');
 const sprites = {
   municao: [433, 379, 483, 419], nucleo: [672, 375, 711, 415],
   creditos: [834, 377, 886, 424], medicamento: [513, 627, 573, 670],
-  'mochila-exclusiva': [994, 623, 1045, 673],
 };
 
 function art(code) {
@@ -469,7 +468,7 @@ function render(catalog, recompensas) {
 }
 
 try {
-  const response = await fetch(new URL('./catalogo.json', import.meta.url));
+  const response = await fetch(new URL('./catalogo.json?v=black-card-premium', import.meta.url));
   if (!response.ok) throw new Error('Catálogo indisponível');
   const catalog = await response.json();
   const checkout = criarCheckout();

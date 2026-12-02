@@ -171,7 +171,7 @@ function clothingBonusRows(item) {
   ];
   return [];
 }
-function clothingRarity(item) { return item?.id === HANNYA_ID ? SPECIAL_RARITY : item?.rarity; }
+function clothingRarity(item) { return item?.id === HANNYA_ID || item?.special ? SPECIAL_RARITY : item?.rarity; }
 // ---------- Mochilas (slot "pack"): espaços extras no inventário e penalidade de velocidade ----------
 const fmBackpacks = [
   {
@@ -319,6 +319,7 @@ fmBackpacks.push({
   id: "mochila_black_card", name: "Mochila Black Card", slots: 10, speedPenalty: -8,
   level: 1, color: "#281b1d", accent: "#e86250", kind: "pack", set: "mochilas",
   setName: "Mochilas", texture: "canvas", atlasIndex: 9,
+  icon: "img/clothing/mochila-black-card-premium.webp", special: true,
 });
 for (const bag of fmBackpacks) {
   CLOTHING_ITEMS.push(bag);
@@ -652,10 +653,6 @@ function fmDrawBackpackIcon(item, x, y, w, h) {
 }
 function drawClothingIcon(item, x, y, w, h) {
   if (!item) return;
-  if (item.kind === "pack" && item.slots) {
-    fmDrawBackpackIcon(item, x, y, w, h);
-    return;
-  }
   if (item.icon) {
     let im = CLOTHING_PNG_CACHE[item.icon];
     if (!im) {
@@ -669,6 +666,10 @@ function drawClothingIcon(item, x, y, w, h) {
       ctx.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
       return;
     }
+  }
+  if (item.kind === "pack" && item.slots) {
+    fmDrawBackpackIcon(item, x, y, w, h);
+    return;
   }
   const k = Math.min(w, h) / 60;
   ctx.save(); ctx.translate(x + w / 2, y + h / 2); ctx.scale(k, k);

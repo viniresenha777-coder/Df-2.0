@@ -131,6 +131,7 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
 .reward[data-glow="legendary"] { --reward-glow:#ffb030; --reward-frames:url('../img/inspecao/raridade-lendario.png'); }
 .reward[data-glow="blueprint"] { --reward-glow:#69baff; --reward-frames:url('../img/inspecao/raridade-raro.png'); }
 .reward[data-glow="mythic"] { --reward-glow:#fa60dd; --reward-frames:url('../img/inspecao/raridade-mitico.png'); --reward-surface:#351727; }
+.reward[data-glow="special"] { --reward-glow:#ff574a; --reward-frames:url('../img/inspecao/raridade-especial.png'); --reward-surface:#381917; }
 .reward[data-glow] { isolation:isolate; }
 .reward[data-glow] > :not(.reward-edge) { position:relative; }
 .reward-edge {
@@ -153,7 +154,7 @@ dialog{width:min(680px,calc(100% - 22px));padding:21px;background:#1b1a15;color:
   opacity:.32;
 }
 .pass-poster .reward[data-glow] .short { color:color-mix(in srgb,var(--reward-glow) 85%,white); }
-.pass-poster .reward[data-glow="mythic"] .short { color:var(--reward-glow); }
+.pass-poster .reward:is([data-glow="mythic"],[data-glow="special"]) .short { color:var(--reward-glow); }
 .reward[data-glow="mythic"] small b { color:#ffc3f0; }
 .reward[data-glow]:focus-visible { outline:2px solid var(--reward-glow); outline-offset:1px; }
 @media (prefers-reduced-motion:no-preference) {

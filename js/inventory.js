@@ -685,9 +685,10 @@ function drawItemCell(it, x, y, w, h, sel, label) {
   if (!it) return;
   if (it.kind === "weapon") {
     const d = WDEF[it.id];
-    if (d.rar >= 1) { ctx.strokeStyle = rarColor(d); ctx.globalAlpha = sel ? 1 : 0.55; ctx.lineWidth = 1.5; rr(x + 2, y + 2, w - 4, h - 4, 5); ctx.stroke(); ctx.globalAlpha = 1; }
+    const rarity = weaponDisplayRarity(d);
+    if (rarity !== RARITY[0]) drawEquipmentRarity(x + 2, y + 2, w - 4, h - 4, rarity);
     drawWeaponSide(d, x + w / 2, y + h / 2 - 4, Math.min(0.55, (w - 12) / 125));
-    txt(d.short || d.name, x + w / 2, y + h - 8, 10, !canUse(d) ? "#e07b5a" : rarColor(d), "center", true, w - 8);
+    txt(d.short || d.name, x + w / 2, y + h - 8, 10, !canUse(d) ? "#e07b5a" : rarity.color, "center", true, w - 8);
     const s = upSum(it);
     if (s) txt(`+${s}`, x + w - 6, y + 13, 10, "#ffd96a", "right", true);
   } else if (it.kind === "vest") {
