@@ -315,3 +315,20 @@ test('atlas usa oito direções, repouso/passos/golpe distintos e frame morto no
   c.run('BUG_BOSS_SPRITES.wendigo.complete=false; drawBugBoss(z)');
   assert.equal(draws.length, 2, 'fallback funciona antes de a imagem carregar');
 });
+
+test('Shotgun Sweet permanece exclusiva da loja de créditos até no sorteio épico de chefes', async () => {
+  const c = await client();
+  assert.equal(c.run('WDEF.dose.credits'), 750);
+  // Sempre escolha a Sweet se algum sorteio oferecer essa arma.
+  c.run('pick = list => list.find(item => item.id === "dose") || list[0]');
+  for (let min = 0; min <= 3; min++) {
+    for (let max = 3; max <= 4; max++) {
+      assert.notEqual(c.run('weaponBetween(' + min + ',' + max + ')'), 'dose');
+    }
+  }
+  c.run('rollRarity = () => 3');
+  for (let region = 0; region < 9; region++) {
+    assert.notEqual(c.run('randomWeaponDrop(' + region + '*REGION_ROWS, 0)'), 'dose');
+  }
+  assert.notEqual(c.run('replaceRetiredLootWeapons([{type:"weapon",inst:newInst("dose")}])[0].inst.id'), 'dose');
+});
