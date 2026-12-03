@@ -64,7 +64,7 @@ test('Não desativa apenas missões novas e mantém bônus, Natal e chefes norma
   assert.equal(c.run('bossCells().filter(c => BOSSES[c.boss].natal).length'), 18);
   assert.equal(c.run('bossCells().filter(c => !BOSSES[c.boss].bug && !BOSSES[c.boss].natal).length'), 60);
   assert.equal(c.run('fmHolidayBonus().exp'), 250);
-  assert.equal(c.run('craftRecipeIndexes().filter(i => RECIPES[i].bugTier).length'), 0);
+  assert.equal(c.run('craftRecipeIndexes().filter(i => RECIPES[i].bugTier).length'), 2);
   assert.equal(c.run('craftRecipeAvailable(RECIPES.find(r => r.implant === "implante_natal"))'), true);
 });
 
@@ -114,23 +114,18 @@ test('Não bloqueia morte atrasada, golpe, criação de chefe e saque reservado'
   assert.equal(c.ctx.game.found, null);
 });
 
-test('receitas desaparecem e Enter pendente não consome recursos nem fabrica outro item', async () => {
-  const c = await client(); c.supply('inicial');
-  const before = c.json('[game.money, player.pack, player.bag]');
-  const selected = c.ctx.game.ccur;
-  c.row.tem_missao = false;
-  await c.refresh();
-  assert.equal(c.run('craftRecipeIndexes().includes(game.ccur)'), false);
-  assert.equal(c.run('craftRecipeIndexes().length'), c.run('RECIPES.length - 2'));
-  c.run('craftRecipe()');
-  assert.deepEqual(c.json('[game.money, player.pack, player.bag]'), before);
-  assert.equal(c.ctx.game.ccur, selected);
-  assert.match(c.messages.at(-1), /desativadas/);
-  c.run('game.ccur=RECIPES.findIndex(r => r.bugTier)-1; craftKey("arrowdown")');
-  assert.equal(c.run('RECIPES[game.ccur].implant'), 'eye_of_zeus');
-  c.run('craftKey("arrowup")');
-  assert.equal(c.run('RECIPES[game.ccur].implant'), 'implante_natal');
-});
+for (const tier of ['inicial','avancado']) {
+  test('receita permanente com missão desativada e evento encerrado: ' + tier, async () => {
+    const c = await client(false, END);
+    c.supply(tier);
+    assert.equal(c.run('craftRecipeIndexes().includes(game.ccur)'), true);
+    c.run('craftRecipe()');
+    assert.equal(c.ctx.game.money, 0);
+    assert.deepEqual(c.json('player.bag.map(i => i.id)'), ['ovo_pesadelo_' + tier]);
+    assert.equal(c.checkpoints.at(-1), 'fabricação de implante');
+    assert.equal(c.run('fmBugMissionsActive()'), false);
+  });
+}
 
 test('Sim permite fabricar com materiais guardados após o evento, sem religar chefes', async () => {
   const c = await client(true, END); c.supply('avancado');

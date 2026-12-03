@@ -373,7 +373,7 @@ function drawEventoBug() {
   });
   if (!s?.temMissao) {
     txt("MISSÃO DESATIVADA", W / 2, 310, 20, "#a9a58f", "center", true);
-    txt("Chefes, materiais de missão e fabricação do Ovo do Pesadelo estão desativados.", W / 2, 344, 13, "#e5e0c8", "center", false, 850);
+    txt("As duas receitas do Ovo do Pesadelo continuam disponíveis na Oficina com os materiais guardados.", W / 2, 344, 13, "#e5e0c8", "center", false, 850);
     txt("Os bônus acima funcionam conforme o período do evento. Itens já conquistados são mantidos.", W / 2, 374, 12, "#a9a58f", "center", false, 850);
     hint("Valores atualizados automaticamente · Esc fecha");
     return;

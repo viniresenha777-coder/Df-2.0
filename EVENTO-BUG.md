@@ -10,7 +10,7 @@ No painel de administrador (**F2 → Evento Bug**):
 2. Clique em **Duração global** para informar horas; frações são convertidas para minutos. Alterar início ou duração recalcula o encerramento. Alterar encerramento recalcula a duração.
 3. Use **Estado do evento** para ligar ou desligar. Sem uma agenda futura válida, ligar oferece iniciar agora; com uma agenda válida, usa o período configurado.
 4. **Nome do evento** altera o título. **Editar bônus** abre cada tema, com seu nome, seis percentuais e os nomes exibidos de cada atributo. Armas e coletes têm percentuais independentes.
-5. **Tem missão?** alterna entre **SIM** e **NÃO**. A opção controla os quatro chefes novos, seus materiais e as duas receitas do Ovo do Pesadelo.
+5. **Tem missão?** alterna entre **SIM** e **NÃO**. A opção controla os quatro chefes novos e seus materiais.
 6. **Zerar todos os bônus do evento** grava os 18 percentuais como zero. Cada tema também tem seu próprio botão para zerar.
 7. **Ver como aparece no jogo** abre a tela pública; Esc retorna ao painel.
 
@@ -35,7 +35,7 @@ Nomes e rótulos são apresentação; os atributos internos continuam sendo expe
 
 ### Tem missão?
 
-Com **SIM**, os quatro chefes e seus drops aparecem durante a janela ativa, e as receitas ficam disponíveis. Com **NÃO**, a seção do implante/chefes/receita é ocultada, os quatro chefes e seus corpos saem do mapa e novos saques/fabricações são bloqueados. Uma ação atrasada de combate ou de rede também não entrega recompensa.
+Com **SIM**, os quatro chefes e seus drops aparecem durante a janela ativa, e as receitas ficam disponíveis. Com **NÃO**, a seção do implante/chefes/receita é ocultada, os quatro chefes e seus corpos saem do mapa e novos saques desses materiais são bloqueados. Uma ação atrasada de combate ou de rede também não entrega recompensa.
 
 Os bônus sazonais são independentes dessa opção. Itens já recebidos e efeitos de implantes já possuídos permanecem. O conteúdo próprio do Natal legado mantém as regras existentes.
 
@@ -85,7 +85,7 @@ Categoria **Especial**, cor vermelha. A versão inicial tem metade de todos os a
 | Pumpkin Head da mesma faixa | 5 |
 | Moedas | 2.000.000 |
 
-O custo é o mesmo nas duas versões, antes dos descontos normais da oficina. Com **Tem missão? = SIM**, a receita continua disponível depois do evento para quem guardou os materiais. Com **NÃO**, as duas receitas ficam ocultas e não consomem recursos nem por clique/Enter pendente.
+O custo é o mesmo nas duas versões, antes dos descontos normais da oficina. As duas receitas são permanentes. É possível fabricar com os materiais guardados mesmo depois do evento ou com a missão desativada.
 
 Só é permitido **um Ovo do Pesadelo equipado por vez**, incluindo cópias da mesma versão. Instalação, presets, recálculo, carregamento e salvamento validam essa família. Ao corrigir um save inconsistente, o jogo conserva os exemplares excedentes na bolsa, baú ou fila de recuperação persistida. O banco também rejeita saves com mais de um Ovo instalado, sem remover os itens guardados.
 
