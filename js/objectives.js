@@ -192,13 +192,27 @@ function natalMusicTick() {
   if (!want && natalMusicVol < 0.01 && !NATAL_MUSIC.paused) NATAL_MUSIC.pause();
   NATAL_MUSIC.volume = Math.max(0, Math.min(1, natalMusicVol));
 }
+function hordeApproachPoint(radius) {
+  const start = Math.random() * Math.PI * 2;
+  for (const distance of [520, 380, 260, 140]) {
+    for (let i = 0; i < 16; i++) {
+      const angle = start + i * Math.PI / 8;
+      const x = player.x + Math.cos(angle) * distance;
+      const y = player.y + Math.sin(angle) * distance;
+      if (x < radius || y < radius || x > WORLD_W - radius || y > WORLD_H - radius) continue;
+      if (walkable(x, y, radius) && losClear(x, y, player.x, player.y)) return { x, y };
+    }
+  }
+  return null;
+}
+
 function eventsTick(dt) {
   expireNatalBoxes();
   natalMusicTick();
   if (game.inside || game.over) return;
   game.evAir -= dt; game.evHorde -= dt;
   if (game.evAir <= 0) { spawnAirdrop(); game.evAir = rand(300000, 480000); }
-  if (game.evHorde <= 0 && game.area >= 1) { startHorde(); game.evHorde = rand(360000, 600000); }
+  if (game.evHorde <= 0 && game.area >= 1 && !game.horde) { startHorde(); game.evHorde = rand(360000, 600000); }
   for (const a of game.airdrops) {
     if (a.fall > 0) {
       a.fall -= dt;
@@ -211,18 +225,47 @@ function eventsTick(dt) {
   const hd = game.horde;
   if (hd) {
     hd.timer -= dt;
-    while (hd.spawned < hd.total && hd.timer <= 0) {
-      hd.timer += 350;
+    if (hd.spawned < hd.total && hd.timer <= 0) {
+      hd.timer = 350;
+      let next = null;
       const perp = hd.dir + Math.PI / 2, off = rand(-320, 320);
       for (let t = 0; t < 8; t++) {
         const x = player.x + Math.cos(hd.dir) * rand(680, 820) + Math.cos(perp) * off, y = player.y + Math.sin(hd.dir) * rand(680, 820) + Math.sin(perp) * off;
         if (x < 20 || y < 20 || x > WORLD_W - 20 || y > WORLD_H - 20 || !walkable(x, y, 16)) continue;
         const r = rowAt(y), z = makeZombie(x, y, pickZType(r), r);
-        z.horde = true; alertZombie(z); zombies.push(z); break;
+        if (!walkable(x, y, z.r + 2)) continue;
+        next = z;
+        break;
       }
-      hd.spawned++;
+      if (!next) {
+        const r = rowAt(player.y), type = pickZType(r);
+        const point = hordeApproachPoint(ZTYPES[type].r + 2);
+        if (point) next = makeZombie(point.x, point.y, type, r);
+      }
+      if (next) {
+        next.horde = true;
+        alertZombie(next);
+        zombies.push(next);
+        hd.spawned++;
+      }
     }
-    const alive = zombies.filter((z) => z.horde && z.hp > 0).length;
+    const survivors = zombies.filter((z) => z.horde && z.hp > 0);
+    const alive = survivors.length;
+    if (hd.spawned === hd.total && alive <= 2 && !adm.freeze && !zombieTargetHidden()) {
+      for (const z of survivors) {
+        const distance = Math.hypot(z.x - player.x, z.y - player.y);
+        const inaccessible = distance > 1400 || !losClear(z.x, z.y, player.x, player.y);
+        z.hordeBlockedMs = inaccessible ? (z.hordeBlockedMs || 0) + dt : 0;
+        if (z.hordeBlockedMs < 12000) continue;
+        z.hordeBlockedMs = 0;
+        const point = hordeApproachPoint(z.r + 2);
+        if (!point) continue;
+        z.x = point.x;
+        z.y = point.y;
+        z.lose = z.stuckT = z.detourT = 0;
+        alertZombie(z);
+      }
+    }
     hd.left = alive + (hd.total - hd.spawned);
     if (hd.spawned >= hd.total && alive === 0) {
       if (hd.killed >= hd.total * 0.6) { stat("hordes"); giveReward({ money: Math.round(3000 * econ().reward + game.area * 400), xp: 200 + game.area * 40, mats: { sucata: 3, pecas: 2 } }, "Horda derrotada!"); }
@@ -243,7 +286,9 @@ function spawnAirdrop() {
   }
 }
 function startHorde() {
-  const reg = diffOf(game.area), total = Math.round((10 + reg * 5 + (game.area % REGION_ROWS) * 2) * (isNight() ? 1.3 : 1));
+  const reg = diffOf(game.area);
+  const total = regionOf(game.area) >= 6 ? 50
+    : Math.round((10 + reg * 5 + (game.area % REGION_ROWS) * 2) * (isNight() ? 1.3 : 1));
   const dir = Math.random() * 6.283;
   game.horde = { total, spawned: 0, killed: 0, timer: 0, dir, left: total };
   const names = ["leste", "nordeste", "norte", "noroeste", "oeste", "sudoeste", "sul", "sudeste"];

@@ -1497,6 +1497,7 @@ function updateZombies(dt, k) {
       if (z.puddleCd <= 0) { addHazard(z.x, z.y, 24, 4000, 4 + diffOf(z.zone) * 2, "poison"); z.puddleCd = 1400; }
     }
     if (!game.inside && d > 1400) continue; // longe demais: parado
+    if (z.horde) alertZombie(z);
     if (z.alertT > 0) z.alertT -= dt;
     const ox = z.x, oy = z.y;
     if (z.state === "alert" && performance.now() >= (z.noiseUntil || 0)) { z.state = "idle"; z.wt = 0; }
@@ -1544,7 +1545,7 @@ function updateZombies(dt, k) {
       }
       if (step !== 0) moveZ(z, ang, step);
       z.angle = target && step > 0 ? ang : Math.atan2(dy, dx);
-      z.lose = d > 560 && !target ? z.lose + dt : 0;
+      z.lose = !z.horde && d > 560 && !target ? z.lose + dt : 0;
       if (z.lose > 6000) { z.state = "idle"; z.wt = 0; }
       if (Math.random() < dt / 5000) sfx.groan(clamp(1 - d / 700, 0, 1), z);
     } else if (z.state === "alert") {
