@@ -475,6 +475,36 @@ function muzzlePathClear(x, y, endX, endY) {
   }
   return true;
 }
+function wallShotOrigin(chest, muzzle, angle) {
+  if (muzzlePathClear(chest.x, chest.y, muzzle.x, muzzle.y)) return muzzle;
+  const feet = {x: player.x, y: player.y};
+  if (muzzlePathClear(feet.x, feet.y, muzzle.x, muzzle.y)) return muzzle;
+
+  // Um ajuste lateral curto mantém o projétil do lado do jogador quando o cano
+  // apenas raspa um obstáculo. A direção do disparo e a colisão continuam iguais.
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  for (let distance = 2; distance <= 12; distance += 2) {
+    for (const sign of [-1, 1]) {
+      const x = muzzle.x - dy * distance * sign;
+      const y = muzzle.y + dx * distance * sign;
+      if (muzzlePathClear(feet.x, feet.y, x, y) &&
+          muzzlePathClear(x, y, x + dx * 10, y + dy * 10)) return {x,y};
+    }
+  }
+  return {...muzzle, blocked:true};
+}
+function blockedMuzzleImpact(barrel) {
+  const chest = chestPoint();
+  const steps = Math.max(1, Math.ceil(Math.hypot(barrel.x - chest.x, barrel.y - chest.y)));
+  for (let i = 1; i <= steps; i++) {
+    const x = chest.x + (barrel.x - chest.x) * i / steps;
+    const y = chest.y + (barrel.y - chest.y) * i / steps;
+    if (hitObstacle(x, y)) {
+      sparks(x, y);
+      return;
+    }
+  }
+}
 function shotOrigin(muzzle, angle) {
   const chest = chestPoint();
   const dx = Math.cos(angle), dy = Math.sin(angle);
@@ -490,7 +520,7 @@ function shotOrigin(muzzle, angle) {
     closest = distance; contact = point;
   }
   if (contact) return { ...contact, close: true };
-  return muzzlePathClear(chest.x, chest.y, muzzle.x, muzzle.y) ? muzzle : chest;
+  return wallShotOrigin(chest, muzzle, angle);
 }
 function shotDirection(origin, aim) {
   return origin.close ? aim : aimFromPoint(origin.x, origin.y, aim, 12);
@@ -517,12 +547,15 @@ function attack() {
   }
   const aim = player.angle;
   if (w.dual) player.dualSide = !player.dualSide;
-  const origin = shotOrigin(muzzlePoint(w.thunder ? 2 : undefined), aim);
+  const barrel = muzzlePoint(2);
+  const origin = shotOrigin(barrel, aim);
   const { x: mx, y: my } = origin;
   const bulletAim = shotDirection(origin, aim);
   player.shotAng = bulletAim;
   const n = w.pellets || 1;
-  if (w.thunder) {
+  if (origin.blocked) {
+    blockedMuzzleImpact(origin);
+  } else if (w.thunder) {
     // Cone total de 9,6 graus; a proficiência é requisito, não multiplica novamente o dano base.
     const shotAngle = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
     fireThunder(mx, my, shotAngle, st.dmg, w, origin.close);
@@ -530,20 +563,20 @@ function attack() {
   }
   else if (w.vindicator) {
     const a = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
-    bullets.push({ x: mx, y: my, px: mx, py: my, close: origin.close, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, max: w.life, dmg: st.dmg, hit: [], big: true, fx: { ...w, shotCrit: Math.random() * 100 < vindicatorCritChance() }, color: RARITY[w.rar].color });
+    bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, max: w.life, dmg: st.dmg, hit: [], big: true, fx: { ...w, shotCrit: Math.random() * 100 < vindicatorCritChance() }, color: RARITY[w.rar].color });
     player.shotAng = a;
   }
   else for (let i = 0; i < n; i++) {
     const a = bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
     const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
-    bullets.push({ x: mx, y: my, px: mx, py: my, close: origin.close, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
+    bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
       dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
       grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
   }
-  if (typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(mx, my, player.shotAng, w.id, n, player.fx.silence, !!w.vindicator);   // alt=true mantém alvo único nos clientes antigos
+  if (!origin.blocked && typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(mx, my, player.shotAng, w.id, n, player.fx.silence, !!w.vindicator);   // alt=true mantém alvo único nos clientes antigos
   if (!w.fire) {
     player.flashT = 60;
-    player.thunderFlash = !!w.thunder;
+    player.thunderFlash = !!w.thunder || !!origin.blocked;
     if (ejectsCasing(w)) casing(player.x + Math.cos(player.angle) * 10, player.y + Math.sin(player.angle) * 10, player.angle);
   }
   game.shake = Math.min(10, game.shake + (w.cat === "shotguns" ? 5 : w.cat === "rifles" ? 4 : w.fire ? 0.4 : 1.2));
@@ -557,25 +590,27 @@ function attack() {
 
 function firePassWeapon(w, it, st, single) {
   const aim = player.angle, n = w.pellets || 1, shotTargets = new Set();
-  const muzzle = shotOrigin(muzzlePoint(0), aim);
+  const barrel = muzzlePoint(2);
+  const muzzle = shotOrigin(barrel, aim);
   const halfCone = passWeaponSpread(st);
   const center = shotDirection(muzzle, aim) + (Math.random() * 2 - 1) * halfCone;
   const range = w.effectiveMeters ? w.effectiveMeters * MODEL_K : null;
   const fx = { ...w, shotCrit: !w.noCrit && Math.random() * 100 < passWeaponCrit(w), passWeapon: it };
-  for (let i = 0; i < n; i++) {
+  if (muzzle.blocked) blockedMuzzleImpact(muzzle);
+  for (let i = 0; !muzzle.blocked && i < n; i++) {
     const angle = pelletFanAngle(center, w.pelletSpread || 0, i, n);
     const life = range ? 1500 : w.life;
-    bullets.push({ x:muzzle.x, y:muzzle.y, px:muzzle.x, py:muzzle.y, close:muzzle.close, vx:Math.cos(angle)*w.speed, vy:Math.sin(angle)*w.speed,
+    bullets.push({ x:muzzle.x, y:muzzle.y, px:muzzle.x, py:muzzle.y, barrel, close:muzzle.close, vx:Math.cos(angle)*w.speed, vy:Math.sin(angle)*w.speed,
       life, max:life, dmg:st.dmg * dmgMult(w) * (single ? w.burst : 1), hit:[], fx, range, travel:0, shotTargets,
       bolt:!!w.burst, infernal:true, big:true, color:w.color });
   }
   player.cooldown = st.delay * (single ? w.burst : 1) / Math.max(.3, 1 + (player.fx.atkSpeed || 0) / 100);
   player.shotAng = center;
   player.flashT = 60;
-  player.thunderFlash = false;
+  player.thunderFlash = !!muzzle.blocked;
   sfx.shot(w);
   weaponNoise(w, player.x, player.y, player.fx.silence);
-  if (typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(muzzle.x, muzzle.y, center, w.id, n, player.fx.silence);
+  if (!muzzle.blocked && typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(muzzle.x, muzzle.y, center, w.id, n, player.fx.silence);
   if (!adm.infAmmo) it.ammo = Math.max(0, it.ammo - 1);
   if (!it.ammo) startReload();
 }

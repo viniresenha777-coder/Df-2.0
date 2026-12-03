@@ -1329,11 +1329,29 @@ function drawStation(f) {
 //  Personagens
 // =====================================================================
 // arma vista de cima, apontando para +x
+function drawBulletTracer(bullet) {
+  let x = bullet.px - bullet.vx * .6, y = bullet.py - bullet.vy * .6;
+  const barrel = bullet.barrel;
+  if (barrel) {
+    const speedSquared = bullet.vx ** 2 + bullet.vy ** 2;
+    const tip = ((bullet.x - barrel.x) * bullet.vx + (bullet.y - barrel.y) * bullet.vy);
+    if (tip <= 0 || speedSquared === 0) return;
+    const trail = ((x - barrel.x) * bullet.vx + (y - barrel.y) * bullet.vy);
+    if (trail < 0) {
+      x -= bullet.vx * trail / speedSquared;
+      y -= bullet.vy * trail / speedSquared;
+    }
+  }
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(bullet.x, bullet.y);
+  ctx.stroke();
+}
 function drawMuzzleFlash(w, x, y, angle, time) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.translate(x, y); ctx.rotate(angle);
-  if (WEAPON_3D[w.id]?.barrelBase) {
+  if (WEAPON_3D[w.id]) {
     ctx.globalAlpha *= Math.min(1, time / 45);
     const glow = ctx.createRadialGradient(1, 0, 0, 1, 0, 7);
     glow.addColorStop(0, "rgba(255,242,187,.9)");
@@ -1555,7 +1573,8 @@ function drawPlayer() {
   ctx.restore();
   if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
     const muzzle = muzzlePoint();
-    drawMuzzleFlash(w, muzzle.x, muzzle.y, p.shotAng ?? p.angle, p.flashT);
+    const barrel = wallShotOrigin(chestPoint(), muzzle, p.angle);
+    if (!barrel.blocked) drawMuzzleFlash(w, barrel.x, barrel.y, p.angle, p.flashT);
   }
   if (game.slashT > 0) {
     ctx.strokeStyle = `rgba(230,240,245,${(game.slashT / 200) * 0.7})`; ctx.lineWidth = 5;
@@ -1817,7 +1836,7 @@ function drawProjectiles() {
       continue;
     }
     ctx.strokeStyle = b.explode ? "rgba(150,190,255,0.95)" : b.color || (b.big ? "rgba(255,240,180,0.95)" : "rgba(255,225,140,0.85)"); ctx.lineWidth = b.big ? 2.5 : 1.8;
-    ctx.beginPath(); ctx.moveTo(b.px - b.vx * 0.6, b.py - b.vy * 0.6); ctx.lineTo(b.x, b.y); ctx.stroke();
+    drawBulletTracer(b);
   }
   for (const f of game.flashes) {
     const k = f.t / 220;
@@ -1907,7 +1926,10 @@ function drawLightingDark() {
     if (player.flashT > 0 && !player.thunderFlash && w.muzzleFlash !== false) {
       if (WEAPON_3D[w.id]?.barrelBase) {
         const muzzle = muzzlePoint();
-        if (muzzle) hole(muzzle.x - cam.x, muzzle.y - cam.y, 145, .7);
+        if (muzzle) {
+          const barrel = wallShotOrigin(chestPoint(), muzzle, player.gunAngle ?? player.angle);
+          if (!barrel.blocked) hole(barrel.x - cam.x, barrel.y - cam.y, 145, .7);
+        }
       } else hole(px + Math.cos(player.angle) * 40, py + Math.sin(player.angle) * 40, 230, 0.85);
     }
   }

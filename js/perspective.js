@@ -923,6 +923,12 @@ function drawEyeTrails() {
   ctx.restore();
 }
 
+function renderedBarrelAngle(weapon, pose) {
+  if (weapon.dual) return dualTwist(pose).base;
+  if (WEAPON_3D[weapon.id]?.poseLayer)
+    return twistBaseAngle(pose, player.sRow | 0, spriteFrame());
+  return player.gunAngle ?? player.angle;
+}
 function drawPlayerSprite() {
   if (!useSpriteChar()) return false;
   eyeTrailTick();
@@ -1029,8 +1035,11 @@ function drawPlayerSprite() {
     const art = WEAPON_3D[w.id];
     const fit = art?.barrelBase && passWeaponFit(w, pose, kick);
     const m = fit ? { x: fit.mx, y: fit.my } : muzzlePoint();
-    const ang = fit?.flashAngle ?? (hasRotatingHeldArt(w) ? p.gunAngle ?? p.angle : p.shotAng ?? p.gunAngle ?? p.angle);
-    if (m) drawMuzzleFlash(w, m.x, m.y, ang, p.flashT);
+    const ang = fit?.flashAngle ?? renderedBarrelAngle(w, pose);
+    if (m) {
+      const barrel = wallShotOrigin(chestPoint(), m, ang);
+      if (!barrel.blocked) drawMuzzleFlash(w, barrel.x, barrel.y, ang, p.flashT);
+    }
   }
   return true;
 }
