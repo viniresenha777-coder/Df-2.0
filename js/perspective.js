@@ -639,7 +639,7 @@ function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, str
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   const w = curW(); if (w.melee || w.fists) return null;
   if (w.id === "brasa_fantasma") {
-    const muzzle = useSpriteChar() && rogerBrasaMuzzle();
+    const muzzle = !game.over && rogerBrasaMuzzle();
     if (muzzle) return muzzle;
     recoil = brasaKickRecoil();
   }
@@ -944,6 +944,13 @@ const rogerBrasa = {
   request: 0, frames: new Map(), lastByFacing: new Map(),
 };
 const ROGER_AIM_STEP = Math.PI / 60;
+const ROGER_POSE_ATLAS = new Image();
+ROGER_POSE_ATLAS.src = "img/roger-brasa/poses.png";
+let rogerPosePoints = null;
+fetch("img/roger-brasa/poses.json")
+  .then(response => response.ok ? response.json() : null)
+  .then(points => { if (points?.length === 128) rogerPosePoints = points; })
+  .catch(() => { /* O renderizador 3D pode carregar de forma independente. */ });
 
 function loadRogerBrasa() {
   const iframe = document.createElement("iframe");
@@ -975,10 +982,13 @@ function loadRogerBrasa() {
   document.body.append(iframe);
 }
 
-function rogerBrasaEquipment() {
-  const gear = playerGear();
-  if (gear.some(item => item !== "cape_hood")) return null;
-  return gear.includes("cape_hood");
+function rogerAtlasFrame(row, col, wearCape) {
+  if (!ROGER_POSE_ATLAS.naturalWidth || !rogerPosePoints) return null;
+  const atlasRow = row + (wearCape ? 8 : 0);
+  return {
+    ...rogerPosePoints[atlasRow * 8 + col],
+    row, col, wearCape, atlasRow,
+  };
 }
 
 function rogerBrasaPoint(point) {
@@ -991,15 +1001,14 @@ function rogerBrasaPoint(point) {
 
 function rogerBrasaMuzzle() {
   const frame = rogerBrasa.visible;
-  if (frame && frame.wearCape === rogerBrasaEquipment()) return rogerBrasaPoint(frame.muzzle);
+  if (frame && frame.wearCape === (clothingLayer("cape") === "cape_hood")) return rogerBrasaPoint(frame.muzzle);
   return null;
 }
 
 function drawRogerBrasa() {
-  const wearCape = rogerBrasaEquipment();
-  if (wearCape === null) { rogerBrasa.visible = null; return false; }
+  const gear = playerGear();
+  const wearCape = gear.includes("cape_hood");
   if (!rogerBrasa.iframe) loadRogerBrasa();
-  if (!rogerBrasa.ready) return false;
 
   const moving = !!player.moving;
   const old = rogerBrasa.visible;
@@ -1027,22 +1036,34 @@ function drawRogerBrasa() {
   if (cached) {
     rogerBrasa.frames.delete(key);
     rogerBrasa.frames.set(key, cached);
-  } else if (!rogerBrasa.pending || performance.now() - rogerBrasa.pending.time > 1000) {
+  } else if (rogerBrasa.ready && (!rogerBrasa.pending || performance.now() - rogerBrasa.pending.time > 1000)) {
     const request = ++rogerBrasa.request;
-    rogerBrasa.pending = {request, key, facing, wearCape, time: performance.now()};
+    rogerBrasa.pending = {request, key, facing, row, col: frame, wearCape, time: performance.now()};
     rogerBrasa.iframe.contentWindow.postMessage({
       type: "fm-roger-pose", request, row, frame, turn: step * ROGER_AIM_STEP, moving, wearCape,
     }, location.origin);
   }
   // Durante a caminhada, usa o último quadro da mesma direção e equipamento enquanto renderiza o próximo.
-  const sprite = cached ?? rogerBrasa.lastByFacing.get(facing) ?? null;
+  const sprite = cached ?? rogerBrasa.lastByFacing.get(facing) ?? rogerAtlasFrame(row, frame, wearCape);
   rogerBrasa.visible = sprite;
-  if (!sprite) return false;
+  if (!sprite) return true;
 
   const height = PSHEET.size * 1.32, width = height * .75;
   const top = rogerBrasaPoint({x: 0, y: 0});
   drawEyeTrails();
-  ctx.drawImage(sprite.bitmap, top.x, top.y, width, height);
+  if (sprite.bitmap) ctx.drawImage(sprite.bitmap, top.x, top.y, width, height);
+  else ctx.drawImage(ROGER_POSE_ATLAS, sprite.col * 96, sprite.atlasRow * 128, 96, 128, top.x, top.y, width, height);
+
+  const basePose = weaponPose(curW());
+  const origin = spriteOrigin();
+  const worn = gear.filter(id => id !== "cape_hood");
+  const viewedFromBack = sprite.row !== 3 && sprite.row !== 4 && sprite.row !== 5;
+  drawPlayerGear(gearOrder(worn, viewedFromBack), basePose, basePose, sprite.row, sprite.col, origin.x, origin.y);
+  const info = SPRITE_POSES[basePose][sprite.row][sprite.col];
+  const k = PSHEET.size / PSHEET.cell;
+  const point = key => ({x: origin.x + info[key][0] * k, y: origin.y + info[key][1] * k});
+  drawPlayerMaskEffects(basePose, sprite.row, info, point);
+  drawPlayerChestLight(info, sprite.row, point("c"));
 
   const tip = rogerBrasaPoint(sprite.muzzle), back = rogerBrasaPoint(sprite.barrel);
   const grip = rogerBrasaPoint(sprite.grip);
@@ -1075,10 +1096,57 @@ function drawRogerBrasa() {
   return true;
 }
 
+function drawPlayerGear(layers, pose, basePose, row, col, ox, oy) {
+  const S = PSHEET.size, c = PSHEET.cell;
+  const jacket = clothingGet("jacket");
+  for (const id of layers) {
+    // tronco torcido sem a camada dessa peça: usa a da pose normal (calça e botas batem, as pernas não giram)
+    const g = clothingSprite(id, pose, basePose);
+    if (!g) continue;
+    drawSurvivorGearFrame(ctx, g, id, col * c, row * c, c, c, ox, oy, S, S);
+    const glowId = id === NATALINO_WEAR ? NATALINO_LIGHTS : id === jacket?.layer && jacket.chestGlow;
+    if (glowId) {
+      const glow = gearImg(glowId, pose) || (pose !== basePose ? gearImg(glowId, basePose) : null);
+      if (glowId === NATALINO_LIGHTS && glow)
+        drawEquipmentGlow(glow, col * c, row * c, c, c, ox, oy, S, S, false, .75);
+      else if (glow) drawClothingGlow(glow, col * c, row * c, c, c, ox, oy, S, S);
+    }
+  }
+}
+
+function drawPlayerMaskEffects(pose, row, info, point) {
+  if (clothingLayer("mask") === HANNYA_ID) {
+    hannyaEyes(pose, row).forEach((side, index, eyes) => {
+      const key = "e" + side;
+      if (!info[key]) return;
+      const eye = point(key);
+      const direction = (eyes.length === 2 ? side === "L" : side === "R") ? 1 : -1;
+      drawHannyaEyeFire(eye.x, eye.y, 2.85, index * 2, direction);
+    });
+  }
+}
+
+function drawPlayerChestLight(info, row, L) {
+  // A lanterna no colete fica fisicamente apagada sob o sol.
+  if (info.cb == null ? row >= 1 && row <= 7 : !info.cb) {
+    if (flashlightActive()) {
+      const a = row === 1 || row === 7 ? 0.55 : 1;
+      ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = "lighter";
+      const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, 7);
+      g.addColorStop(0, "rgba(255,240,190,0.95)"); g.addColorStop(1, "rgba(255,220,140,0)");
+      ctx.fillStyle = g; circle(L.x, L.y, 7);
+      ctx.restore();
+    }
+    ctx.fillStyle = "#1c1c1c"; ctx.fillRect(L.x - 2.5, L.y - 2, 5, 4);
+    ctx.fillStyle = flashlightActive() ? "#fff4cf" : "#595850"; circle(L.x, L.y, 1.6);
+  }
+}
+
 function drawPlayerSprite() {
-  if (!useSpriteChar()) return false;
+  const p = player, w = curW();
+  if (w.id !== "brasa_fantasma" && !useSpriteChar()) return false;
   eyeTrailTick();
-  const p = player, w = curW(), pose = weaponSpritePose(w), S = PSHEET.size, c = PSHEET.cell, row = p.sRow | 0, col = spriteFrame();
+  const pose = weaponSpritePose(w), S = PSHEET.size, c = PSHEET.cell, row = p.sRow | 0, col = spriteFrame();
   // Sombra ambiental macia no piso, com leve deslocamento de luz direcional.
   // Dá profundidade ao soldado 3D sem alterar colisão ou posição.
   if (!game.inside) {
@@ -1095,7 +1163,7 @@ function drawPlayerSprite() {
     ctx.restore();
   }
   if (w.id === "brasa_fantasma") {
-    if (drawRogerBrasa()) return true;
+    return drawRogerBrasa();
   } else if (rogerBrasa.visible) {
     rogerBrasa.visible = null;
     rogerBrasa.feet = null;
@@ -1141,47 +1209,13 @@ function drawPlayerSprite() {
   // colete, mochila, capacete/máscara; de frente a mochila vai antes (o colete a cobre),
   // de lado e de costas ela vai depois do colete (fica por cima dele)
   const gearList = gearOrder(playerGear(), row !== 3 && row !== 4 && row !== 5);
-  const jacket = clothingGet("jacket");
-  for (const id of gearList) {
-    // tronco torcido sem a camada dessa peça: usa a da pose normal (calça e botas batem, as pernas não giram)
-    const g = clothingSprite(id, pose, basePose);
-    if (!g) continue;
-    drawSurvivorGearFrame(ctx, g, id, col * c, row * c, c, c, ox, oy, S, S);
-    const glowId = id === NATALINO_WEAR ? NATALINO_LIGHTS : id === jacket?.layer && jacket.chestGlow;
-    if (glowId) {
-      const glow = gearImg(glowId, pose) || (pose !== basePose ? gearImg(glowId, basePose) : null);
-      if (glowId === NATALINO_LIGHTS && glow)
-        drawEquipmentGlow(glow, col * c, row * c, c, c, ox, oy, S, S, false, .75);
-      else if (glow) drawClothingGlow(glow, col * c, row * c, c, c, ox, oy, S, S);
-    }
-  }
-  if (clothingLayer("mask") === HANNYA_ID) {
-    hannyaEyes(pose, row).forEach((side, index, eyes) => {
-      const key = "e" + side;
-      if (!info[key]) return;
-      const eye = posePt(key, pose);
-      const direction = (eyes.length === 2 ? side === "L" : side === "R") ? 1 : -1;
-      drawHannyaEyeFire(eye.x, eye.y, 2.85, index * 2, direction);
-    });
-  }
+  drawPlayerGear(gearList, pose, basePose, row, col, ox, oy);
+  drawPlayerMaskEffects(pose, row, info, key => posePt(key, pose));
   if (w3 && !info.bh) drawW3();
   else if (!w3 && !info.bh && drawHeldWeapon(w, pose)) {
     drawPassForeground(info, bodySheet, col, row, c, ox, oy, S, supportMoved);
   }
-  // A lanterna no colete fica fisicamente apagada sob o sol.
-  if (info.cb == null ? row >= 1 && row <= 7 : !info.cb) {
-    const L = chestPoint();
-    if (flashlightActive()) {
-      const a = row === 1 || row === 7 ? 0.55 : 1;
-      ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = "lighter";
-      const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, 7);
-      g.addColorStop(0, "rgba(255,240,190,0.95)"); g.addColorStop(1, "rgba(255,220,140,0)");
-      ctx.fillStyle = g; circle(L.x, L.y, 7);
-      ctx.restore();
-    }
-    ctx.fillStyle = "#1c1c1c"; ctx.fillRect(L.x - 2.5, L.y - 2, 5, 4);
-    ctx.fillStyle = flashlightActive() ? "#fff4cf" : "#595850"; circle(L.x, L.y, 1.6);
-  }
+  drawPlayerChestLight(info, row, chestPoint());
   // clarão do tiro na ponta do cano
   if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
     const art = WEAPON_3D[w.id];
