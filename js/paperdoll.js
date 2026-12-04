@@ -846,6 +846,22 @@ function fmBagChooser() {
     });
   });
 }
+function drawInventoryVitals() {
+  const stats = [
+    { label: "Vida", value: player.hp, max: player.maxHp, color: "#e05a4a" },
+    { label: "Fome", value: player.hunger, max: 100, color: "#e0b747" },
+    { label: "Sede", value: player.thirst, max: 100, color: "#5ab8ef" },
+  ];
+  stats.forEach(({ label, value, max, color }, index) => {
+    const x = 40 + index * 298, width = 284;
+    const ratio = clamp(value / max, 0, 1);
+    const display = label === "Vida" ? Math.ceil(clamp(value, 0, max)) + "/" + max : Math.floor(ratio * 100) + "%";
+    txt(label, x, 573, 12, "#e5e0c8", "left", true);
+    txt(display, x + width, 573, 12, color, "right", true);
+    hbar(x, 579, width, 8, ratio, color);
+  });
+}
+
 function drawInventory() {
   const inv = packSel();
   INV.zones = []; INV.hover = null;
@@ -961,6 +977,8 @@ function drawInventory() {
     ctx.strokeStyle = locked ? "#3b332b" : entry ? "#76694a" : "#494437";
     ctx.lineWidth = .8; ctx.strokeRect(x + 1.5, y + 1.5, width - 3, height - 3);
   }
+
+  drawInventoryVitals();
 
   // detalhes do item: balão junto do mouse (desenhado por último, sobre tudo)
   const fmItemHover = INV.hover && INV.hover.item ? INV.hover : null;
