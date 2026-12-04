@@ -1163,8 +1163,12 @@ function fmStashWithdraw(index) {
   if (fieldShelterActive()) fieldShelterCheckpoint("retirada do baú pelo abrigo", message);
   else { fmStashSave(); toast(message); }
 }
+function fmStashDepositAllReady() {
+  return fmCanAccessStash() && !game.updateSaving && (!fieldShelterActive() || fieldShelterClear(game.inside));
+}
+
 function fmStashDepositAll() {
-  if (!atBase() || fieldShelterActive() || game.updateSaving) return;
+  if (!fmStashDepositAllReady()) return;
   // Guardar um item pode reorganizar a grade. O lote usa as referências do início.
   const entries = fmStashAllEntries();
   let moved = 0;
@@ -1173,13 +1177,13 @@ function fmStashDepositAll() {
     if (fmStashStore(-1, true, entry)) moved++;
   }
   game.fmVaultSelection = null;
-  if (moved) {
-    game.vside = 0;
-    game.vcur = 0;
-    fmStashSave();
-  }
-  toast(moved ? (moved === 1 ? "1 item guardado." : moved + " itens guardados.") :
-    "Nenhum item destravado com espaço no baú.");
+  if (!moved) { toast("Nenhum item destravado com espaço no baú."); return; }
+  game.vside = 0;
+  game.vcur = 0;
+  const message = moved === 1 ? "1 item guardado." : moved + " itens guardados.";
+  if (fieldShelterActive()) return fieldShelterCheckpoint("depósito em lote no baú pelo abrigo", message);
+  fmStashSave();
+  toast(message);
 }
 
 function vaultMove() {
@@ -1309,7 +1313,7 @@ function fmStashDepositButtonAt(x, y) {
   return x >= button.x && x < button.x + button.w && y >= button.y && y < button.y + button.h;
 }
 function fmStashMouseDown(x, y) {
-  if (fmStashDepositButtonAt(x, y) && atBase() && !fieldShelterActive() && !game.updateSaving) {
+  if (fmStashDepositButtonAt(x, y) && fmStashDepositAllReady()) {
     game.fmStashDrag = { depositAll: true, x0: x, y0: y, moved: false };
     return true;
   }
@@ -1622,10 +1626,8 @@ function drawStash() {
     },
     true,
   );
-  if (atBase() && !atShelter) {
-    const { x, y, w, h } = FM_STASH_DEPOSIT_BUTTON;
-    btn(x, y, w, h, "Guardar tudo", fmStashDepositAll, true, !!game.updateSaving);
-  }
+  const { x, y, w, h } = FM_STASH_DEPOSIT_BUTTON;
+  btn(x, y, w, h, "Guardar tudo", fmStashDepositAll, true, !fmStashDepositAllReady());
   txt("Cadeados e itens equipados ficam de fora.", 40, 570, 11, "#bdb19b", "left");
   if (draggingAll) drawItemTooltip("Solte no baú para guardar os itens destravados");
   else if (dragged) fmDrawStashDrag(dragged);
