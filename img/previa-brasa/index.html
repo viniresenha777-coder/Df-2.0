@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'sha256-c7FDDSui/2Bc4roUQEtFyoA3YxSX+GMNg52XeRgnk7Q='; connect-src 'self' blob:; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline';">
+  <title>Brasa-Fantasma | Fronteira Morta</title>
+  <link rel="stylesheet" href="./previa.css">
+  <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.183.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.183.0/examples/jsm/"}}</script>
+  <script type="module" src="./previa.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="project">Fronteira Morta</p>
+        <h1>Brasa-Fantasma</h1>
+      </div>
+      <a href="/?validacao=serralume&amp;texturas=1&amp;sobrevivente=1&amp;modelo=atletica">Voltar a Serralume</a>
+    </header>
+    <section class="stage" aria-label="Prévia 3D da Brasa-Fantasma">
+      <canvas id="viewer" aria-label="Modelo 3D da Brasa-Fantasma. Use as setas para girar." tabindex="0"></canvas>
+      <p id="status" role="status">Carregando modelo…</p>
+    </section>
+    <footer>
+      <p>Arraste para girar. Use a roda do mouse ou dois dedos para aproximar.</p>
+      <button type="button" disabled>Restaurar vista</button>
+    </footer>
+  </main>
+</body>
+</html>

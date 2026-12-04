@@ -24,7 +24,7 @@ function fixture() {
   mouse: {}, rowAt: () => 0, deadZoneDrop: () => null, TOKEN_LOJA_CHANCE: 0,
   checkpoint: reason => events.push(reason), toast: message => events.push(message), missionProgress() {},
   stat: id => events.push(id), sfx: { pickup() {}, empty() {} } });
-  vm.runInContext(config.match(/^const GRAY_LEVEL = [^;]+;/m)[0] + section(config, 'const REGIONS =', 'const REGION_ROWS =') + section(config, 'const BOSSES =', 'const BOSS_SPEED =') +
+  vm.runInContext(config.match(/^const GRAY_LEVEL = [^;]+;/m)[0] + config.match(/^const BRASA_IGNITION_STAGE = [^;]+;/m)[0] + section(config, 'const REGIONS =', 'const REGION_ROWS =') + section(config, 'const BOSSES =', 'const BOSS_SPEED =') +
     section(items, 'const REGULAR_LEGENDARY_REGION', 'function randomWeaponDrop(') +
     source.slice(0, source.indexOf('function makeInterior(')), context);
   return { context, events, game };
@@ -35,6 +35,7 @@ test('implantes X e Err X têm receita na Oficina e ficam fora do saque', () => 
   vm.runInContext([
     section(config, 'const IMP =', 'const IMP_COLOR'),
     section(character, 'function newImplant(', 'function impColor('),
+    items.match(/^const BRASA_BLUEPRINT = [^;]+;/m)[0],
     section(items, 'const RECIPES =', 'const MAT_CHANCE'),
   ].join('\n'), ctx);
   const ids = vm.runInContext('IMP_IDS.filter(id => /^(x_|errx_)/.test(id))', ctx);

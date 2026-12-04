@@ -1783,6 +1783,53 @@ function drawMissionRow(x, y, w, m, sel, active, dailyLimitReached = false) {
   const rew = `Recompensa: $${m.money}${xp ? ` + ${xp} XP` : ""}`;
   txt(active ? `${done ? status : `${m.progress}/${m.target} · `}${rew}` : rew, x + 10, y + 38, 12, "#a9a58f", "left", false, textWidth);
 }
+const SOMBRIA_EXCHANGE_COUNT = 2;
+function sombriaExchangeWeapons() {
+  const stored = inSafe() ? save.vault : [];
+  return [...player.pack, ...stored].filter(item =>
+    item.kind === "weapon" && item.id === "lamina" && !item.validadeDias && !item.passInstance && !itemSaleLocked(item));
+}
+function exchangeSombriaBlueprint() {
+  if (!atBase()) { toast("Faça a Troca Sombria no quadro de missões de uma base."); return; }
+  const available = sombriaExchangeWeapons();
+  if (available.length < SOMBRIA_EXCHANGE_COUNT) { toast("Guarde duas Lâminas Sombrias destravadas para trocar."); return; }
+  const materials = new Set(available.slice(0, SOMBRIA_EXCHANGE_COUNT));
+  const pack = player.pack, vault = save.vault;
+  player.pack = pack.filter(item => !materials.has(item));
+  save.vault = vault.filter(item => !materials.has(item));
+  if (!addMat(BRASA_BLUEPRINT, 1)) {
+    player.pack = pack;
+    save.vault = vault;
+    toast("Abra espaço na mochila para receber o blueprint.");
+    return;
+  }
+  checkpoint("troca sombria");
+  sfx.pickup();
+  toast("Troca Sombria concluída · Blueprint Brasa-Fantasma recebido!");
+}
+
+function drawBrasaIgnitionStage() {
+  const { item, target, dropChance } = BRASA_IGNITION_STAGE;
+  const progress = save.brasaIgnitionProgress;
+  const complete = progress >= target;
+  rowBox(40, 442, 432, 94, false, complete ? "#6fae4f" : "#bf8545");
+  drawMatIcon(item, 76, 487, 0.75);
+  txt("Operação Brasa-Fantasma · Etapa 1", 112, 463, 14, "#ffd58a", "left", true, 292);
+  txt("20 Peças de Ignição · Zona Laranja ou Vermelha", 112, 484, 12, "#e5e0c8", "left", false, 350);
+  txt(Math.round(dropChance * 100) + "% por busca com loot comum", 112, 503, 12, "#bfb59c");
+  txt(complete ? "Concluída" : progress + " / " + target, 452, 463, 12, complete ? "#9cdf80" : "#ffd58a", "right", true);
+  hbar(112, 512, 340, 8, progress / target, complete ? "#6fae4f" : "#de9139");
+}
+function drawSombriaExchange() {
+  const count = sombriaExchangeWeapons().length, inBase = atBase();
+  rowBox(488, 442, 432, 94, false, "#8a6bb0");
+  drawMatIcon(BRASA_BLUEPRINT, 526, 487, 0.7);
+  txt("Troca Sombria", 563, 463, 15, "#e2c8ff", "left", true);
+  txt("2 Lâminas Sombrias por 1 Blueprint Brasa-Fantasma", 563, 484, 12, "#e5e0c8", "left", false, 341);
+  const progress = Math.min(count, SOMBRIA_EXCHANGE_COUNT) + " / " + SOMBRIA_EXCHANGE_COUNT;
+  txt(inBase ? progress + " lâminas disponíveis" : "Entregue as lâminas em uma base", 563, 511, 11, "#bfb59c", "left", false, 240);
+  if (inBase) btn(799, 493, 105, 31, "Trocar", exchangeSombriaBlueprint, true, count < SOMBRIA_EXCHANGE_COUNT);
+}
 function drawMissions() {
   const delivered = missionDeliveriesToday();
   menuFrame(game.atBase ? "Quadro de missões" : "Missões ativas",
@@ -1792,7 +1839,9 @@ function drawMissions() {
   txt("Ativas", offers.length ? 500 : 40, 104, 14, "#e5e0c8", "left", true);
   offers.forEach((m, i) => drawMissionRow(40, 114 + i * 54, 440, m, game.cur === i, false));
   save.missions.forEach((m, j) => drawMissionRow(offers.length ? 500 : 40, 114 + j * 54, offers.length ? 420 : 880, m, game.cur === offers.length + j, true, delivered >= MISSION_DAILY_LIMIT));
-  if (!offers.length && !save.missions.length) txt("Nenhuma missão no momento.", 40, 140, 15, "#6d6a58");
+  if (!offers.length && !save.missions.length) txt("Nenhuma missão comum no momento.", 40, 140, 15, "#6d6a58");
+  drawBrasaIgnitionStage();
+  drawSombriaExchange();
   hint("Missões comuns entram ativas · Entregue na base · W/S seleciona · V abandona · Esc fecha");
 }
 

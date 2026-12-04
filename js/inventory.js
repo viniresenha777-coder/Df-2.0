@@ -72,9 +72,39 @@ function itemSpot(cx, cy, rx, ry) {
   g.addColorStop(0, "rgba(255,236,190,0.34)"); g.addColorStop(0.55, "rgba(230,200,140,0.14)"); g.addColorStop(1, "rgba(230,200,140,0)");
   ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 }
+let brasaWorkshopFrame;
+function drawBrasaWorkshopArt(x, y, width) {
+  if (!brasaWorkshopFrame) {
+    brasaWorkshopFrame = document.createElement("iframe");
+    brasaWorkshopFrame.src = "img/previa-brasa/index.html?oficina=1";
+    brasaWorkshopFrame.title = "Modelo da Brasa-Fantasma";
+    brasaWorkshopFrame.setAttribute("aria-hidden", "true");
+    brasaWorkshopFrame.tabIndex = -1;
+    brasaWorkshopFrame.style.cssText = "position:fixed;top:0;left:0;width:768px;height:500px;transform:scale(.001);transform-origin:top left;opacity:.01;pointer-events:none;border:0";
+    document.body.append(brasaWorkshopFrame);
+  }
+  const render = brasaWorkshopFrame.contentWindow?.renderBrasaWorkshop;
+  const sprite = typeof render === "function" ? render() : null;
+  if (!sprite?.width) return false;
+
+  const height = width * sprite.height / sprite.width;
+  const left = x - width / 2, top = y - height / 2;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, y - 72, width, 127);
+  ctx.clip();
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(sprite, left, top, width, height);
+  ctx.restore();
+  return true;
+}
 function weaponDetail(d, inst, x, y, w) {
-  itemSpot(x + w / 2, y + 48, w * 0.55, 58);
-  drawWeaponSide(d, x + w / 2, y + 48, Math.min(1.6, (w - 30) / 125));
+  const workshopBrasa = d.id === "brasa_fantasma" && game.menu === "craft";
+  const artY = y + (workshopBrasa ? 53 : 48);
+  itemSpot(x + w / 2, artY, w * 0.55, 58);
+  if (!workshopBrasa || !drawBrasaWorkshopArt(x + w / 2, artY, w - 38))
+    drawWeaponSide(d, x + w / 2, artY, Math.min(1.6, (w - 30) / 125));
+  if (workshopBrasa) y += 8;
   txt(inst ? instName(inst) : d.name, x, y + 122, 18, rarColor(d), "left", true, w);
   txt(`${weaponRarity(d).name} · ${CAT_LABEL[d.cat]}${d.craftOnly ? " · feita na oficina" : ""}`, x, y + 141, 12, rarColor(d), "left", false, w);
   const st = wStat(inst || newInst(d.id)), rows = weaponInfoRows(d, inst);
@@ -240,6 +270,10 @@ function acceptFound() {
     if (r === "slot" && !curInst()) player.cur = player.slots.indexOf(e.inst);
   } else if (e.type === "mat") {
     if (!addMat(e.id, e.amt, player.pack, PACK_MAX, true)) { toast("Mochila cheia! Recuse o item ou abra espaço"); sfx.empty(); return false; }
+    if (e.id === BRASA_IGNITION_STAGE.item && save.brasaIgnitionProgress < BRASA_IGNITION_STAGE.target) {
+      save.brasaIgnitionProgress = Math.min(BRASA_IGNITION_STAGE.target, save.brasaIgnitionProgress + e.amt);
+      if (save.brasaIgnitionProgress === BRASA_IGNITION_STAGE.target) toast("Operação Brasa-Fantasma · Etapa 1 concluída!");
+    }
   } else if (e.type === "implant") {
     if (player.bag.length >= BAG_MAX) { toast("Mochila de implantes cheia"); sfx.empty(); return false; }
     player.bag.push(e.im);
@@ -1718,7 +1752,7 @@ function craftRecipe(currency = "money") {
     if (!ownedVestSaleLocked(save.vest)) { save.vest = r.vest; recalcImplants(); }
   } else if (r.implant) player.bag.push(newImplant(r.implant));
   else { addWeapon(newInst(r.id)); registerWeapon(r.id); }
-  if (r.implant || r.credits) checkpoint(r.implant ? "fabricação de implante" : "fabricação de arma");
+  if (r.implant || r.credits || r.id === "brasa_fantasma") checkpoint(r.implant ? "fabricação de implante" : "fabricação de arma");
   else persist();
   sfx.level();
   game.banner = { text: `${recipeName(r)} criado!`, sub: r.vest != null ? "Colete equipado" : r.implant ? "Instale na Clínica ou na mochila (B)" : "Abra a mochila (B) para equipar", t: 2600, gold: true };
@@ -1852,7 +1886,7 @@ function drawCraft() {
       materialTooltip = matsLine(r.mats, 160, y + 41) || materialTooltip;
       const moneyLabel = cost ? bankMoney(cost) : "Só materiais";
       txt(r.credits ? `${moneyLabel} ou ${r.credits} cr` : moneyLabel, 548, y + 19, 13, canPay ? "#6fae4f" : "#e05a4a", "right", true);
-      txt(`nível ${r.level}`, 548, y + 40, 11, player.level >= r.level ? "#6fae4f" : "#e05a4a", "right", true);
+      txt(r.level ? `nível ${r.level}` : "Sem nível mínimo", 548, y + 40, 11, player.level >= r.level ? "#6fae4f" : "#e05a4a", "right", true);
     });
     const r = RECIPES[game.ccur];
     if (!craftRecipeAvailable(r)) {

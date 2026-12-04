@@ -72,6 +72,7 @@ const MAP_GRID = [
 const MAP_W = MAP_GRID[0].length, MAP_H = MAP_GRID.length;
 const TIER_OF = { B: 0, G: 1, Y: 2, O: 3, R: 4, D: 5, K: 6, P: 7, X: 8 };
 const GRAY_LEVEL = 100;
+const BRASA_IGNITION_STAGE = Object.freeze({ item: "peca_ignicao", target: 20, dropChance: 0.12 });
 const HOODS = ["Vila Esquecida", "Jardim Seco", "Alto da Forca", "Vila dos Trilhos", "Baixada Fria", "Morro do Eco", "Vila Ferrugem",
   "Parque das Cinzas", "Bairro do Cais", "Vila Operária", "Setor Industrial", "Largo da Matriz", "Vila Nova", "Recanto Mudo",
   "Beco dos Corvos", "Vila do Quartel", "Jardim das Covas", "Alto do Moinho", "Vila Sem Nome", "Centro Velho", "Cidade Baixa",

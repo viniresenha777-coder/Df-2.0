@@ -525,9 +525,37 @@ function shotOrigin(muzzle, angle) {
 function shotDirection(origin, aim) {
   return origin.close ? aim : aimFromPoint(origin.x, origin.y, aim, 12);
 }
+let brasaRecoil = null;
+function resetBrasaBurst() {
+  if (brasaRecoil) brasaRecoil.released = true;
+}
+function brasaRecoilOffset(duration) {
+  if (!brasaRecoil || brasaRecoil.instance !== curInst()) return 0;
+  return 1 - clamp((game.time - brasaRecoil.shotAt) / duration, 0, 1);
+}
+function brasaAimRecoil() {
+  if (!brasaRecoil) return 0;
+  const { rounds, side } = brasaRecoil;
+  const rise = .45 + Math.min(2.1, Math.max(0, rounds - 1) * .4);
+  const sway = rounds > 1 ? (rounds % 2 === 0 ? .24 : -.24) : 0;
+  return (side * rise + sway) * Math.PI / 180 * brasaRecoilOffset(150);
+}
+function brasaKickRecoil() {
+  if (!brasaRecoil) return 0;
+  return (2.5 + Math.min(1.2, brasaRecoil.rounds * .18)) * brasaRecoilOffset(85);
+}
+function advanceBrasaBurst(instance) {
+  const gap = game.time - (brasaRecoil?.shotAt ?? -Infinity);
+  const rounds = brasaRecoil?.instance === instance && !brasaRecoil.released && gap >= 0 && gap <= 115 ? brasaRecoil.rounds : 0;
+  brasaRecoil = {
+    instance, shotAt: game.time, rounds: rounds + 1,
+    side: rounds ? brasaRecoil.side : Math.cos(player.angle) >= 0 ? -1 : 1,
+  };
+}
 function attack() {
   const w = curW(), it = curInst(), st = wStat(it);
   if (w.passOnly) return firePassWeapon(w, it, st, player.passBurst?.single && !!w.burst);
+  const previousCooldown = player.cooldown;
   player.cooldown = st.delay * ((w.infinite || w.spinup) ? 1 + 2 * (1 - player.spin) : 1) / Math.max(0.3, 1 + player.fx.atkSpeed / 100);
   if (w.melee) {
     game.slash = player.angle; game.slashT = 200; game.slashR = st.range; game.slashA = w.arc;
@@ -546,11 +574,19 @@ function attack() {
     return;
   }
   const aim = player.angle;
+  const brasa = w.id === "brasa_fantasma";
+  if (brasa) {
+    advanceBrasaBurst(it);
+    if (brasaRecoil.rounds > 1 && previousCooldown < 0 && previousCooldown > -50) {
+      player.cooldown = Math.max(1, player.cooldown + previousCooldown);
+    }
+    updateWeaponAim();
+  }
   if (w.dual) player.dualSide = !player.dualSide;
   const barrel = muzzlePoint(2);
   const origin = shotOrigin(barrel, aim);
   const { x: mx, y: my } = origin;
-  const bulletAim = shotDirection(origin, aim);
+  const bulletAim = brasa && !origin.close ? player.gunAngle : shotDirection(origin, aim);
   player.shotAng = bulletAim;
   const n = w.pellets || 1;
   if (origin.blocked) {

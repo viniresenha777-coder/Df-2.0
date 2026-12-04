@@ -307,6 +307,7 @@ function tintedImg(im, key, hex) {
 // f = filtro de cor para as versões especiais. As outras armas continuam com o desenho 2D.
 const PISTOL_FWD = 4;            // quanto as pistolas avançam na mão (px na tela)
 const WEAPON_3D = {
+  brasa_fantasma: { m: "w_fm_brasa_fantasma", grip: .409, muzzleX: .896, muzzleY: .36 },
   ak47: { m: "w_ak" }, ak_ouro: { m: "w_fm_ak_ouro", grip: 0.36, muzzleX: 0.984, muzzleY: 0.41, heldView: true },
   m4: { m: "w_m4" }, baioneta: { m: "w_m4" }, fal: { m: "w_fal" }, scar: { m: "w_scar" },
   uzi: { m: "w_uzi" }, vector: { m: "w_vector" }, m249: { m: "w_m249" },
@@ -596,12 +597,13 @@ function aimFromPoint(x, y, aim, minForward, barrelSide = 0) {
   return dx * Math.cos(aim) + dy * Math.sin(aim) > minForward ? Math.atan2(dy, dx) - Math.asin(clamp(barrelSide / Math.hypot(dx, dy), -1, 1)) : aim;
 }
 function updateWeaponAim() {
-  player.gunAngle = player.angle;
   const w = curW(), art = WEAPON_3D[w.id];
+  const recoil = w.id === "brasa_fantasma" ? brasaAimRecoil() : 0;
+  player.gunAngle = player.angle + recoil;
   if (w.melee || w.dual || w.passOnly || art?.poseLayer || !useSpriteChar()) return;
   const grip = gunGripAndLength(w);
   const barrel = hasRotatingHeldArt(w) ? heldBarrelOffset(w, grip) : { x: grip.length, y: 0 };
-  player.gunAngle = aimFromPoint(grip.x, grip.y, player.angle, barrel.x + 12, barrel.y);
+  player.gunAngle = aimFromPoint(grip.x, grip.y, player.angle, barrel.x + 12, barrel.y) + recoil;
 }
 // duas armas (uma em cada mão): escala da arma e ponta do cano de cada mão
 const DUAL_SCALE = 0.8;
@@ -636,9 +638,11 @@ function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, str
 }
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   const w = curW(); if (w.melee || w.fists) return null;
+  if (w.id === "brasa_fantasma") recoil = brasaKickRecoil();
   if (!useSpriteChar()) {
     const reach = (w.len || 20) + 14 - recoil;
-    return { x: player.x + Math.cos(player.angle) * reach, y: player.y + Math.sin(player.angle) * reach };
+    const aim = w.id === "brasa_fantasma" ? player.gunAngle : player.angle;
+    return { x: player.x + Math.cos(aim) * reach, y: player.y + Math.sin(aim) * reach };
   }
   const passFit = passWeaponFit(w, weaponSpritePose(w), recoil);
   if (passFit) return { x: passFit.mx, y: passFit.my };
@@ -860,7 +864,8 @@ function drawHeldWeapon(w, pose) {
     // Rotação contínua da arma 2D enquanto o corpo usa oito poses.
     const fixedGrip = !!WEAPON_3D[w.id]?.poseLayer;
     ctx.rotate(fixedGrip ? ang : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle));
-    if (hasRotatingHeldArt(w) && player.flashT > 0) ctx.translate(-2, 0);
+    if (w.id === "brasa_fantasma") ctx.translate(-brasaKickRecoil(), 0);
+    else if (hasRotatingHeldArt(w) && player.flashT > 0) ctx.translate(-2, 0);
     if (!fixedGrip && (w.look === "pistol" || w.look === "revolver")) ctx.translate(PISTOL_FWD, 0);
     const model = (w.len || 20) + 20, start = w.look === "pistol" || w.look === "revolver" ? 10 : 0;
     ctx.scale(Math.max(0.2, lenPx / (model - start)), thick); ctx.translate(-start, 0);

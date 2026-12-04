@@ -293,6 +293,7 @@ canvas.addEventListener("mousedown", (e) => {
 });
 window.addEventListener("mouseup", (e) => {
   mouse.down = false;
+  if (e.button === 0) resetBrasaBurst();
   game.settingsDrag = null;
   portraitMouseUp();
   if (INV.drag) { if (game.menu === "pack") invMouseUp(mouse.x, mouse.y); else INV.drag = null; }

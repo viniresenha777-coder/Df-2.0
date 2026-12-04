@@ -459,6 +459,12 @@ function replaceRetiredLootWeapons(items) {
   }
   return items;
 }
+function addBrasaIgnitionLoot(found, table, zone) {
+  if (!found.length || !isRegularLoot(table) || table === "airdrop") return;
+  const region = regionOf(zone);
+  if ((region === 3 || region === 4) && Math.random() < BRASA_IGNITION_STAGE.dropChance)
+    found.push({ type: "mat", id: BRASA_IGNITION_STAGE.item, amt: 1 });
+}
 function spotLootPrepared(spot, interior = null) {
   if (!spot || spot.opened || spot.searchable === false || !spot.table ||
       SAFE_KINDS.includes(spot.kind) ||
@@ -491,6 +497,7 @@ function spotLootPrepared(spot, interior = null) {
     const found = spot.table === "alce_natal" ? natalAlceLoot(zone) :
       spot.table === "boss" ? bossLoot(spot.bossId, zone) : rollLoot(spot.table, zone, interior);
     if (!bossDrop) {
+      const commonLootFound = found.length > 0;
       const dz = deadZoneDrop(zone);
       const token = Math.random() < TOKEN_LOJA_CHANCE ? { type: "mat", id: "token_loja", amt: 1 } : null;
       if (isRegularLoot(spot.table) && (token || dz)) {
@@ -499,6 +506,7 @@ function spotLootPrepared(spot, interior = null) {
         if (dz) found.push(dz);
         if (token) found.push(token);
       }
+      if (commonLootFound) addBrasaIgnitionLoot(found, spot.table, zone);
     }
     spot.preparedLoot = found;
     spot.preparedAt = now;

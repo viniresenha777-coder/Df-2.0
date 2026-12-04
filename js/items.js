@@ -124,6 +124,7 @@ const WLIST = [
 ];
 // raridade de cada arma: 0 comum · 1 incomum · 2 rara · 3 épica · 4 lendária
 const W_RAR = {
+  brasa_fantasma: 4,
   pistola: 0, colt: 0, faca: 0, taco: 0, uzi: 0, canoduplo: 0,
   glock: 1, revolver: 1, mp5: 1, escopeta: 1, caca: 1, facao: 1, katana: 1, machado: 1, silenciada: 1,
   deagle: 2, p90: 2, ak47: 2, m4: 2, fal: 2, spas: 2, sniper: 2, marreta: 2, serra: 2,
@@ -133,6 +134,7 @@ const W_RAR = {
 };
 // arte das folhas em img/ usada por cada arma (tint = filtro de cor)
 const W_SPR = {
+  brasa_fantasma: "smg",
   pistola: "pistol_sil", silenciada: "pistol_sil", revolver: "revolver", m4: "m4", ak47: "ak", fal: "ak", mp5: "smg", uzi: "smg",
   escopeta: "shotgun_pump", canoduplo: "shotgun_pump", sniper: "sniper", caca: "sniper", barrett: "sniper", besta: "crossbow",
   minigun: "minigun", machado: "axe", taco: "spikebat", facao: "machete", revolver_orn: "revolver_orn", baioneta: "bayonet",
@@ -148,7 +150,13 @@ const W_TINT = { ak_ouro: "sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.
   p90: "hue-rotate(60deg) saturate(0.8)", aa12: "grayscale(0.8) brightness(0.7)", glock: "grayscale(0.9) brightness(0.7)", deagle: "grayscale(0.6) brightness(1.15)" };
 // ícone de cada munição
 const AMMO_SPR = { "9mm": "o_mag", ".45": "o_mag2", "5.56": "o_mag3", "7.62": "o_bullet_l", ".50": "o_bullet_l", "12.7mm Rifle": "o_bullet_l", "granada": "o_grenade", "virote": "crossbow" };
-const CRAFT_ONLY = ["besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina"];
+const CRAFT_ONLY = ["besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina", "brasa_fantasma"];
+WLIST.push({
+  ...WLIST.find(weapon => weapon.id === "mp5"),
+  id: "brasa_fantasma", name: "Brasa-Fantasma", categoryLabel: "Submetralhadora",
+  dmg: 175.47, mag: 50, delay: 60000 / 1080, reload: 1350, spread: .30, len: 23, noCrit: true,
+  req: [60, 110], minLevel: 0, price: 0, shop: 0, legendary: true, noLoot: true,
+});
 const WDEF = {};
 WLIST.forEach((d) => {
   WDEF[d.id] = d;
@@ -170,7 +178,17 @@ const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "snip
 
 // ---------- Materiais e receitas ----------
 const FIELD_HAMMER_ID = "martelo_campo";
+const BRASA_BLUEPRINT = "blueprint_brasa_fantasma";
 const MATS = {
+  [BRASA_BLUEPRINT]: {
+    name: "Blueprint Brasa-Fantasma", price: 0, chance: 0.00067, rar: 4, blueprint: true,
+    art: "img/mats/blueprint_brasa_fantasma.png", short: "BRASA-FANTASMA",
+    description: "Leve uma Peça de Ignição e este blueprint à Oficina para fabricar a Brasa-Fantasma."
+  },
+  [BRASA_IGNITION_STAGE.item]: {
+    name: "Peça de Ignição", price: 0, art: "img/mats/peca_ignicao.png",
+    description: "Material da Operação Brasa-Fantasma, encontrado no loot comum das zonas Laranja e Vermelha."
+  },
   [FIELD_HAMMER_ID]: { name: "Martelo de Campo", price: 200000, description: "Ferramenta reutilizável para montar a Vedação de Campo. Leve na mochila." },
   blueprint_pistola: {"name":"Blueprint de Pistola","price":0,"credits":1300,"chance":0.001,"rar":4,"blueprint":true,"short":"PISTOLA"},
   blueprint_escopeta: {"name":"Blueprint de Escopeta","price":0,"credits":750,"chance":0.001,"rar":4,"blueprint":true,"short":"ESCOPETA"},
@@ -208,6 +226,7 @@ function cashProtection(pack = player.pack) {
 }
 function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.toLocaleString("pt-BR")} ao morrer.`; }
 const RECIPES = [
+  { id: "brasa_fantasma", mats: { [BRASA_BLUEPRINT]: 1, [BRASA_IGNITION_STAGE.item]: 1 }, money: 0, level: 0 },
   { id: "serra",       mats: { sucata: 6, pecas: 3, eletronicos: 3 },     money: 20000, level: 10 },
   { id: "lancachamas", mats: { sucata: 8, pecas: 5, eletronicos: 3 },     money: 35000, level: 15 },
   { id: "lamina",      mats: { sucata: 10, pecas: 4, nucleo: 1 },         money: 60000, level: 25 },
@@ -778,7 +797,7 @@ TRINDADE_ICON.src = "img/trindade_icon.webp?v=20261116-highres1";
 // foto de alguns materiais (img/mats/<id>.png, 160x120); sem a imagem carregada, usa o desenho em código
 const MAT_ART = {};
 for (const id of Object.keys(MATS)) if (MATS[id].art) { const im = new Image(); im.src = MATS[id].art; MAT_ART[id] = im; }
-for (const id of Object.keys(MATS)) if (MATS[id].blueprint) { const im=new Image(); im.src="img/mats/"+id+".webp?v=1"; MAT_ART[id]=im; }
+for (const id of Object.keys(MATS)) if (MATS[id].blueprint && !MATS[id].art) { const im=new Image(); im.src="img/mats/"+id+".webp?v=1"; MAT_ART[id]=im; }
 for (const id of ["sucata", "pecas"]) { const im = new Image(); im.src = `img/mats/${id}.png?v=20261120-mats03`; MAT_ART[id] = im; }
 { const im = new Image(); im.src = "img/token_loja.webp?v=20261121-token01"; MAT_ART.token_loja = im; }
 { const im = new Image(); im.src = "img/mats/gorro_natal.webp?v=20261123-natal1"; MAT_ART.gorro_natal = im; }
@@ -823,7 +842,8 @@ function drawMatIcon(id, cx, cy, s) {
       ctx.strokeStyle = advanced ? "#ff4141" : "#79bd99"; ctx.lineWidth = 1.5;
       rr(-32, -28, 64, 56, 5); ctx.stroke();
       txt(advanced ? "II" : "I", 26, 23, 10, ctx.strokeStyle, "right", true);
-    } else ctx.drawImage(art, -32, -24, 64, 48);
+    } else if (id === BRASA_IGNITION_STAGE.item) ctx.drawImage(art, -30, -30, 60, 60);
+    else ctx.drawImage(art, -32, -24, 64, 48);
   } else if (id === "reset_stats" && RESET_CARD_ART.complete && RESET_CARD_ART.naturalWidth) {
     ctx.imageSmoothingQuality = "high";
     ctx.drawImage(RESET_CARD_ART, -31, -23, 62, 46);
