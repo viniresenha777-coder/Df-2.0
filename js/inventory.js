@@ -915,7 +915,8 @@ function fmMergeAmmoStack(source, target) {
   source.qty -= moved;
   source.tokenQty = (source.tokenQty || 0) - tokenQty;
 }
-function fmStashStoreAmmo({ t: id, n }, at) {
+function fmStashStoreAmmo({ t: id, n }, at, batch = false) {
+  const notify = batch ? () => {} : toast;
   if (!fmCanAccessStash()) return;
   const qty = Math.min(AMMO_STACK, n, player.reserve[id] || 0);
   if (qty <= 0) return;
@@ -923,10 +924,10 @@ function fmStashStoreAmmo({ t: id, n }, at) {
   const source = { kind: "ammo", id, qty, tokenQty };
   const slots = fmVaultLayout();
   const { start, candidates } = fmVaultDepositRange(slots, at);
-  if (fmSameAmmoStack(source, slots[at])) fmMergeAmmoStack(source, slots[at]);
+  if (fmSameAmmoStack(source, slots[at]) && !itemSaleLocked(slots[at])) fmMergeAmmoStack(source, slots[at]);
   if (source.qty && slots[at] !== null) {
     for (const stack of candidates) {
-      if (source.qty && fmSameAmmoStack(source, stack)) fmMergeAmmoStack(source, stack);
+      if (source.qty && !itemSaleLocked(stack) && fmSameAmmoStack(source, stack)) fmMergeAmmoStack(source, stack);
     }
   }
   if (source.qty) {
@@ -942,31 +943,33 @@ function fmStashStoreAmmo({ t: id, n }, at) {
   }
   const moved = qty - source.qty;
   if (!moved) {
-    toast(Number.isInteger(at) ? "Sem espaço para guardar essa munição no baú." : "Sem espaço para essa munição nesta página do baú.");
+    notify(Number.isInteger(at) ? "Sem espaço para guardar essa munição no baú." : "Sem espaço para essa munição nesta página do baú.");
     return;
   }
   player.reserve[id] -= moved;
   player.tokenAmmo[id] = (player.tokenAmmo[id] || 0) - (tokenQty - source.tokenQty);
+  if (batch) return true;
   game.vside = 0;
   game.vcur = Math.min(game.vcur, Math.max(0, fmStashEntries().length - 1));
   const mensagem = "Guardado: " + fmStashItemTitle({ ...source, qty: moved });
   if (game.fieldShelter && fieldShelterActive()) fieldShelterCheckpoint("depósito no baú pelo abrigo", mensagem);
-  else { fmStashSave(); toast(mensagem); }
+  else { fmStashSave(); notify(mensagem); }
 }
 function fmCanAccessStash() {
   return atBase() || fieldShelterActive();
 }
-function fmStashStore(at) {
+function fmStashStore(at, batch = false, entry = null) {
+  const notify = batch ? () => {} : toast;
   if (!fmCanAccessStash()) return;
   if (game.fieldShelter && fieldShelterActive() && (game.updateSaving || !fieldShelterClear(game.inside))) return;
   const sourceIndex = game.vcur | 0;
-  const z = sourceIndex < fmStashInventoryCapacity() ? fmStashEntries()[sourceIndex] : null;
+  const z = entry ?? (sourceIndex < fmStashInventoryCapacity() ? fmStashEntries()[sourceIndex] : null);
   if (!z || !z.item) {
-    toast("Escolha um item no inventário inferior.");
+    notify("Escolha um item no inventário inferior.");
     return;
   }
-  if (inventorySaleLocked(z)) { toast("Destrave o item com Ctrl antes de guardar."); return; }
-  if (z.type === "ammo") { fmStashStoreAmmo(z.item, at); return; }
+  if (inventorySaleLocked(z)) { notify("Destrave o item com Ctrl antes de guardar."); return; }
+  if (z.type === "ammo") return fmStashStoreAmmo(z.item, at, batch);
   const slots = fmVaultLayout();
   const { start, candidates } = fmVaultDepositRange(slots, at);
   let obj = null,
@@ -997,7 +1000,7 @@ function fmStashStore(at) {
       if (!exemplar) return;
       obj = { ...exemplar, kind: "clothing", passInstance: item.passInstance };
     } else if (fmStashStoredClothing(item.id)) {
-      toast("Essa peça já está no baú.");
+      notify("Essa peça já está no baú.");
       return;
     } else obj = { kind: "clothing", id: item.id };
   } else if (z.type === "food") {
@@ -1011,12 +1014,12 @@ function fmStashStore(at) {
     if (!["water", "med", "anti"].includes(id) || qty <= 0) return;
     obj = { kind: id, qty };
   } else {
-    toast("Item não reconhecido no inventário.");
+    notify("Item não reconhecido no inventário.");
     return;
   }
   const empty = candidates.indexOf(null);
   if (!merge && empty < 0) {
-    toast(Number.isInteger(at) ? "Baú cheio. Libere mais uma fileira." : "Sem espaço nesta página do baú.");
+    notify(Number.isInteger(at) ? "Baú cheio. Libere mais uma fileira." : "Sem espaço nesta página do baú.");
     return;
   }
   if (z.area === "pack" || z.type === "weapon" || z.type === "mat") {
@@ -1050,11 +1053,12 @@ function fmStashStore(at) {
     fmVaultPin(slots);
     save.vault.push(obj);
   }
+  if (batch) return true;
   game.vside = 0;
   game.vcur = Math.min(game.vcur, Math.max(0, fmStashEntries().length - 1));
   const message = "Guardado: " + fmStashItemTitle(obj);
   if (game.fieldShelter && fieldShelterActive()) fieldShelterCheckpoint("depósito no baú pelo abrigo", message);
-  else { fmStashSave(); toast(message); }
+  else { fmStashSave(); notify(message); }
 }
 function fmStashWithdraw(index) {
   if (!fmCanAccessStash()) return;
@@ -1159,6 +1163,25 @@ function fmStashWithdraw(index) {
   if (fieldShelterActive()) fieldShelterCheckpoint("retirada do baú pelo abrigo", message);
   else { fmStashSave(); toast(message); }
 }
+function fmStashDepositAll() {
+  if (!atBase() || fieldShelterActive() || game.updateSaving) return;
+  // Guardar um item pode reorganizar a grade. O lote usa as referências do início.
+  const entries = fmStashAllEntries();
+  let moved = 0;
+  for (const entry of entries.reverse()) {
+    // Uma posição fora da grade permite procurar espaço em todas as páginas.
+    if (fmStashStore(-1, true, entry)) moved++;
+  }
+  game.fmVaultSelection = null;
+  if (moved) {
+    game.vside = 0;
+    game.vcur = 0;
+    fmStashSave();
+  }
+  toast(moved ? (moved === 1 ? "1 item guardado." : moved + " itens guardados.") :
+    "Nenhum item destravado com espaço no baú.");
+}
+
 function vaultMove() {
   if (game.vside === 1) fmStashWithdraw(game.vcur);
   else fmStashStore();
@@ -1280,7 +1303,16 @@ function fmStashLockEntry(cell) {
     ? { area: "vault", type: "supply", item: { id: item.kind } }
     : { area: "vault", type: item.kind, item };
 }
+const FM_STASH_DEPOSIT_BUTTON = { x: 390, y: 553, w: 145, h: 25 };
+function fmStashDepositButtonAt(x, y) {
+  const button = FM_STASH_DEPOSIT_BUTTON;
+  return x >= button.x && x < button.x + button.w && y >= button.y && y < button.y + button.h;
+}
 function fmStashMouseDown(x, y) {
+  if (fmStashDepositButtonAt(x, y) && atBase() && !fieldShelterActive() && !game.updateSaving) {
+    game.fmStashDrag = { depositAll: true, x0: x, y0: y, moved: false };
+    return true;
+  }
   const source = fmStashCellAt(x, y);
   if (!source?.entry?.item) return false;
   if (inventorySaleLocked(fmStashLockEntry(source))) { toast("Destrave o item com Ctrl antes de movê-lo."); return true; }
@@ -1300,6 +1332,11 @@ function fmStashMouseUp(x, y) {
   const drag = game.fmStashDrag;
   game.fmStashDrag = null;
   if (!drag) return;
+  if (drag.depositAll) {
+    if (drag.moved ? fmStashCellAt(x, y)?.side === 1 : fmStashDepositButtonAt(x, y))
+      fmStashDepositAll();
+    return;
+  }
   const { source } = drag;
   if (source.side === 1) {
     if (fmVaultLayout()[source.index] !== source.stored) return;
@@ -1415,7 +1452,8 @@ function drawStash() {
     list = fmStashEntries(inventory);
   game.vpage = Math.max(0, Math.min(9, game.vpage || 0));
   game.fmStashCells = [];
-  const dragged = game.fmStashDrag?.moved ? game.fmStashDrag.source : null;
+  const drag = game.fmStashDrag?.moved ? game.fmStashDrag : null;
+  const dragged = drag?.source, draggingAll = drag?.depositAll;
   const inventoryCapacity = fmStashInventoryCapacity();
   const inventoryPages = Math.max(1, Math.ceil(inventory.length / inventoryCapacity));
   game.fmStashInventoryPage = Math.min(game.fmStashInventoryPage || 0, inventoryPages - 1);
@@ -1454,7 +1492,7 @@ function drawStash() {
         hover = mouse.x >= x && mouse.x < x + w && mouse.y >= y && mouse.y < y + h,
         selected =
           !!game.fmVaultSelection && game.fmVaultSelection.side === 1 && game.fmVaultSelection.idx === index;
-      const dropTarget = !disabled && hover && dragged && fmStashDropAllowed(dragged, 1, index);
+      const dropTarget = !disabled && hover && (draggingAll || (dragged && fmStashDropAllowed(dragged, 1, index)));
       fmStashMetal(x, y, w, h, selected, disabled, dropTarget);
       if (dragged?.stored && dragged.stored === entry) ctx.globalAlpha = 0.35;
       if (itemEntry?.item) fmStashIcon(itemEntry, x, y, w, h);
@@ -1584,8 +1622,13 @@ function drawStash() {
     },
     true,
   );
-  txt("Desequipe os itens antes de guardá-los.", 40, 570, 11, "#bdb19b", "left");
-  if (dragged) fmDrawStashDrag(dragged);
+  if (atBase() && !atShelter) {
+    const { x, y, w, h } = FM_STASH_DEPOSIT_BUTTON;
+    btn(x, y, w, h, "Guardar tudo", fmStashDepositAll, true, !!game.updateSaving);
+  }
+  txt("Cadeados e itens equipados ficam de fora.", 40, 570, 11, "#bdb19b", "left");
+  if (draggingAll) drawItemTooltip("Solte no baú para guardar os itens destravados");
+  else if (dragged) fmDrawStashDrag(dragged);
   else if (["weapon", "implant", "vest"].includes(hoveredEntry?.type)) fmBalãoDetalhes(hoveredEntry);
   else drawItemTooltip(tooltip);
 }
