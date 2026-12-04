@@ -638,7 +638,11 @@ function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, str
 }
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   const w = curW(); if (w.melee || w.fists) return null;
-  if (w.id === "brasa_fantasma") recoil = brasaKickRecoil();
+  if (w.id === "brasa_fantasma") {
+    const muzzle = useSpriteChar() && rogerBrasaMuzzle();
+    if (muzzle) return muzzle;
+    recoil = brasaKickRecoil();
+  }
   if (!useSpriteChar()) {
     const reach = (w.len || 20) + 14 - recoil;
     const aim = w.id === "brasa_fantasma" ? player.gunAngle : player.angle;
@@ -934,6 +938,143 @@ function renderedBarrelAngle(weapon, pose) {
     return twistBaseAngle(pose, player.sRow | 0, spriteFrame());
   return player.gunAngle ?? player.angle;
 }
+
+const rogerBrasa = {
+  iframe: null, ready: false, feet: null, pending: null, visible: null,
+  request: 0, frames: new Map(), lastByFacing: new Map(),
+};
+const ROGER_AIM_STEP = Math.PI / 60;
+
+function loadRogerBrasa() {
+  const iframe = document.createElement("iframe");
+  iframe.src = "img/roger-brasa/index.html";
+  iframe.hidden = true;
+  iframe.title = "Renderizador do Roger";
+  rogerBrasa.iframe = iframe;
+  window.addEventListener("message", event => {
+    if (event.origin !== location.origin || event.source !== iframe.contentWindow) return;
+    const data = event.data;
+    if (data?.type === "fm-roger-ready") { rogerBrasa.ready = true; return; }
+    if (data?.type !== "fm-roger-frame") return;
+    const pending = rogerBrasa.pending;
+    if (!pending || pending.request !== data.request) { data.bitmap?.close(); return; }
+    rogerBrasa.pending = null;
+    const {bitmap, muzzle, barrel, grip} = data;
+    const frame = {...pending, bitmap, muzzle, barrel, grip};
+    rogerBrasa.frames.set(pending.key, frame);
+    rogerBrasa.lastByFacing.set(pending.facing, frame);
+    if (rogerBrasa.frames.size > 96) {
+      const key = rogerBrasa.frames.keys().next().value;
+      const frame = rogerBrasa.frames.get(key);
+      if (rogerBrasa.visible === frame) rogerBrasa.visible = null;
+      if (rogerBrasa.lastByFacing.get(frame.facing) === frame) rogerBrasa.lastByFacing.delete(frame.facing);
+      frame.bitmap.close();
+      rogerBrasa.frames.delete(key);
+    }
+  });
+  document.body.append(iframe);
+}
+
+function rogerBrasaEquipment() {
+  const gear = playerGear();
+  if (gear.some(item => item !== "cape_hood")) return null;
+  return gear.includes("cape_hood");
+}
+
+function rogerBrasaPoint(point) {
+  const height = PSHEET.size * 1.32, width = height * .75;
+  return {
+    x: player.x - width / 2 + point.x * width,
+    y: player.y + 6 - height * .77 + point.y * height,
+  };
+}
+
+function rogerBrasaMuzzle() {
+  const frame = rogerBrasa.visible;
+  if (frame && frame.wearCape === rogerBrasaEquipment()) return rogerBrasaPoint(frame.muzzle);
+  return null;
+}
+
+function drawRogerBrasa() {
+  const wearCape = rogerBrasaEquipment();
+  if (wearCape === null) { rogerBrasa.visible = null; return false; }
+  if (!rogerBrasa.iframe) loadRogerBrasa();
+  if (!rogerBrasa.ready) return false;
+
+  const moving = !!player.moving;
+  const old = rogerBrasa.visible;
+  const muzzle = old?.wearCape === wearCape ? rogerBrasaPoint(old.muzzle) : null;
+  const aim = (muzzle ? aimFromPoint(muzzle.x, muzzle.y, player.angle, 12) : player.angle) + brasaAimRecoil();
+  if (rogerBrasa.feet === null || moving) {
+    const heading = moving ? player.moveAng ?? aim : aim;
+    rogerBrasa.feet = sheetRow(Math.cos(heading), Math.sin(heading));
+  }
+  const cameraPitchScale = 3.8 / Math.hypot(4, 3.8);
+  const yaw = Math.atan2(Math.cos(aim), -Math.sin(aim) / cameraPitchScale);
+  const yawFrom = row => angDelta(yaw, row * Math.PI / 4);
+  const opposite = Math.abs(yawFrom(rogerBrasa.feet)) > Math.PI / 2;
+  if (!moving && Math.abs(yawFrom(rogerBrasa.feet)) > Math.PI / 2 + ROGER_AIM_STEP / 2) {
+    rogerBrasa.feet = sheetRow(Math.cos(aim), Math.sin(aim));
+  }
+  const backwards = moving && opposite;
+  const row = backwards ? (rogerBrasa.feet + 4) % 8 : rogerBrasa.feet;
+  const column = spriteFrame();
+  const frame = moving ? (backwards ? (8 - column) % 8 : column) : 1;
+  const step = clamp(Math.round(yawFrom(row) / ROGER_AIM_STEP), -30, 30);
+  const facing = row + "/" + wearCape;
+  const key = [facing, frame, step, moving].join("/");
+  const cached = rogerBrasa.frames.get(key);
+  if (cached) {
+    rogerBrasa.frames.delete(key);
+    rogerBrasa.frames.set(key, cached);
+  } else if (!rogerBrasa.pending || performance.now() - rogerBrasa.pending.time > 1000) {
+    const request = ++rogerBrasa.request;
+    rogerBrasa.pending = {request, key, facing, wearCape, time: performance.now()};
+    rogerBrasa.iframe.contentWindow.postMessage({
+      type: "fm-roger-pose", request, row, frame, turn: step * ROGER_AIM_STEP, moving, wearCape,
+    }, location.origin);
+  }
+  // Durante a caminhada, usa o último quadro da mesma direção e equipamento enquanto renderiza o próximo.
+  const sprite = cached ?? rogerBrasa.lastByFacing.get(facing) ?? null;
+  rogerBrasa.visible = sprite;
+  if (!sprite) return false;
+
+  const height = PSHEET.size * 1.32, width = height * .75;
+  const top = rogerBrasaPoint({x: 0, y: 0});
+  drawEyeTrails();
+  ctx.drawImage(sprite.bitmap, top.x, top.y, width, height);
+
+  const tip = rogerBrasaPoint(sprite.muzzle), back = rogerBrasaPoint(sprite.barrel);
+  const grip = rogerBrasaPoint(sprite.grip);
+  const angle = Math.atan2(tip.y - back.y, tip.x - back.x);
+  const time = game.time / 1000;
+  function glow(x, y, radius, color, opacity) {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, "rgba(" + color + "," + opacity + ")");
+    gradient.addColorStop(1, "rgba(" + color + ",0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  glow((grip.x + tip.x) / 2, (grip.y + tip.y) / 2, 7, "255,86,8", .19 + .10 * Math.sin(time * 5));
+  glow(tip.x, tip.y, 4, "255,252,242", .28);
+  ctx.globalCompositeOperation = "source-over";
+  for (let i = 0; i < 5; i++) {
+    const age = (time / 1.2 + i / 5) % 1;
+    const x = tip.x + (grip.x - tip.x) * (i % 3) * .12;
+    const y = tip.y + (grip.y - tip.y) * (i % 3) * .12;
+    glow(x + Math.sin(i * 3 + age * 3) * age * 3, y - age * 9,
+      1.5 + age * 3, "255,255,255", .24 * Math.sin(age * Math.PI));
+  }
+  ctx.restore();
+  if (player.flashT > 0 && !player.thunderFlash) {
+    const barrel = wallShotOrigin(chestPoint(), tip, angle);
+    if (!barrel.blocked) drawMuzzleFlash(curW(), barrel.x, barrel.y, angle, player.flashT);
+  }
+  return true;
+}
+
 function drawPlayerSprite() {
   if (!useSpriteChar()) return false;
   eyeTrailTick();
@@ -952,6 +1093,12 @@ function drawPlayerSprite() {
     ctx.fillStyle = shadow;
     ctx.beginPath(); ctx.arc(0,0,39,0,6.283); ctx.fill();
     ctx.restore();
+  }
+  if (w.id === "brasa_fantasma") {
+    if (drawRogerBrasa()) return true;
+  } else if (rogerBrasa.visible) {
+    rogerBrasa.visible = null;
+    rogerBrasa.feet = null;
   }
   const kick = p.flashT > 0 ? 2 : 0, o = spriteOrigin(), info = SPRITE_POSES[pose][row][col];
   // tronco torcido: a arma 3D só existe na pose normal — usa a dela, levada até a mão do tronco girado
