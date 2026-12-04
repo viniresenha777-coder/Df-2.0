@@ -420,7 +420,8 @@ function drawOnlinePlayer(p) {
   const layers = p.g && p.g.length ? p.g : [clothingLayer("boots", p.clothing), clothingLayer("pants", p.clothing), clothingLayer("jacket", p.clothing)].filter(Boolean);
   const skin = clamp(p.skin | 0, 0, SKINS.length - 1);
   // tronco girado: usa a variante se ela já carregou; senão, a pose normal virada para a mira
-  let pose = base, row = sheetRow(Math.cos(p.angle || 0), Math.sin(p.angle || 0));
+  let pose = base, row = w.id === "brasa_fantasma" && p.sr != null
+    ? p.sr : sheetRow(Math.cos(p.angle || 0), Math.sin(p.angle || 0));
   if (p.ts && SPRITE_POSES[base + p.ts]) {
     const twist = base + p.ts;
     ensureTwistSheet(twist);

@@ -573,8 +573,8 @@ function attack() {
     }
     return;
   }
-  const aim = player.angle;
   const brasa = w.id === "brasa_fantasma";
+  const aim = brasa && useSpriteChar() ? brasaPoseAngle(weaponSpritePose(w)) : player.angle;
   if (brasa) {
     advanceBrasaBurst(it);
     if (brasaRecoil.rounds > 1 && previousCooldown < 0 && previousCooldown > -50) {
@@ -586,7 +586,7 @@ function attack() {
   const barrel = muzzlePoint(2);
   const origin = shotOrigin(barrel, aim);
   const { x: mx, y: my } = origin;
-  const bulletAim = brasa && !origin.close ? player.gunAngle : shotDirection(origin, aim);
+  const bulletAim = brasa ? player.gunAngle : shotDirection(origin, aim);
   player.shotAng = bulletAim;
   const n = w.pellets || 1;
   if (origin.blocked) {

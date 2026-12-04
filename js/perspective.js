@@ -443,7 +443,8 @@ function spriteTick(dt) {
   p.dispAng = p.angle;
   p.sRow = sheetRow(Math.cos(p.angle), Math.sin(p.angle));
   if (p.moving) p.stepDist = (p.stepDist || 0) + (p.lastSp || 0) * dt / 16.67;
-  const pose = weaponPose(curW());
+  const weapon = curW(), pose = weaponPose(weapon);
+  if (weapon.id === "brasa_fantasma") p.sRow = brasaAimRow(pose, spriteFrame(), p.angle);
   TW.pose = pose;
   if (poseHasTwist(pose)) dualTwistTick(pose);        // tronco gira até 90° com as pernas paradas (todas as poses renderizadas)
   else { p.legRow = null; TW.suf = pickTwistSuffix(pose); }
@@ -517,6 +518,13 @@ function dualTwistTick(pose = "punhos") {
     const e = a == null ? Infinity : Math.abs(angDelta(a, aim));
     if (e < bestE) { bestE = e; best = suf; }
   }
+  if (w.id === "brasa_fantasma") {
+    const bodyAngle = twistBaseAngle(pose, aimRow, col);
+    if (bodyAngle != null && Math.abs(angDelta(bodyAngle, aim)) + Math.PI / 120 < bestE) {
+      p.legRow = p.sRow = aimRow;
+      best = "";
+    }
+  }
   TW.suf = best;
   if (fixedGrip && !best && bestE > Math.PI / 8) p.sRow = aimRow;
 }
@@ -582,6 +590,17 @@ fetch("img/previa-brasa/empunhadura.json")
   .then(response => response.ok ? response.json() : null)
   .then(markers => { if (markers?.length === 48) brasaGripMarkers = markers; })
   .catch(() => { /* Sem a textura direcional, usa a arte já carregada da arma. */ });
+
+function brasaAimRow(pose, frame, aim) {
+  let best = sheetRow(Math.cos(aim), Math.sin(aim)), error = Infinity;
+  for (let row = 0; row < 8; row++) {
+    const angle = twistBaseAngle(pose, row, frame);
+    if (angle == null) continue;
+    const distance = Math.abs(angDelta(angle, aim));
+    if (distance < error) { best = row; error = distance; }
+  }
+  return best;
+}
 
 function brasaPoseAngle(pose) {
   const row = player.sRow | 0;
@@ -666,19 +685,17 @@ function aimFromPoint(x, y, aim, minForward, barrelSide = 0) {
 }
 function updateWeaponAim() {
   const w = curW(), art = WEAPON_3D[w.id];
-  const recoil = w.id === "brasa_fantasma" ? brasaAimRecoil() : 0;
-  player.gunAngle = player.angle + recoil;
-  if (w.melee || w.dual || w.passOnly || art?.poseLayer || !useSpriteChar()) return;
+  const sprite = useSpriteChar();
   if (w.id === "brasa_fantasma") {
-    const fit = brasaGripFit(weaponSpritePose(w));
-    if (fit) {
-      player.gunAngle = aimFromPoint(fit.muzzle.x, fit.muzzle.y, player.angle, 12) + recoil;
-      return;
-    }
+    const angle = sprite ? brasaPoseAngle(weaponSpritePose(w)) : player.angle;
+    player.gunAngle = angle + brasaAimRecoil();
+    return;
   }
+  player.gunAngle = player.angle;
+  if (w.melee || w.dual || w.passOnly || art?.poseLayer || !sprite) return;
   const grip = gunGripAndLength(w);
   const barrel = hasRotatingHeldArt(w) ? heldBarrelOffset(w, grip) : { x: grip.length, y: 0 };
-  player.gunAngle = aimFromPoint(grip.x, grip.y, player.angle, barrel.x + 12, barrel.y) + recoil;
+  player.gunAngle = aimFromPoint(grip.x, grip.y, player.angle, barrel.x + 12, barrel.y);
 }
 // duas armas (uma em cada mão): escala da arma e ponta do cano de cada mão
 const DUAL_SCALE = 0.8;
