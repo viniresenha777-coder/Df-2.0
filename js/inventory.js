@@ -1173,14 +1173,14 @@ function fmStashDepositAll() {
   const entries = fmStashAllEntries();
   let moved = 0;
   for (const entry of entries.reverse()) {
-    // Uma posição fora da grade permite procurar espaço em todas as páginas.
-    if (fmStashStore(-1, true, entry)) moved++;
+    if (fmStashStore(undefined, true, entry)) moved++;
   }
   game.fmVaultSelection = null;
-  if (!moved) { toast("Nenhum item destravado com espaço no baú."); return; }
+  if (!moved) { toast("Nenhum item destravado com espaço nesta página do baú."); return; }
   game.vside = 0;
   game.vcur = 0;
-  const message = moved === 1 ? "1 item guardado." : moved + " itens guardados.";
+  const page = (game.vpage || 0) + 1;
+  const message = moved === 1 ? `1 item guardado na página ${page}.` : `${moved} itens guardados na página ${page}.`;
   if (fieldShelterActive()) return fieldShelterCheckpoint("depósito em lote no baú pelo abrigo", message);
   fmStashSave();
   toast(message);
@@ -1629,7 +1629,7 @@ function drawStash() {
   const { x, y, w, h } = FM_STASH_DEPOSIT_BUTTON;
   btn(x, y, w, h, "Guardar tudo", fmStashDepositAll, true, !fmStashDepositAllReady());
   txt("Cadeados e itens equipados ficam de fora.", 40, 570, 11, "#bdb19b", "left");
-  if (draggingAll) drawItemTooltip("Solte no baú para guardar os itens destravados");
+  if (draggingAll) drawItemTooltip("Solte nesta página para guardar os itens destravados");
   else if (dragged) fmDrawStashDrag(dragged);
   else if (["weapon", "implant", "vest"].includes(hoveredEntry?.type)) fmBalãoDetalhes(hoveredEntry);
   else drawItemTooltip(tooltip);
