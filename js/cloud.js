@@ -385,6 +385,23 @@ const fmCloud = (() => {
     pending = operation.catch(() => {});
     return operation;
   }
+  function redeemCreditPurchase(orderId, apply) {
+    const account = user?.id;
+    const operation = pending.then(async () => {
+      if (!account || user?.id !== account || !revision) throw new Error("Salve a partida antes de resgatar.");
+      const { data, error } = await requireClient().rpc("fm_compra_resgatar_atomico", { compra: orderId, versao: revision });
+      if (error || !data) throw new Error(error?.message || "O resgate não foi confirmado.");
+      if (!data.entregues) return 0;
+      if (user?.id !== account || !data.revisao || data.progresso?.credits !== data.saldo)
+        throw new Error("Reabra o jogo para sincronizar o saldo.");
+      snapshot = JSON.stringify(data.progresso);
+      revision = data.revisao;
+      apply(data.progresso);
+      return data.entregues;
+    });
+    pending = operation.catch(() => {});
+    return operation;
+  }
   function passOperation(tipo, args, apply) {
     const account = user?.id;
     const operation = pending.then(async () => {
@@ -501,7 +518,7 @@ const fmCloud = (() => {
   }
   return { lastConfirmedAt: () => confirmedTime, resume, login, logout, resend, ping, protectedGameScript,
     sendPasswordRecovery, observeAuth, recoverySession, changeRecoveredPassword,
-    write, saleMail, marketAction, passOperation, read: () => snapshot, isActive: () => !!user, isAdmin: () => !!user && userIsAdmin, hasOnlineSave: () => revision !== null,
+    write, saleMail, marketAction, passOperation, redeemCreditPurchase, read: () => snapshot, isActive: () => !!user, isAdmin: () => !!user && userIsAdmin, hasOnlineSave: () => revision !== null,
     userId: () => user ? user.id : null, socialClient: () => client,
     // administrador: o servidor confere a permissão em cada chamada
     ban: (uid, dias, motivo) => rpc("fm_banir", { alvo: uid, dias: dias || null, motivo: motivo || "" }),

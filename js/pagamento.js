@@ -113,15 +113,21 @@ const fmPagamento = (() => {
       const { data, error } = await db().from("fm_compras").select("id,creditos").eq("jogador", uid()).eq("status", "pago").limit(10);
       if (error) throw error;
       for (const r of data || []) {
-        const { data: n, error: e2 } = await db().rpc("fm_compra_resgatar", { compra: r.id });
-        if (e2) throw e2;
+        if (game.over || game.quitting || game.savingExit || game.marketBusy || game.trans || game.updateSaving) return;
+        const saved = checkpoint("antes do resgate de créditos");
+        game.marketBusy = true;
+        let n;
+        try {
+          if (!await saved) return;
+          n = await fmCloud.redeemCreditPurchase(r.id, progress => {
+            save.credits = progress.credits;
+            save.inbox = progress.inbox;
+          });
+        } finally {
+          game.marketBusy = false;
+        }
         guardar(abertas().filter((c) => c.id !== r.id));
         if (!(n > 0)) continue;
-        save.credits = (save.credits || 0) + n;
-        if (!Array.isArray(save.inbox)) save.inbox = [];
-        save.inbox.push({ id: "compra-" + r.id, text: `Compra aprovada: +${n.toLocaleString("pt-BR")} créditos. Obrigado por apoiar o jogo!`, createdAt: Date.now(), read: false });
-        save.inbox = save.inbox.slice(-100);
-        try { save.run = runSnapshot(); await storeWrite(JSON.stringify(save)); } catch (e) { persist(); }
         game.banner = { text: `+${n.toLocaleString("pt-BR")} CRÉDITOS`, sub: "Compra aprovada. Obrigado por apoiar o jogo!", t: 5200, gold: true };
         if (typeof sfx !== "undefined" && sfx.buy) sfx.buy();
         status(`Pagamento aprovado: +${n.toLocaleString("pt-BR")} créditos!`);
