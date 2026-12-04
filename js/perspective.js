@@ -575,6 +575,68 @@ function posePt(key, pose) {
 // A posição do cano usa a empunhadura da spritesheet, porém o
 // ângulo vem EXCLUSIVAMENTE da direção do personagem. Isso evita o
 // tiro inverter ao colocar o cursor atrás ou próximo da empunhadura.
+const BRASA_GRIP_ATLAS = new Image();
+BRASA_GRIP_ATLAS.src = "img/previa-brasa/empunhadura.png";
+let brasaGripMarkers = null;
+fetch("img/previa-brasa/empunhadura.json")
+  .then(response => response.ok ? response.json() : null)
+  .then(markers => { if (markers?.length === 48) brasaGripMarkers = markers; })
+  .catch(() => { /* Sem a textura direcional, usa a arte já carregada da arma. */ });
+
+function brasaGripFit(pose, aim = player.gunAngle ?? player.angle, kick = brasaKickRecoil()) {
+  if (!BRASA_GRIP_ATLAS.naturalWidth || !brasaGripMarkers) return null;
+  const count = brasaGripMarkers.length, step = 2 * Math.PI / count;
+  const index = (Math.round(aim / step) % count + count) % count;
+  const [grip, support, muzzle] = brasaGripMarkers[index];
+  const turn = angDelta(aim, index * step);
+  const cx = Math.cos(turn), sy = Math.sin(turn);
+  const dx = support[0] - grip[0], dy = support[1] - grip[1];
+  const sx = dx * cx - dy * sy, iy = dx * sy + dy * cx;
+  const trigger = posePt("hr", pose), hand = posePt("hl", pose);
+  const handX = hand.x - trigger.x, handY = hand.y - trigger.y;
+  const separation = sx * sx + iy * iy;
+  const span = clamp((handX * sx + handY * iy) / Math.max(.001, separation), 30, 43);
+  const x = trigger.x - Math.cos(aim) * kick, y = trigger.y - Math.sin(aim) * kick;
+  const point = ([px, py]) => {
+    const u = (px - grip[0]) * span, v = (py - grip[1]) * span;
+    return {x: x + u * cx - v * sy, y: y + u * sy + v * cx};
+  };
+  return {index, turn, x, y, grip, span, support: point(support), muzzle: point(muzzle)};
+}
+
+function drawBrasaGrip(fit) {
+  const cell = 96, columns = 8;
+  const sx = fit.index % columns * cell, sy = Math.floor(fit.index / columns) * cell;
+  ctx.save();
+  ctx.translate(fit.x, fit.y);
+  ctx.rotate(fit.turn);
+  ctx.drawImage(BRASA_GRIP_ATLAS, sx, sy, cell, cell,
+    -fit.grip[0] * fit.span, -fit.grip[1] * fit.span, fit.span, fit.span);
+  ctx.restore();
+
+  const tip = fit.muzzle, time = game.time / 1000;
+  function glow(x, y, radius, color, opacity) {
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, "rgba(" + color + "," + opacity + ")");
+    gradient.addColorStop(1, "rgba(" + color + ",0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  glow((fit.x + tip.x) / 2, (fit.y + tip.y) / 2, 7, "255,86,8", .19 + .10 * Math.sin(time * 5));
+  glow(tip.x, tip.y, 4, "255,252,242", .28);
+  ctx.globalCompositeOperation = "source-over";
+  for (let i = 0; i < 5; i++) {
+    const age = (time / 1.2 + i / 5) % 1;
+    const x = tip.x + (fit.x - tip.x) * (i % 3) * .12;
+    const y = tip.y + (fit.y - tip.y) * (i % 3) * .12;
+    glow(x + Math.sin(i * 3 + age * 3) * age * 3, y - age * 9,
+      1.5 + age * 3, "255,255,255", .24 * Math.sin(age * Math.PI));
+  }
+  ctx.restore();
+}
+
 function gunGripAndLength(w) {
   const pose = weaponSpritePose(w), a = posePt("a", pose), b = posePt("b", pose), u = posePt("u", pose);
   const thickness = clamp(.5 + 5 * Math.hypot(u.x - a.x, u.y - a.y) / (PSHEET.size / PSHEET.cell * 64), .55, 1);
@@ -601,6 +663,15 @@ function updateWeaponAim() {
   const recoil = w.id === "brasa_fantasma" ? brasaAimRecoil() : 0;
   player.gunAngle = player.angle + recoil;
   if (w.melee || w.dual || w.passOnly || art?.poseLayer || !useSpriteChar()) return;
+  if (w.id === "brasa_fantasma") {
+    const fit = brasaGripFit(weaponSpritePose(w), player.angle, 0);
+    if (fit) {
+      const dx = fit.muzzle.x - fit.x, dy = fit.muzzle.y - fit.y;
+      const cos = Math.cos(player.angle), sin = Math.sin(player.angle);
+      player.gunAngle = aimFromPoint(fit.x, fit.y, player.angle, dx * cos + dy * sin + 12, dy * cos - dx * sin) + recoil;
+      return;
+    }
+  }
   const grip = gunGripAndLength(w);
   const barrel = hasRotatingHeldArt(w) ? heldBarrelOffset(w, grip) : { x: grip.length, y: 0 };
   player.gunAngle = aimFromPoint(grip.x, grip.y, player.angle, barrel.x + 12, barrel.y) + recoil;
@@ -639,8 +710,10 @@ function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, str
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   const w = curW(); if (w.melee || w.fists) return null;
   if (w.id === "brasa_fantasma") {
-    const muzzle = !game.over && rogerBrasaMuzzle();
-    if (muzzle) return muzzle;
+    if (useSpriteChar()) {
+      const fit = brasaGripFit(weaponSpritePose(w));
+      if (fit) return fit.muzzle;
+    }
     recoil = brasaKickRecoil();
   }
   if (!useSpriteChar()) {
@@ -764,9 +837,21 @@ function drawPassWeapon(w, pose) {
   return true;
 }
 function drawCrossbowSupport(w, pose, info, sheet, col, row, cell, x, y, size, recoil) {
+  if (w.id === "brasa_fantasma" && !info.bh) {
+    const fit = brasaGripFit(pose);
+    if (!fit) return false;
+    const scale = size / cell, hx = x + info.hl[0] * scale, hy = y + info.hl[1] * scale;
+    const dx = fit.support.x - hx, dy = fit.support.y - hy;
+    const reach = Math.min(1, 4 * scale / Math.max(.01, Math.hypot(dx, dy)));
+    return drawSupportHand(info, sheet, col, row, cell, x, y, size, hx + dx * reach, hy + dy * reach);
+  }
   if (!WEAPON_3D[w.id]?.bodyMount || !weaponIcon(w, true)) return false;
   const fit = passWeaponFit(w, pose, recoil);
-  const tx = fit.x + fit.wrist[0], ty = fit.y + fit.wrist[1];
+  return drawSupportHand(info, sheet, col, row, cell, x, y, size, fit.x + fit.wrist[0], fit.y + fit.wrist[1],
+    fit.x + fit.elbow[0], fit.y + fit.elbow[1]);
+}
+
+function drawSupportHand(info, sheet, col, row, cell, x, y, size, tx, ty, elbowX, elbowY) {
   const scale = size / cell;
   const hx = x + info.hl[0] * scale, hy = y + info.hl[1] * scale;
   const handGap = Math.hypot(info.hl[0] - info.hr[0], info.hl[1] - info.hr[1]);
@@ -796,9 +881,8 @@ function drawCrossbowSupport(w, pose, info, sheet, col, row, cell, x, y, size, r
   ctx.drawImage(sheet, col * cell, row * cell, cell, cell, x, y, size, size);
   ctx.restore();
 
-  const elbowX = fit.x + fit.elbow[0], elbowY = fit.y + fit.elbow[1];
-  const shiftX = clamp((elbowX - px) * .3, -scale * 1.5, scale * 1.5);
-  const shiftY = clamp((elbowY - py) * .3, -scale * 1.5, scale * 1.5);
+  const shiftX = clamp(((elbowX ?? px) - px) * .3, -scale * 1.5, scale * 1.5);
+  const shiftY = clamp(((elbowY ?? py) - py) * .3, -scale * 1.5, scale * 1.5);
   const dx = tx - px - shiftX, dy = ty - py - shiftY;
   ctx.save();
   ctx.translate(px + shiftX, py + shiftY);
@@ -832,6 +916,10 @@ function drawPassForeground(info, sheet, col, row, cell, x, y, size, supportMove
   ctx.restore();
 }
 function drawHeldWeapon(w, pose) {
+  if (w.id === "brasa_fantasma") {
+    const fit = brasaGripFit(pose);
+    if (fit) { drawBrasaGrip(fit); return true; }
+  }
   if (drawPassWeapon(w, pose)) return true;
   if (w.vindicator) {
     const pt = THUNDER_MUZZLES[pose]?.[player.sRow | 0]?.[spriteFrame()];
@@ -938,215 +1026,10 @@ function renderedBarrelAngle(weapon, pose) {
     return twistBaseAngle(pose, player.sRow | 0, spriteFrame());
   return player.gunAngle ?? player.angle;
 }
-
-const rogerBrasa = {
-  iframe: null, ready: false, feet: null, pending: null, visible: null,
-  request: 0, frames: new Map(), lastByFacing: new Map(),
-};
-const ROGER_AIM_STEP = Math.PI / 60;
-const ROGER_POSE_ATLAS = new Image();
-ROGER_POSE_ATLAS.src = "img/roger-brasa/poses.png";
-let rogerPosePoints = null;
-fetch("img/roger-brasa/poses.json")
-  .then(response => response.ok ? response.json() : null)
-  .then(points => { if (points?.length === 128) rogerPosePoints = points; })
-  .catch(() => { /* O renderizador 3D pode carregar de forma independente. */ });
-
-function loadRogerBrasa() {
-  const iframe = document.createElement("iframe");
-  iframe.src = "img/roger-brasa/index.html";
-  iframe.hidden = true;
-  iframe.title = "Renderizador do Roger";
-  rogerBrasa.iframe = iframe;
-  window.addEventListener("message", event => {
-    if (event.origin !== location.origin || event.source !== iframe.contentWindow) return;
-    const data = event.data;
-    if (data?.type === "fm-roger-ready") { rogerBrasa.ready = true; return; }
-    if (data?.type !== "fm-roger-frame") return;
-    const pending = rogerBrasa.pending;
-    if (!pending || pending.request !== data.request) { data.bitmap?.close(); return; }
-    rogerBrasa.pending = null;
-    const {bitmap, muzzle, barrel, grip} = data;
-    const frame = {...pending, bitmap, muzzle, barrel, grip};
-    rogerBrasa.frames.set(pending.key, frame);
-    rogerBrasa.lastByFacing.set(pending.facing, frame);
-    if (rogerBrasa.frames.size > 96) {
-      const key = rogerBrasa.frames.keys().next().value;
-      const frame = rogerBrasa.frames.get(key);
-      if (rogerBrasa.visible === frame) rogerBrasa.visible = null;
-      if (rogerBrasa.lastByFacing.get(frame.facing) === frame) rogerBrasa.lastByFacing.delete(frame.facing);
-      frame.bitmap.close();
-      rogerBrasa.frames.delete(key);
-    }
-  });
-  document.body.append(iframe);
-}
-
-function rogerAtlasFrame(row, col, wearCape) {
-  if (!ROGER_POSE_ATLAS.naturalWidth || !rogerPosePoints) return null;
-  const atlasRow = row + (wearCape ? 8 : 0);
-  return {
-    ...rogerPosePoints[atlasRow * 8 + col],
-    row, col, wearCape, atlasRow,
-  };
-}
-
-function rogerBrasaPoint(point) {
-  const height = PSHEET.size * 1.32, width = height * .75;
-  return {
-    x: player.x - width / 2 + point.x * width,
-    y: player.y + 6 - height * .77 + point.y * height,
-  };
-}
-
-function rogerBrasaMuzzle() {
-  const frame = rogerBrasa.visible;
-  if (frame && frame.wearCape === (clothingLayer("cape") === "cape_hood")) return rogerBrasaPoint(frame.muzzle);
-  return null;
-}
-
-function drawRogerBrasa() {
-  const gear = playerGear();
-  const wearCape = gear.includes("cape_hood");
-  if (!rogerBrasa.iframe) loadRogerBrasa();
-
-  const moving = !!player.moving;
-  const old = rogerBrasa.visible;
-  const muzzle = old?.wearCape === wearCape ? rogerBrasaPoint(old.muzzle) : null;
-  const aim = (muzzle ? aimFromPoint(muzzle.x, muzzle.y, player.angle, 12) : player.angle) + brasaAimRecoil();
-  if (rogerBrasa.feet === null || moving) {
-    const heading = moving ? player.moveAng ?? aim : aim;
-    rogerBrasa.feet = sheetRow(Math.cos(heading), Math.sin(heading));
-  }
-  const cameraPitchScale = 3.8 / Math.hypot(4, 3.8);
-  const yaw = Math.atan2(Math.cos(aim), -Math.sin(aim) / cameraPitchScale);
-  const yawFrom = row => angDelta(yaw, row * Math.PI / 4);
-  const opposite = Math.abs(yawFrom(rogerBrasa.feet)) > Math.PI / 2;
-  if (!moving && Math.abs(yawFrom(rogerBrasa.feet)) > Math.PI / 2 + ROGER_AIM_STEP / 2) {
-    rogerBrasa.feet = sheetRow(Math.cos(aim), Math.sin(aim));
-  }
-  const backwards = moving && opposite;
-  const row = backwards ? (rogerBrasa.feet + 4) % 8 : rogerBrasa.feet;
-  const column = spriteFrame();
-  const frame = moving ? (backwards ? (8 - column) % 8 : column) : 1;
-  const step = clamp(Math.round(yawFrom(row) / ROGER_AIM_STEP), -30, 30);
-  const facing = row + "/" + wearCape;
-  const key = [facing, frame, step, moving].join("/");
-  const cached = rogerBrasa.frames.get(key);
-  if (cached) {
-    rogerBrasa.frames.delete(key);
-    rogerBrasa.frames.set(key, cached);
-  } else if (rogerBrasa.ready && (!rogerBrasa.pending || performance.now() - rogerBrasa.pending.time > 1000)) {
-    const request = ++rogerBrasa.request;
-    rogerBrasa.pending = {request, key, facing, row, col: frame, wearCape, time: performance.now()};
-    rogerBrasa.iframe.contentWindow.postMessage({
-      type: "fm-roger-pose", request, row, frame, turn: step * ROGER_AIM_STEP, moving, wearCape,
-    }, location.origin);
-  }
-  // Durante a caminhada, usa o último quadro da mesma direção e equipamento enquanto renderiza o próximo.
-  const sprite = cached ?? rogerBrasa.lastByFacing.get(facing) ?? rogerAtlasFrame(row, frame, wearCape);
-  rogerBrasa.visible = sprite;
-  if (!sprite) return true;
-
-  const height = PSHEET.size * 1.32, width = height * .75;
-  const top = rogerBrasaPoint({x: 0, y: 0});
-  drawEyeTrails();
-  if (sprite.bitmap) ctx.drawImage(sprite.bitmap, top.x, top.y, width, height);
-  else ctx.drawImage(ROGER_POSE_ATLAS, sprite.col * 96, sprite.atlasRow * 128, 96, 128, top.x, top.y, width, height);
-
-  const basePose = weaponPose(curW());
-  const origin = spriteOrigin();
-  const worn = gear.filter(id => id !== "cape_hood");
-  const viewedFromBack = sprite.row !== 3 && sprite.row !== 4 && sprite.row !== 5;
-  drawPlayerGear(gearOrder(worn, viewedFromBack), basePose, basePose, sprite.row, sprite.col, origin.x, origin.y);
-  const info = SPRITE_POSES[basePose][sprite.row][sprite.col];
-  const k = PSHEET.size / PSHEET.cell;
-  const point = key => ({x: origin.x + info[key][0] * k, y: origin.y + info[key][1] * k});
-  drawPlayerMaskEffects(basePose, sprite.row, info, point);
-  drawPlayerChestLight(info, sprite.row, point("c"));
-
-  const tip = rogerBrasaPoint(sprite.muzzle), back = rogerBrasaPoint(sprite.barrel);
-  const grip = rogerBrasaPoint(sprite.grip);
-  const angle = Math.atan2(tip.y - back.y, tip.x - back.x);
-  const time = game.time / 1000;
-  function glow(x, y, radius, color, opacity) {
-    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    gradient.addColorStop(0, "rgba(" + color + "," + opacity + ")");
-    gradient.addColorStop(1, "rgba(" + color + ",0)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
-  }
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  glow((grip.x + tip.x) / 2, (grip.y + tip.y) / 2, 7, "255,86,8", .19 + .10 * Math.sin(time * 5));
-  glow(tip.x, tip.y, 4, "255,252,242", .28);
-  ctx.globalCompositeOperation = "source-over";
-  for (let i = 0; i < 5; i++) {
-    const age = (time / 1.2 + i / 5) % 1;
-    const x = tip.x + (grip.x - tip.x) * (i % 3) * .12;
-    const y = tip.y + (grip.y - tip.y) * (i % 3) * .12;
-    glow(x + Math.sin(i * 3 + age * 3) * age * 3, y - age * 9,
-      1.5 + age * 3, "255,255,255", .24 * Math.sin(age * Math.PI));
-  }
-  ctx.restore();
-  if (player.flashT > 0 && !player.thunderFlash) {
-    const barrel = wallShotOrigin(chestPoint(), tip, angle);
-    if (!barrel.blocked) drawMuzzleFlash(curW(), barrel.x, barrel.y, angle, player.flashT);
-  }
-  return true;
-}
-
-function drawPlayerGear(layers, pose, basePose, row, col, ox, oy) {
-  const S = PSHEET.size, c = PSHEET.cell;
-  const jacket = clothingGet("jacket");
-  for (const id of layers) {
-    // tronco torcido sem a camada dessa peça: usa a da pose normal (calça e botas batem, as pernas não giram)
-    const g = clothingSprite(id, pose, basePose);
-    if (!g) continue;
-    drawSurvivorGearFrame(ctx, g, id, col * c, row * c, c, c, ox, oy, S, S);
-    const glowId = id === NATALINO_WEAR ? NATALINO_LIGHTS : id === jacket?.layer && jacket.chestGlow;
-    if (glowId) {
-      const glow = gearImg(glowId, pose) || (pose !== basePose ? gearImg(glowId, basePose) : null);
-      if (glowId === NATALINO_LIGHTS && glow)
-        drawEquipmentGlow(glow, col * c, row * c, c, c, ox, oy, S, S, false, .75);
-      else if (glow) drawClothingGlow(glow, col * c, row * c, c, c, ox, oy, S, S);
-    }
-  }
-}
-
-function drawPlayerMaskEffects(pose, row, info, point) {
-  if (clothingLayer("mask") === HANNYA_ID) {
-    hannyaEyes(pose, row).forEach((side, index, eyes) => {
-      const key = "e" + side;
-      if (!info[key]) return;
-      const eye = point(key);
-      const direction = (eyes.length === 2 ? side === "L" : side === "R") ? 1 : -1;
-      drawHannyaEyeFire(eye.x, eye.y, 2.85, index * 2, direction);
-    });
-  }
-}
-
-function drawPlayerChestLight(info, row, L) {
-  // A lanterna no colete fica fisicamente apagada sob o sol.
-  if (info.cb == null ? row >= 1 && row <= 7 : !info.cb) {
-    if (flashlightActive()) {
-      const a = row === 1 || row === 7 ? 0.55 : 1;
-      ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = "lighter";
-      const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, 7);
-      g.addColorStop(0, "rgba(255,240,190,0.95)"); g.addColorStop(1, "rgba(255,220,140,0)");
-      ctx.fillStyle = g; circle(L.x, L.y, 7);
-      ctx.restore();
-    }
-    ctx.fillStyle = "#1c1c1c"; ctx.fillRect(L.x - 2.5, L.y - 2, 5, 4);
-    ctx.fillStyle = flashlightActive() ? "#fff4cf" : "#595850"; circle(L.x, L.y, 1.6);
-  }
-}
-
 function drawPlayerSprite() {
-  const p = player, w = curW();
-  if (w.id !== "brasa_fantasma" && !useSpriteChar()) return false;
+  if (!useSpriteChar()) return false;
   eyeTrailTick();
-  const pose = weaponSpritePose(w), S = PSHEET.size, c = PSHEET.cell, row = p.sRow | 0, col = spriteFrame();
+  const p = player, w = curW(), pose = weaponSpritePose(w), S = PSHEET.size, c = PSHEET.cell, row = p.sRow | 0, col = spriteFrame();
   // Sombra ambiental macia no piso, com leve deslocamento de luz direcional.
   // Dá profundidade ao soldado 3D sem alterar colisão ou posição.
   if (!game.inside) {
@@ -1161,12 +1044,6 @@ function drawPlayerSprite() {
     ctx.fillStyle = shadow;
     ctx.beginPath(); ctx.arc(0,0,39,0,6.283); ctx.fill();
     ctx.restore();
-  }
-  if (w.id === "brasa_fantasma") {
-    return drawRogerBrasa();
-  } else if (rogerBrasa.visible) {
-    rogerBrasa.visible = null;
-    rogerBrasa.feet = null;
   }
   const kick = p.flashT > 0 ? 2 : 0, o = spriteOrigin(), info = SPRITE_POSES[pose][row][col];
   // tronco torcido: a arma 3D só existe na pose normal — usa a dela, levada até a mão do tronco girado
@@ -1209,13 +1086,47 @@ function drawPlayerSprite() {
   // colete, mochila, capacete/máscara; de frente a mochila vai antes (o colete a cobre),
   // de lado e de costas ela vai depois do colete (fica por cima dele)
   const gearList = gearOrder(playerGear(), row !== 3 && row !== 4 && row !== 5);
-  drawPlayerGear(gearList, pose, basePose, row, col, ox, oy);
-  drawPlayerMaskEffects(pose, row, info, key => posePt(key, pose));
+  const jacket = clothingGet("jacket");
+  for (const id of gearList) {
+    // tronco torcido sem a camada dessa peça: usa a da pose normal (calça e botas batem, as pernas não giram)
+    const g = clothingSprite(id, pose, basePose);
+    if (!g) continue;
+    drawSurvivorGearFrame(ctx, g, id, col * c, row * c, c, c, ox, oy, S, S);
+    const glowId = id === NATALINO_WEAR ? NATALINO_LIGHTS : id === jacket?.layer && jacket.chestGlow;
+    if (glowId) {
+      const glow = gearImg(glowId, pose) || (pose !== basePose ? gearImg(glowId, basePose) : null);
+      if (glowId === NATALINO_LIGHTS && glow)
+        drawEquipmentGlow(glow, col * c, row * c, c, c, ox, oy, S, S, false, .75);
+      else if (glow) drawClothingGlow(glow, col * c, row * c, c, c, ox, oy, S, S);
+    }
+  }
+  if (clothingLayer("mask") === HANNYA_ID) {
+    hannyaEyes(pose, row).forEach((side, index, eyes) => {
+      const key = "e" + side;
+      if (!info[key]) return;
+      const eye = posePt(key, pose);
+      const direction = (eyes.length === 2 ? side === "L" : side === "R") ? 1 : -1;
+      drawHannyaEyeFire(eye.x, eye.y, 2.85, index * 2, direction);
+    });
+  }
   if (w3 && !info.bh) drawW3();
   else if (!w3 && !info.bh && drawHeldWeapon(w, pose)) {
     drawPassForeground(info, bodySheet, col, row, c, ox, oy, S, supportMoved);
   }
-  drawPlayerChestLight(info, row, chestPoint());
+  // A lanterna no colete fica fisicamente apagada sob o sol.
+  if (info.cb == null ? row >= 1 && row <= 7 : !info.cb) {
+    const L = chestPoint();
+    if (flashlightActive()) {
+      const a = row === 1 || row === 7 ? 0.55 : 1;
+      ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = "lighter";
+      const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, 7);
+      g.addColorStop(0, "rgba(255,240,190,0.95)"); g.addColorStop(1, "rgba(255,220,140,0)");
+      ctx.fillStyle = g; circle(L.x, L.y, 7);
+      ctx.restore();
+    }
+    ctx.fillStyle = "#1c1c1c"; ctx.fillRect(L.x - 2.5, L.y - 2, 5, 4);
+    ctx.fillStyle = flashlightActive() ? "#fff4cf" : "#595850"; circle(L.x, L.y, 1.6);
+  }
   // clarão do tiro na ponta do cano
   if (p.flashT > 0 && !p.thunderFlash && !w.melee && w.muzzleFlash !== false) {
     const art = WEAPON_3D[w.id];
