@@ -583,8 +583,14 @@ fetch("img/previa-brasa/empunhadura.json")
   .then(markers => { if (markers?.length === 48) brasaGripMarkers = markers; })
   .catch(() => { /* Sem a textura direcional, usa a arte já carregada da arma. */ });
 
-function brasaGripFit(pose, aim = player.gunAngle ?? player.angle, kick = brasaKickRecoil()) {
+function brasaPoseAngle(pose) {
+  const row = player.sRow | 0;
+  return twistBaseAngle(pose, row, spriteFrame()) ?? (row * Math.PI / 4 - Math.PI / 2);
+}
+
+function brasaGripFit(pose) {
   if (!BRASA_GRIP_ATLAS.naturalWidth || !brasaGripMarkers) return null;
+  const aim = brasaPoseAngle(pose), kick = brasaKickRecoil();
   const count = brasaGripMarkers.length, step = 2 * Math.PI / count;
   const index = (Math.round(aim / step) % count + count) % count;
   const [grip, support, muzzle] = brasaGripMarkers[index];
@@ -596,7 +602,7 @@ function brasaGripFit(pose, aim = player.gunAngle ?? player.angle, kick = brasaK
   const handX = hand.x - trigger.x, handY = hand.y - trigger.y;
   const separation = sx * sx + iy * iy;
   const span = clamp((handX * sx + handY * iy) / Math.max(.001, separation), 30, 43);
-  const x = trigger.x - Math.cos(aim) * kick, y = trigger.y - Math.sin(aim) * kick;
+  const x = trigger.x - Math.cos(player.angle) * kick, y = trigger.y - Math.sin(player.angle) * kick;
   const point = ([px, py]) => {
     const u = (px - grip[0]) * span, v = (py - grip[1]) * span;
     return {x: x + u * cx - v * sy, y: y + u * sy + v * cx};
@@ -664,11 +670,9 @@ function updateWeaponAim() {
   player.gunAngle = player.angle + recoil;
   if (w.melee || w.dual || w.passOnly || art?.poseLayer || !useSpriteChar()) return;
   if (w.id === "brasa_fantasma") {
-    const fit = brasaGripFit(weaponSpritePose(w), player.angle, 0);
+    const fit = brasaGripFit(weaponSpritePose(w));
     if (fit) {
-      const dx = fit.muzzle.x - fit.x, dy = fit.muzzle.y - fit.y;
-      const cos = Math.cos(player.angle), sin = Math.sin(player.angle);
-      player.gunAngle = aimFromPoint(fit.x, fit.y, player.angle, dx * cos + dy * sin + 12, dy * cos - dx * sin) + recoil;
+      player.gunAngle = aimFromPoint(fit.muzzle.x, fit.muzzle.y, player.angle, 12) + recoil;
       return;
     }
   }
@@ -709,17 +713,14 @@ function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, str
 }
 function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   const w = curW(); if (w.melee || w.fists) return null;
-  if (w.id === "brasa_fantasma") {
-    if (useSpriteChar()) {
-      const fit = brasaGripFit(weaponSpritePose(w));
-      if (fit) return fit.muzzle;
-    }
-    recoil = brasaKickRecoil();
-  }
   if (!useSpriteChar()) {
-    const reach = (w.len || 20) + 14 - recoil;
-    const aim = w.id === "brasa_fantasma" ? player.gunAngle : player.angle;
-    return { x: player.x + Math.cos(aim) * reach, y: player.y + Math.sin(aim) * reach };
+    const reach = (w.len || 20) + 14 - (w.id === "brasa_fantasma" ? 0 : recoil);
+    return { x: player.x + Math.cos(player.angle) * reach, y: player.y + Math.sin(player.angle) * reach };
+  }
+  const isBrasa = w.id === "brasa_fantasma";
+  if (isBrasa) {
+    const fit = brasaGripFit(weaponSpritePose(w));
+    if (fit) return fit.muzzle;
   }
   const passFit = passWeaponFit(w, weaponSpritePose(w), recoil);
   if (passFit) return { x: passFit.mx, y: passFit.my };
@@ -739,13 +740,16 @@ function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
   }
   const grip = gunGripAndLength(w);
   const pose = weaponPose(w), fixedGrip = !!WEAPON_3D[w.id]?.poseLayer && !w.thunder;
-  const a = fixedGrip ? twistBaseAngle(weaponSpritePose(w), player.sRow | 0, spriteFrame())
+  const a = isBrasa ? brasaPoseAngle(weaponSpritePose(w)) : fixedGrip
+    ? twistBaseAngle(weaponSpritePose(w), player.sRow | 0, spriteFrame())
     : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle);
   const held = hasRotatingHeldArt(w);
   const barrel = held ? heldBarrelOffset(w, grip) :
     { x: grip.length + (!fixedGrip && pose === "pistola" ? PISTOL_FWD : 0), y: 0 };
-  const x = barrel.x - (held ? recoil : 0), ca = Math.cos(a), sa = Math.sin(a);
-  return { x: grip.x + ca * x - sa * barrel.y, y: grip.y + sa * x + ca * barrel.y };
+  const x = barrel.x - (held && !isBrasa ? recoil : 0), ca = Math.cos(a), sa = Math.sin(a);
+  const kick = isBrasa ? brasaKickRecoil() : 0;
+  return { x: grip.x + ca * x - sa * barrel.y - Math.cos(player.angle) * kick,
+    y: grip.y + sa * x + ca * barrel.y - Math.sin(player.angle) * kick };
 }
 function chestPoint() { return useSpriteChar() ? posePt("c") : { x: player.x, y: player.y }; }
 
@@ -955,9 +959,13 @@ function drawHeldWeapon(w, pose) {
   } else {
     // Rotação contínua da arma 2D enquanto o corpo usa oito poses.
     const fixedGrip = !!WEAPON_3D[w.id]?.poseLayer;
-    ctx.rotate(fixedGrip ? ang : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle));
-    if (w.id === "brasa_fantasma") ctx.translate(-brasaKickRecoil(), 0);
-    else if (hasRotatingHeldArt(w) && player.flashT > 0) ctx.translate(-2, 0);
+    const isBrasa = w.id === "brasa_fantasma";
+    if (isBrasa) {
+      const kick = brasaKickRecoil();
+      ctx.translate(-Math.cos(player.angle) * kick, -Math.sin(player.angle) * kick);
+    }
+    ctx.rotate(isBrasa ? brasaPoseAngle(pose) : fixedGrip ? ang : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle));
+    if (!isBrasa && hasRotatingHeldArt(w) && player.flashT > 0) ctx.translate(-2, 0);
     if (!fixedGrip && (w.look === "pistol" || w.look === "revolver")) ctx.translate(PISTOL_FWD, 0);
     const model = (w.len || 20) + 20, start = w.look === "pistol" || w.look === "revolver" ? 10 : 0;
     ctx.scale(Math.max(0.2, lenPx / (model - start)), thick); ctx.translate(-start, 0);
@@ -1021,6 +1029,7 @@ function drawEyeTrails() {
 }
 
 function renderedBarrelAngle(weapon, pose) {
+  if (weapon.id === "brasa_fantasma") return brasaPoseAngle(pose);
   if (weapon.dual) return dualTwist(pose).base;
   if (WEAPON_3D[weapon.id]?.poseLayer)
     return twistBaseAngle(pose, player.sRow | 0, spriteFrame());
@@ -1045,7 +1054,8 @@ function drawPlayerSprite() {
     ctx.beginPath(); ctx.arc(0,0,39,0,6.283); ctx.fill();
     ctx.restore();
   }
-  const kick = p.flashT > 0 ? 2 : 0, o = spriteOrigin(), info = SPRITE_POSES[pose][row][col];
+  const kick = w.id === "brasa_fantasma" ? brasaKickRecoil() : (p.flashT > 0 ? 2 : 0);
+  const o = spriteOrigin(), info = SPRITE_POSES[pose][row][col];
   // tronco torcido: a arma 3D só existe na pose normal — usa a dela, levada até a mão do tronco girado
   const basePose = weaponPose(w);
   let w3 = weapon3dImg(w, pose), w3Base = false;

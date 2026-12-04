@@ -435,7 +435,8 @@ function drawOnlinePlayer(p) {
   const o = { x: p.x - S / 2, y: p.y + 6 - S * PSHEET.footY }, k = S / cell;
   const info = (SPRITE_POSES[pose] && SPRITE_POSES[pose][row] && SPRITE_POSES[pose][row][col]) || {};
   const pt = (key, ps = pose) => { const q = SPRITE_POSES[ps] && SPRITE_POSES[ps][row] && SPRITE_POSES[ps][row][col] && SPRITE_POSES[ps][row][col][key]; return q ? { x: o.x + q[0] * k, y: o.y + q[1] * k } : { x: p.x, y: p.y - 20 }; };
-  const aim = Number.isFinite(p.ga) ? p.ga : p.angle || 0;
+  const aim = w.id === "brasa_fantasma" ? twistBaseAngle(pose, row, col) ?? p.angle ?? 0
+    : Number.isFinite(p.ga) ? p.ga : p.angle || 0;
   const flash = p.flashAt && performance.now() - p.flashAt < 70;
   // arma: camada 3D (da pose girada ou levada da pose normal até a mão) ou o desenho da arma
   let w3 = weapon3dImg(w, pose), w3Base = false;
