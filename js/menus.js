@@ -2078,6 +2078,9 @@ function drawMap() {
   const here = world.cell;
   if (!game.mapSel) game.mapSel = { cx: here.cx, cy: here.cy };
   menuFrame("Mapa da cidade", `${allCells().length} áreas · ${fmSocial.online().length + 1} jogador(es) online · ☠ = área de chefe (${bossCells().length})`);
+  const secondsLeft = Math.ceil((BOSS_CYCLE_MS - bossNow() % BOSS_CYCLE_MS) / 1000);
+  const countdown = [Math.floor(secondsLeft / 60), secondsLeft % 60].map(part => String(part).padStart(2, "0")).join(":");
+  txt("Próximo ciclo dos chefes em " + countdown, W - 34, 46, 14, "#ffd96a", "right", true);
   const cs = Math.floor(Math.min(490 / MAP_W, 360 / MAP_H)), gx = 34, gy = 96, now = performance.now(), fs = cs / 34;
   for (let cy = 0; cy < MAP_H; cy++) for (let cx = 0; cx < MAP_W; cx++) {
     const c = cellAt(cx, cy), x = gx + cx * cs, y = gy + cy * cs;
