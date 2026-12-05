@@ -86,7 +86,8 @@ function inputKey(k) {
     const rawText = inp.text || "";
     const a = parseInt(rawText || "0", 10);
     game.input = null;
-    if (inp.mode === "admText") { if (canUseAdmin() && rawText.trim()) inp.fn(rawText.trim()); }
+    if (inp.mode === "renameCharacter") inp.fn(rawText);
+    else if (inp.mode === "admText") { if (canUseAdmin() && rawText.trim()) inp.fn(rawText.trim()); }
     else if (inp.mode === "adm") { if (canUseAdmin() && rawText !== "") inp.fn(a); }
     else if (inp.mode === "market") inp.fn(Number(rawText));
     else if (inp.mode === "deposit") deposit(a);
@@ -96,7 +97,7 @@ function inputKey(k) {
   }
   if (k === "backspace") { inp.text = inp.replace ? "" : inp.text.slice(0, -1); inp.replace = false; return; }
   if (k === "delete" && inp.mode === "admText") { inp.text = ""; inp.replace = false; return; }
-  if (inp.mode === "admText") {
+  if (inp.mode === "admText" || inp.mode === "renameCharacter") {
     const raw = game.rawKey || "";
     if (raw.length === 1 && (inp.accept || /[\p{L}\p{N} _.-]/u).test(raw) && (inp.replace || inp.text.length < (inp.maxLength || 40))) {
       if (inp.replace) { inp.text = ""; inp.replace = false; }
@@ -731,6 +732,40 @@ function creditShopCost(row) {
 function creditShopCanBuy(row) {
   return Boolean(row && row.price != null && !row.owned);
 }
+const CHARACTER_RENAME_PRICE = 500;
+function askCharacterRename() {
+  if (!fmCloud.isActive()) return toast("Entre na sua conta para alterar o nome.");
+  game.input = {
+    mode: "renameCharacter", text: "", maxLength: 16,
+    fn(value) {
+      const name = value.trim().replace(/\s+/g, " ").normalize("NFC");
+      if (name.length < 3) return toast("Use um nome de 3 a 16 caracteres.");
+      if (name === save.name) return toast("Esse já é o seu nome.");
+      game.creditConfirm = { kind: "renameCharacter", title: "Mudar para " + name + "?", name,
+        price: CHARACTER_RENAME_PRICE, currency: "credits" };
+    }
+  };
+}
+async function buyCharacterRename(name) {
+  if (game.marketBusy || game.updateSaving || !fmCloud.isActive()) return;
+  if (save.credits < CHARACTER_RENAME_PRICE) return toast("Você precisa de 500 créditos.");
+  const saved = checkpoint("antes da troca de nome");
+  game.marketBusy = true;
+  try {
+    if (!await saved) return;
+    await fmCloud.renameCharacter(name, progress => {
+      save.name = progress.name;
+      save.credits = progress.credits;
+      fmSocial.refreshName();
+    });
+    sfx.buy();
+    toast("Nome alterado para " + name + ".");
+  } catch (error) {
+    toast(error.message || "Não foi possível alterar o nome.");
+  } finally {
+    game.marketBusy = false;
+  }
+}
 function creditShopConfirm() {
   const row = game.creditConfirm;
   game.creditConfirm = null;
@@ -740,6 +775,9 @@ function creditShopConfirm() {
     return;
   }
   switch (row.kind) {
+    case "renameCharacter":
+      buyCharacterRename(row.name);
+      break;
     case "vip":
       buyGM();
       break;
@@ -903,6 +941,7 @@ function drawCreditShopSidebar() {
         game.fmVaultSelection = null;
       },
     ],
+    ["Alterar nome", CHARACTER_RENAME_PRICE + " créditos", askCharacterRename],
   ];
   shortcuts.forEach(([title, detail, action], i) => {
     const y = 161 + i * 65;
@@ -916,7 +955,7 @@ function drawCreditShopSidebar() {
     regClick(38, y, 178, 57, action);
   });
   ctx.fillStyle = "#4e3a31";
-  ctx.fillRect(42, 370, 170, 1);
+  ctx.fillRect(42, 428, 170, 1);
   txt("VIP", 42, 459, 11, "#bdab9a", "left", true);
   txt(vipStatus(), 42, 480, 13, "#e6b37b", "left", false, 170);
 }
@@ -1183,6 +1222,9 @@ function drawCreditShop() {
     drawCreditShopDialog(pending.title, amount, creditShopConfirm, () => {
       game.creditConfirm = null;
     });
+  } else if (game.input?.mode === "renameCharacter") {
+    drawCreditShopDialog("Alterar nome", "Nome atual: " + playerName() + " · 3 a 16 caracteres",
+      () => inputKey("enter"), () => { game.input = null; }, game.input.text || "Digite o novo nome");
   } else if (game.input?.mode === "credits") {
     const amount = Number(game.input.text || 0);
     drawCreditShopDialog(

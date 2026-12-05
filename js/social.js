@@ -396,7 +396,8 @@ const fmSocial = (() => {
     } catch (_) { /* perder a conexão nunca impede o jogador de sair */ }
   }
   return { start, stop, claimName, online, peerLevel, inSector, friendList, isFriend, sendShot,
-    refreshFriends, addFriend, acceptFriend, inspect, location, sameLocation, refreshLocation, mySectorSince: () => sectorSince };
+    refreshFriends, addFriend, acceptFriend, inspect, location, sameLocation, refreshLocation,
+    refreshName: () => publish(true), mySectorSince: () => sectorSince };
 })();
 
 // Jogadores remotos visíveis nas ruas. Personagens desenhados com a aparência
