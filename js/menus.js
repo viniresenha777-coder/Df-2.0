@@ -1840,13 +1840,7 @@ function exchangeCosturaInverno() {
     takeMat("retalho_veludo", 20);
     save.costuraInverno = 2;
   } else if (save.costuraInverno === 2) {
-    const materials = { manto_veludo: 1, fecho_dourado: 1 };
-    if (!hasMats(materials)) return toast("Entregue o Manto de Veludo e o Fecho Dourado.");
-    if (save.clothesOwned?.capa_natalina) return toast("Você já tem a Capa Natalina.");
-    for (const id in materials) takeMat(id, materials[id]);
-    (save.clothesOwned ||= {}).capa_natalina = true;
-    save.costuraInverno = 3;
-    toast("Capa Natalina recebida! Equipe no slot Capa.");
+    return finishCosturaInverno();
   } else return;
   checkpoint("Costura de Inverno");
 }
@@ -1873,7 +1867,17 @@ function drawMissions() {
   if (offers.length) txt("Disponíveis", 40, 104, 14, "#e5e0c8", "left", true);
   txt("Ativas", offers.length ? 500 : 40, 104, 14, "#e5e0c8", "left", true);
   offers.forEach((m, i) => drawMissionRow(40, 114 + i * 54, 440, m, game.cur === i, false));
-  save.missions.forEach((m, j) => drawMissionRow(offers.length ? 500 : 40, 114 + j * 54, offers.length ? 420 : 880, m, game.cur === offers.length + j, true, delivered >= MISSION_DAILY_LIMIT));
+  const visible = 4, total = save.missions.length;
+  const first = clamp(game.cur - offers.length - visible + 1, 0, Math.max(0, total - visible));
+  save.missions.slice(first, first + visible).forEach((m, row) => {
+    const index = offers.length + first + row;
+    drawMissionRow(offers.length ? 500 : 40, 114 + row * 54, offers.length ? 420 : 880, m, game.cur === index, true, delivered >= MISSION_DAILY_LIMIT);
+  });
+  if (total > visible) {
+    txt(`${first + 1}–${Math.min(total, first + visible)} de ${total} ativas`, 800, 344, 11, "#a9a58f", "right");
+    btn(810, 329, 48, 29, "▲", () => { game.cur = offers.length + first - 1; }, true, first === 0);
+    btn(868, 329, 48, 29, "▼", () => { game.cur = offers.length + first + visible; }, true, first + visible >= total);
+  }
   if (!offers.length && !save.missions.length) txt("Nenhuma missão comum no momento.", 40, 140, 15, "#6d6a58");
   drawCosturaInverno();
   drawBrasaIgnitionStage();

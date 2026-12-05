@@ -1763,11 +1763,23 @@ function hasImps(need) { return !need || Object.keys(need).every((id) => impHave
 function takeImps(need) {
   for (const id in need || {}) for (let n = need[id]; n > 0; n--) { const i = player.bag.findIndex((im) => im.id === id && !im.tokenBound && !im.validadeDias); if (i >= 0) player.bag.splice(i, 1); }
 }
-function recipeName(r) { return r.implant ? IMP[r.implant].name : r.vest != null ? VESTS[r.vest].name : WDEF[r.id].name; }
+function recipeName(r) { return r.clothing ? CLOTHING_BY_ID[r.clothing].name : r.implant ? IMP[r.implant].name : r.vest != null ? VESTS[r.vest].name : WDEF[r.id].name; }
+function finishCosturaInverno() {
+  const { clothing, mats } = NATAL_CAPE_RECIPE;
+  if (save.clothesOwned?.[clothing]) return toast("Você já tem a Capa Natalina.");
+  if (save.costuraInverno !== 2) return toast("Avance na missão Costura de Inverno.");
+  if (!hasMats(mats)) return toast("Entregue o Manto de Veludo e o Fecho Dourado.");
+  for (const id in mats) takeMat(id, mats[id]);
+  (save.clothesOwned ||= {})[clothing] = true;
+  save.costuraInverno = 3;
+  toast("Capa Natalina recebida! Equipe no slot Capa.");
+  checkpoint("Costura de Inverno");
+}
 function craftRecipe(currency = "money") {
   const r = RECIPES[game.ccur], withCredits = currency === "credits";
   if (!r || (withCredits && !r.credits)) return;
   if (!craftRecipeAvailable(r)) { toast("As missões do evento estão desativadas. Esta receita está indisponível."); return; }
+  if (r === NATAL_CAPE_RECIPE) return finishCosturaInverno();
   const cost = withCredits ? r.credits : craftMoney(r.money);
   if (player.level < r.level) { toast(`Precisa do nível ${r.level}`); return; }
   if (r.needVest != null && !save.vestsOwned[r.needVest]) { toast(`Precisa ter a ${VESTS[r.needVest].name} (ela é usada como base)`); return; }
@@ -1921,13 +1933,14 @@ function drawCraft() {
       if (i < roff || i >= roff + RV) return;
       const r = RECIPES[index], y = 120 + (i - roff) * 56, sel = game.ccur === index, cost = craftMoney(r.money);
       const canPay = game.money >= cost || (r.credits && save.credits >= r.credits);
-      const ok = player.level >= r.level && canPay && hasMats(r.mats) && hasImps(r.needImp) && (r.needVest == null || save.vestsOwned[r.needVest]);
+      const ok = (!r.clothing || (save.costuraInverno === 2 && !save.clothesOwned?.[r.clothing])) && player.level >= r.level && canPay && hasMats(r.mats) && hasImps(r.needImp) && (r.needVest == null || save.vestsOwned[r.needVest]);
       rowBox(40, y, 520, 52, sel, ok ? "#6fae4f" : null);
       rowClick(40, y, 520, 52, sel, () => { game.ccur = index; }, craftRecipe);
       itemSpot(96, y + 26, 56, 24);
-      if (r.implant) drawEntryIcon({ type: "implant", im: { id: r.implant } }, 96, y + 26, 0.62);
+      if (r.clothing) drawClothingIcon(CLOTHING_BY_ID[r.clothing], 72, y + 5, 48, 42);
+      else if (r.implant) drawEntryIcon({ type: "implant", im: { id: r.implant } }, 96, y + 26, 0.62);
       else if (r.vest != null) drawVestIcon(r.vest, 96, y + 26, 0.7); else drawWeaponSide(WDEF[r.id], 96, y + 26, 0.36);
-      txt(recipeName(r), 160, y + 19, 14, r.implant ? impColor({ id: r.implant }) : r.vest != null ? RARITY[VESTS[r.vest].rar].color : rarColor(WDEF[r.id]), "left", true, 280);
+      txt(recipeName(r), 160, y + 19, 14, r.clothing ? CLOTHING_BY_ID[r.clothing].rarity.color : r.implant ? impColor({ id: r.implant }) : r.vest != null ? RARITY[VESTS[r.vest].rar].color : rarColor(WDEF[r.id]), "left", true, 280);
       materialTooltip = matsLine(r.mats, 160, y + 41) || materialTooltip;
       const moneyLabel = cost ? bankMoney(cost) : "Só materiais";
       txt(r.credits ? `${moneyLabel} ou ${r.credits} cr` : moneyLabel, 548, y + 19, 13, canPay ? "#6fae4f" : "#e05a4a", "right", true);
@@ -1941,7 +1954,19 @@ function drawCraft() {
       hint("W/S escolhe · Tab troca de aba · E ou Esc fecha");
       return;
     }
-    if (r.implant) {
+    if (r.clothing) {
+      const item = CLOTHING_BY_ID[r.clothing];
+      itemSpot(px + pw / 2, 205, 150, 110);
+      drawClothingIcon(item, px + pw / 2 - 65, 145, 130, 120);
+      txt(item.name, px, 285, 17, item.rarity.color, "left", true, pw);
+      txt("Especial · slot Capa", px, 308, 12, item.rarity.color);
+      txt("+5% de Endurance · 5% de chance de atordoar", px, 329, 12, "#e5e0c8", "left", false, pw);
+      Object.entries(r.mats).forEach(([id, count], i) => {
+        const have = matCount(id);
+        txt(`${have}/${count}× ${MATS[id].name}`, px, 365 + 19 * i, 12, have >= count ? "#6fae4f" : "#e05a4a");
+      });
+      txt(save.clothesOwned?.[item.id] ? "Você já tem esta capa" : "Missão Costura de Inverno", px, 426, 12, "#ffd96a");
+    } else if (r.implant) {
       if (r.bugTier) drawBugImplantRecipe(r, px, pw);
       else {
       const d = IMP[r.implant];

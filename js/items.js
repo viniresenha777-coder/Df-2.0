@@ -235,6 +235,7 @@ function cashProtection(pack = player.pack) {
     it && it.kind === "mat" && it.qty > 0 ? (MATS[it.id] && MATS[it.id].cashProtection) || 0 : 0), 0);
 }
 function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.toLocaleString("pt-BR")} ao morrer.`; }
+const NATAL_CAPE_RECIPE = { clothing: "capa_natalina", mats: { manto_veludo: 1, fecho_dourado: 1 }, money: 0, level: 0 };
 const RECIPES = [
         { id:"lancachamas_natalino", mats:{ blueprint_lancachamas_natalino:2, coracao_demonio:2, nucleo:25, sucata:25 }, money:6000000, level:0 },
   { id: "brasa_fantasma", mats: { [BRASA_BLUEPRINT]: 1, [BRASA_IGNITION_STAGE.item]: 1 }, money: 0, level: 0 },
@@ -261,7 +262,8 @@ const RECIPES = [
       ["horror_cup_" + tier]: 5, ["pumpkin_head_" + tier]: 5 },
     money: 2000000, level: 1,
   })),
-  { implant: "eye_of_zeus", needImp: { errx_ironskin: 1 }, mats: { interface_implante: 4, bateria_implante: 2, sucata_rara: 2, placa_circuito: 1 }, money: 7000000, level: 1 }
+  { implant: "eye_of_zeus", needImp: { errx_ironskin: 1 }, mats: { interface_implante: 4, bateria_implante: 2, sucata_rara: 2, placa_circuito: 1 }, money: 7000000, level: 1 },
+  NATAL_CAPE_RECIPE,
 ];
 // chance de achar material em cada lugar
 const MAT_CHANCE = { airdrop: 1, corpse: 0.08, boss: 1, chest: 0.4, trash: 0.12, dumpster: 0.3, crate: 0.4, car: 0.35, "Bancada": 0.6, "Armário de armas": 0.3, "Vitrine": 0.2, "Mesa": 0.08, "Arquivo": 0.06 };
