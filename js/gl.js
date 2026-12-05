@@ -278,15 +278,13 @@ function gfxLights(dark) {
   const fl = (seed, sp) => 0.82 + 0.18 * Math.sin(t / sp + seed) * Math.sin(t / (sp * 0.37) + seed * 3);
   if (!game.over) {
     const L0 = typeof chestPoint === "function" ? chestPoint() : player, px = L0.x - ox, py = L0.y - oy, a = player.angle;
-    // Apaga completamente a lanterna no amanhecer. O clarão da arma
-    // continua funcionando, pois não faz parte da lanterna.
     if (flashlightActive()) {
       // Lanterna no peito: o feixe sai do peito e termina num círculo de luz à frente, para onde você mira.
       // A máscara (calculada a partir do peito) corta a luz nas paredes.
       const ALL = [1, 0, -1.2, 0.0001], fd = Math.max(dark, 0.6), ca = Math.cos(a), sa = Math.sin(a);
       const [D] = flashTearSize();
-      add(px, py, 60, fd * 0.25, [1, 0.96, 0.9], true, ALL);                                             // reflexo fraco no corpo
-      L.push([px, py, flashBeamLen(), Math.max(0, fd - 0.04) * 2.4, [1, 0.9, 0.68], 1, [ca, sa, -3, FLASH_HALF]]);   // cone reto
+      add(px, py, 60, fd * 0.25 * FLASHLIGHT_INTENSITY, [1, 0.96, 0.9], true, ALL);                                             // reflexo fraco no corpo
+      L.push([px, py, flashBeamLen(), Math.max(0, fd - 0.04) * 2.4 * FLASHLIGHT_INTENSITY, [1, 0.9, 0.68], 1, [ca, sa, -3, FLASH_HALF]]);   // cone reto
     }
     if (player.flashT > 0 && !player.thunderFlash) add(px + Math.cos(a) * 30, py + Math.sin(a) * 30, 280, 1.1 * glow * (Math.min(1, player.flashT / 60) + 0.4), [1, 0.75, 0.38], true);
   }

@@ -49,7 +49,7 @@ function toast(text) {
 
 function resetGame() {
   player = {
-    x: 0, y: 0, r: 14, speed: 1.95, walk: 0, moving: false, flashT: 0, reloadMax: 1,
+    x: 0, y: 0, r: 14, speed: 1.95, walk: 0, moving: false, flashlightOn: false, flashT: 0, reloadMax: 1,
     hp: 100, maxHp: 100, angle: -Math.PI / 2, level: save.char.level, xp: save.char.xp, points: save.char.points, wpoints: save.char.wpoints,
     weaponPointDebt: save.char.weaponPointDebt || 0, attrs: save.char.attrs, bag: [], fx: {},
     stamina: 100, exhausted: false, hunger: 100, thirst: 100, food: 1, foodQ: { podre: 0, comum: 1, fresca: 0 }, water: 1, med: 0, infect: 0, anti: 0,

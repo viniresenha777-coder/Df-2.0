@@ -1886,7 +1886,7 @@ function drawFlashBeamAdd() {
     g.addColorStop(0, `rgba(255,230,180,${a0 * 0.6})`); g.addColorStop(0.25, `rgba(255,228,175,${a0})`); g.addColorStop(1, "rgba(255,220,160,0)");
     gx.fillStyle = g; gx.beginPath(); gx.moveTo(0, -2); gx.lineTo(Lb, -Lb * w); gx.lineTo(Lb, Lb * w); gx.lineTo(0, 2); gx.closePath(); gx.fill();
   };
-  cone(hw * 0.85, 0.5); cone(hw * 0.45, 0.55);                                     // borda + miolo
+  cone(hw * 0.85, 0.5 * FLASHLIGHT_INTENSITY); cone(hw * 0.45, 0.55 * FLASHLIGHT_INTENSITY);                                     // borda + miolo
   gx.restore(); gx.filter = "none";
   gx.globalCompositeOperation = "destination-out"; gx.drawImage(flashlightBlocks(), 0, 0, W, H);
   ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.drawImage(gc, 0, 0, W, H); ctx.restore();
@@ -1909,12 +1909,13 @@ function drawLightingDark() {
     beam.setTransform(1, 0, 0, 1, 0, 0);
     beam.clearRect(0, 0, W, H);
     beam.globalCompositeOperation = "source-over";
-    holeTo(beam, px, py, 90, 0.6);
+    holeTo(beam, px, py, 90, 0.6 * FLASHLIGHT_INTENSITY);
     if (dark > 0.3) {                                   // cone reto (sem a gota): abre a escuridão onde o facho passa
       const Lb = flashBeamLen(), hw = Math.tan(FLASH_HALF);
       beam.save(); beam.translate(px, py); beam.rotate(player.angle); beam.filter = "blur(8px)";
       const gb = beam.createLinearGradient(0, 0, Lb, 0);
-      gb.addColorStop(0, "rgba(0,0,0,0.9)"); gb.addColorStop(0.35, "rgba(0,0,0,0.85)"); gb.addColorStop(1, "rgba(0,0,0,0)");
+      gb.addColorStop(0, `rgba(0,0,0,${0.9 * FLASHLIGHT_INTENSITY})`);
+      gb.addColorStop(0.35, `rgba(0,0,0,${0.85 * FLASHLIGHT_INTENSITY})`); gb.addColorStop(1, "rgba(0,0,0,0)");
       beam.fillStyle = gb; beam.beginPath(); beam.moveTo(0, -3); beam.lineTo(Lb, -Lb * hw); beam.lineTo(Lb, Lb * hw); beam.lineTo(0, 3); beam.closePath(); beam.fill();
       beam.restore(); beam.filter = "none";
     }
@@ -1923,6 +1924,8 @@ function drawLightingDark() {
     beam.globalCompositeOperation = "source-over";
     lctx.globalCompositeOperation = "destination-out";
     lctx.drawImage(FLASH_BLOCK.cut, 0, 0);
+  }
+  if (!game.over) {
     const w = curW();
     if (player.flashT > 0 && !player.thunderFlash && w.muzzleFlash !== false) {
       if (WEAPON_3D[w.id]?.barrelBase) {

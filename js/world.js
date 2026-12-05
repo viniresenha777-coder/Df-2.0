@@ -601,20 +601,14 @@ function sunIntensity() {
   if (h < 16) return 1;
   return (19 - h) / 3;
 }
-// A lanterna NÃO fica acesa sob a luz do dia (inclusive no sprite).
-// Lanterna: automática (acende à noite, apaga de dia). K liga/desliga quando quiser; a escolha vale
-// até a próxima virada de dia/noite, quando ela volta para o automático.
-let FLASH_MANUAL = null, FLASH_MANUAL_NIGHT = null;
+const FLASHLIGHT_INTENSITY = 0.55;
 function flashlightActive() {
-  const n = isNight();
-  if (FLASH_MANUAL !== null && FLASH_MANUAL_NIGHT !== n) FLASH_MANUAL = null;
-  return FLASH_MANUAL !== null ? FLASH_MANUAL : n;
+  return player?.flashlightOn === true;
 }
 function toggleFlashlight() {
-  FLASH_MANUAL_NIGHT = isNight(); FLASH_MANUAL = !flashlightActive();
-  toast(FLASH_MANUAL ? "Lanterna LIGADA (K)" : "Lanterna DESLIGADA (K)");
+  player.flashlightOn = !flashlightActive();
+  toast(player.flashlightOn ? "Lanterna LIGADA (K)" : "Lanterna DESLIGADA (K)");
 }
-
 
 // ---------- Zumbis da área ----------
 function walkable(x, y, r) {

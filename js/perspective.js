@@ -1166,12 +1166,12 @@ function drawPlayerSprite() {
   else if (!w3 && !info.bh && drawHeldWeapon(w, pose)) {
     drawPassForeground(info, bodySheet, col, row, c, ox, oy, S, supportMoved);
   }
-  // A lanterna no colete fica fisicamente apagada sob o sol.
+  // Indicador da lanterna no colete.
   if (info.cb == null ? row >= 1 && row <= 7 : !info.cb) {
     const L = chestPoint();
     if (flashlightActive()) {
       const a = row === 1 || row === 7 ? 0.55 : 1;
-      ctx.save(); ctx.globalAlpha = a; ctx.globalCompositeOperation = "lighter";
+      ctx.save(); ctx.globalAlpha = a * FLASHLIGHT_INTENSITY; ctx.globalCompositeOperation = "lighter";
       const g = ctx.createRadialGradient(L.x, L.y, 0, L.x, L.y, 7);
       g.addColorStop(0, "rgba(255,240,190,0.95)"); g.addColorStop(1, "rgba(255,220,140,0)");
       ctx.fillStyle = g; circle(L.x, L.y, 7);
