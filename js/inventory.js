@@ -318,6 +318,12 @@ function useFound() {
   sfx.pickup(); stat("itemsTaken");
   recordChampionshipLoot(e);
   e.amt--;
+  const encounter = !game.foundDrop && game.foundSpot?.bossEncounter;
+  const claim = encounter && save.bossLootClaims[encounter];
+  if (claim?.[0]) {
+    if (e.amt <= 0) claim.shift();
+    else claim[0].amt = e.amt;
+  }
   if (e.amt <= 0) { game.found.shift(); if (!game.found.length) finishFound(); }
   checkpoint("saque consumido");
 }
@@ -517,7 +523,8 @@ function drawFound() {
   foundText("ITEM ENCONTRADO", x + w / 2, y + 17, 14, "#efd4ab", w - 113);
   foundText("em: " + game.foundSrc, x + w - 10, y + 17, 8, "#dcc1a7", 65, "right");
   foundText(entryName(e), x + w / 2, y + 47, 12, foundRarity(e)?.color || "#f4dcc1", w - 18);
-  foundText("Quer pegar?", x + w / 2, y + 62, 10, "#f4dcc1", w - 18);
+  const usable = canUseFound(e);
+  foundText(usable ? "Pegar ou consumir agora?" : "Quer pegar?", x + w / 2, y + 62, 10, "#f4dcc1", w - 18);
 
   // Item central sem placa/fundo escuro: cenário visível através do painel.
   const pulse = 1 + Math.sin(performance.now() / 300) * 0.018;
@@ -540,12 +547,18 @@ function drawFound() {
     foundText("Exige: " + reqText(wd), cx, y + 161, 9, "#ff9478", w - 20);
 
   const by = y + 166;
-  foundButton(x + 13, by, 87, 28, "SIM", acceptFound);
-  foundButton(x + 106, by, 87, 28, "NÃO", declineFound);
+  if (usable) {
+    foundButton(x + 13, by, 56, 28, "PEGAR", acceptFound);
+    foundButton(x + 74, by, 54, 28, "NÃO", declineFound);
+    foundButton(x + 133, by, 88, 28, "CONSUMIR", useFound);
+  } else {
+    foundButton(x + 13, by, 87, 28, "SIM", acceptFound);
+    foundButton(x + 106, by, 87, 28, "NÃO", declineFound);
+  }
   foundBackpack(x + w - 56, by - 8, 34);
-  const more = game.found.length - 1, usable = canUseFound(e);
+  const more = game.found.length - 1;
   foundText("ENTER: PEGAR · ESC: RECUSAR · B: MOCHILA" +
-    (usable ? " · C: USAR" : "") +
+    (usable ? " · C: CONSUMIR" : "") +
     (more ? " · T: TUDO (" + (more + 1) + ")" : ""),
     cx, y + h - 7, 8, "#d8b99e", w - 14);
   if (game.msgT > 0)
