@@ -2261,7 +2261,7 @@ function drawMap() {
   if (event) {
     const left = Math.max(0, Math.ceil((event.ends - bossNow()) / 1000));
     const time = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
-    txt("Hordas em " + event.cell.code + " · Troca de área em " + time, W - 34, 68, 14, "#ff615b", "right", true);
+    txt("Hordas mudam de setor em " + time, W - 34, 68, 14, "#ff615b", "right", true);
   }
   const cs = Math.floor(Math.min(490 / MAP_W, 360 / MAP_H)), gx = 34, gy = 96, now = performance.now(), fs = cs / 34;
   for (let cy = 0; cy < MAP_H; cy++) for (let cx = 0; cx < MAP_W; cx++) {
@@ -2276,7 +2276,7 @@ function drawMap() {
       ctx.fillStyle = RG.color; ctx.globalAlpha = c.visited ? 0.95 : 0.6; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.globalAlpha = 1;
       if (c.tier === 6) { ctx.strokeStyle = "#55555c"; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); }
     }
-    if (c === event?.cell) {
+    if (event?.sectors.has(c)) {
       const pulse = (1 + Math.sin(now / 210)) / 2;
       ctx.fillStyle = "rgba(255,20,20," + (0.42 + pulse * 0.42) + ")";
       ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2);
@@ -2346,8 +2346,9 @@ function drawMap() {
     txt(`Área ${RG.name} · ${RG.diff}`, lx, 140, 15, col, "left", true);
     txt(RG.desc, lx, 158, 12, "#c9c4ad", "left", false, 380);
     let y = 182;
-    if (sel === event?.cell) {
-      txt("6 hordas · 350 zumbis · 35% menos XP", lx, y, 13, "#ff615b", "left", true);
+    const horde = event?.sectors.get(sel);
+    if (horde) {
+      txt(`Horda do evento · ${horde.count} zumbis`, lx, y, 13, "#ff615b", "left", true);
       y += 18;
     }
     if (isSerralumeGateSector(sel)) {

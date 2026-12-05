@@ -228,7 +228,7 @@ const fmWorld = (() => {
     rememberCapatazPositions();
     const living = Zs().filter(z => z.hp > 0 && holidayEnemyActive(z));
     const normal = living.filter(z => z.weekendHordeSlot == null).slice(0, 100);
-    const horde = hordeSlot == null ? [] : living.filter(z => z.weekendHordeSlot === hordeSlot).slice(0, 350);
+    const horde = hordeSlot == null ? [] : living.filter(z => z.weekendHordeSlot === hordeSlot).slice(0, WEEKEND_HORDE_COUNTS[0]);
     const packed = normal.concat(horde).map(packedZombie);
     const data = {
       cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), host: id(), stream, seq: ++seq,
@@ -259,7 +259,7 @@ const fmWorld = (() => {
     if (data.host === lastLeader && data.stream === lastStream && data.seq <= lastReceived) return;
     if (!game.inside && data.weekendHordeSlot != null) {
       const active = weekendHordeSchedule();
-      if (active?.cell !== world.cell || active.slot !== data.weekendHordeSlot) return;
+      if (!active?.sectors.has(world.cell) || active.slot !== data.weekendHordeSlot) return;
       if (!Number.isInteger(data.packets) || data.packets < 1 || data.packets > 5 ||
           !Number.isInteger(data.part) || data.part < 0 || data.part >= data.packets) return;
       const key = [data.host, data.stream, data.seq, world.cell.code].join(":");
