@@ -755,22 +755,19 @@ function drawCollection(implants = false) {
     const revealed = held || owned.has(entry.id);
     const offer = revealed ? null : collectionOffer(kind, entry.id);
     const outline = !implants && weaponRarity(entry).name === "Comum" ? "#f1eee8" : color;
-    const redBackground = !implants && (entry.id === "trovao" || entry.id === "vingador");
     rowBox(x, y, 104, 63, false, outline);
-    if (redBackground || held || ready) {
-      ctx.save();
-      ctx.globalAlpha = ready ? pulse : redBackground ? 0.32 : 0.18;
-      ctx.fillStyle = redBackground ? "#e53f39" : outline;
-      rr(x + 1, y + 1, 102, 61, 4);
-      ctx.fill();
-      if (held || ready) {
-        ctx.globalAlpha = 1;
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = ready ? pulse : held ? 0.32 : 0.21;
+    ctx.fillStyle = outline;
+    rr(x + 1, y + 1, 102, 61, 4);
+    ctx.fill();
+    if (held || ready) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2;
+      ctx.stroke();
     }
+    ctx.restore();
     if (implants) drawCollectionImplant(entry.id, x + 52, y + 22, revealed);
     else drawCollectionWeapon(entry, x + 52, y + 23, revealed);
     const supreme = !implants && weaponRarity(entry) === SUPREME_RARITY;
