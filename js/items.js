@@ -97,7 +97,7 @@ const WLIST = [
   // especiais (só criando na oficina)
   { id: "besta",    noLoot: true, name: "Besta silenciosa", short: "Besta", cat: "rifles", look: "crossbow", dmg: 400, delay: 1000, mag: 1, reload: 900, ammo: "virote", price: 0, req: [70, 120], len: 30, color: "#5a4a32", speed: 15, life: 1300, sound: [0, 0], special: true },
   { id: "serra",    name: "Serra elétrica", short: "Serra", cat: "melee", look: "chainsaw", dmg: 15, delay: 116.67, range: 52, arc: 0.55, price: 0, req: [30, 60], len: 34, color: "#d08a2a", sound: [0.6, 0.8], special: true },
-  { id: "lancachamas", name: "Lança-chamas", short: "Lança-ch.", cat: "machinegun", look: "flamer", dmg: 3, delay: 33.33, mag: 120, reload: 2600, ammo: "combustível", price: 0, credits: 2000, req: [35, 70], len: 30, color: "#a33b32", pellets: 3, spread: 0.22, life: 300, speed: 7, pierce: true, fire: true, sound: [0.5, 0.6], special: true },
+  { id: "lancachamas", name: "Lança-chamas", short: "Lança-ch.", cat: "machinegun", look: "flamer", dmg: 3, delay: 33.33, mag: 120, reload: 2600, ammo: "combustível", price: 0, req: [35, 70], len: 30, color: "#a33b32", pellets: 3, spread: 0.22, life: 300, speed: 7, pierce: true, fire: true, sound: [0.5, 0.6], special: true },
   { id: "lamina",   name: "Lâmina Sombria", short: "Lâmina S.", cat: "melee", look: "katana", dmg: 250, delay: 1000, range: 74, arc: 1.05, price: 0, req: [60, 120], len: 40, color: "#8a5ae0", lifesteal: 0.08, special: true },
   { id: "trovao", rarity: SPECIAL_RARITY,   name: "Rifle Trovão",  short: "Trovão", cat: "rifles", look: "rifle", dmg: 1900, delay: 4000 / 3, mag: 2, reload: 3250, ammo: "Célula de Energia", price: 0, req: [70, 120], minLevel: 75, len: 40, color: "#3a5a8a", pierce: true, thunder: true, baseCrit: true, damageType: "energy", spread: 4.8 * Math.PI / 180, sound: [1, 1], special: true },
   { id: "vingador", rarity: SPECIAL_RARITY, name: "Sniper do Vingador", short: "Vingador", cat: "rifles", look: "rifle", dmg: 750, delay: 1000, mag: 15, reload: 3250, ammo: "12.7mm Rifle", price: 0, req: [70,120], minLevel: 75, len: 40, color: "#586c7a", speed: 20, life: 1500, spread: 4.8 * Math.PI / 180, vindicator: true, pveArmorPierce: true, stun: 0.75, stunMs: 1500, special: true },
@@ -161,7 +161,7 @@ WLIST.push({
 
       const originalFlamer = WLIST.find(w => w.id === "lancachamas");
       WLIST.push({ ...originalFlamer, id:"lancachamas_natalino", name:"Lança-chamas Natalino",
-        short:"Natalino", credits:0, dmg:35, mag:200, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
+        short:"Natalino", credits:2000, dmg:35, mag:200, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
       const WDEF = {};
     
 WLIST.forEach((d) => {
