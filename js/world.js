@@ -51,7 +51,7 @@ function makeMap(seed) {
 function bossNow() { return typeof fmWorld !== "undefined" && fmWorld.nowMs ? fmWorld.nowMs() : Date.now(); }
 const WEEKEND_HORDE_MS = 600000;
 const WEEKEND_HORDE_WARNING_MS = 20000;
-const WEEKEND_HORDE_COUNTS = [59, 59, 58, 58, 58, 58];
+const WEEKEND_HORDE_SECTORS = 6, WEEKEND_HORDE_SIZE = 500;
 const WEEKEND_HORDE_TIERS = [4, 6, 7, 8];
 let weekendHordeMap, weekendHordePools, weekendHordeCycle;
 function weekendHordeSchedule(now = bossNow()) {
@@ -68,11 +68,11 @@ function weekendHordeSchedule(now = bossNow()) {
   if (weekendHordeCycle?.slot === slot) return weekendHordeCycle;
   const sectors = new Map();
   const tiers = WEEKEND_HORDE_TIERS.length;
-  for (const [group, count] of WEEKEND_HORDE_COUNTS.entries()) {
+  for (let group = 0; group < WEEKEND_HORDE_SECTORS; group++) {
     const pool = weekendHordePools[(slot + group) % tiers];
     const index = (slot * 2 + Math.floor(group / tiers) * Math.floor(pool.length / 2)) % pool.length;
     const cell = pool[index];
-    if (cell) sectors.set(cell, { group, count });
+    if (cell) sectors.set(cell, { group, count: WEEKEND_HORDE_SIZE });
   }
   weekendHordeCycle = { slot, sectors, spawnAt: slot * WEEKEND_HORDE_MS + WEEKEND_HORDE_WARNING_MS, ends: (slot + 1) * WEEKEND_HORDE_MS };
   return weekendHordeCycle;
@@ -116,10 +116,15 @@ function tickWeekendHordes() {
     enemy.netId = "fim-semana:" + slot + ":" + world.cell.code + ":" + i;
     enemy.weekendHordeSlot = slot;
     enemy.weekendGroup = sector.group;
+    enemy.speed *= 1.35;
     alertZombie(enemy);
     zombies.push(enemy);
   }
   game.banner = { text: "Horda de fim de semana", sub: "A horda está atrás de você", t: 4200, color: "#ff5151" };
+}
+function weekendHordeRemaining(slot) {
+  if (slot == null || world.weekendHordeSlot !== slot) return null;
+  return zombies.reduce((count, z) => count + (z.weekendHordeSlot === slot && z.hp > 0 ? 1 : 0), 0);
 }
 function bossEventActive(id, now = bossNow()) {
   const boss = BOSSES[id];

@@ -14,6 +14,7 @@ const fmWorld = (() => {
   const BASE_EPOCH = Date.UTC(2026, 10, 16, 0, 0, 0);
   const WEATHER_PERIOD_MS = 240000; // O clima muda globalmente a cada 4 minutos reais.
   const SNAPSHOT_MS = 360, HORDE_SNAPSHOT_MS = 900;
+  const SNAPSHOT_PACKET_SIZE = 100, NORMAL_SNAPSHOT_LIMIT = 100;
   let epoch = BASE_EPOCH, offsetMs = 0, timeReady = false, loading = false;
   let lastClockFetch = 0, channel = null, channelReady = false;
   let lastSnapshot = 0, lastReceived = 0, lastLeader = "", seq = 0;
@@ -226,8 +227,8 @@ const fmWorld = (() => {
     rememberReindeerPositions();
     rememberCapatazPositions();
     const living = Zs().filter(z => z.hp > 0 && holidayEnemyActive(z));
-    const normal = living.filter(z => z.weekendHordeSlot == null).slice(0, 100);
-    const horde = hordeSlot == null ? [] : living.filter(z => z.weekendHordeSlot === hordeSlot).slice(0, WEEKEND_HORDE_COUNTS[0]);
+    const normal = living.filter(z => z.weekendHordeSlot == null).slice(0, NORMAL_SNAPSHOT_LIMIT);
+    const horde = hordeSlot == null ? [] : living.filter(z => z.weekendHordeSlot === hordeSlot).slice(0, WEEKEND_HORDE_SIZE);
     const packed = normal.concat(horde).map(packedZombie);
     const data = {
       cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), host: id(), stream, seq: ++seq,
@@ -241,10 +242,10 @@ const fmWorld = (() => {
       reindeer: game.inside ? null : world.cell.reindeer
     };
     snapshotBusy = true;
-    const packets = Math.max(1, Math.ceil(packed.length / 100));
+    const packets = Math.max(1, Math.ceil(packed.length / SNAPSHOT_PACKET_SIZE));
     Promise.all(Array.from({ length: packets }, (_, part) => channel.send({
       type: "broadcast", event: "zombies",
-      payload: { ...data, part, packets, zombies: packed.slice(part * 100, (part + 1) * 100) }
+      payload: { ...data, part, packets, zombies: packed.slice(part * SNAPSHOT_PACKET_SIZE, (part + 1) * SNAPSHOT_PACKET_SIZE) }
     })))
       .catch(err => console.warn("Falha ao compartilhar zumbis:", err))
       .finally(() => { snapshotBusy = false; });
@@ -254,13 +255,14 @@ const fmWorld = (() => {
     if (data && typeof data.host === "string" && world && fmSocial.sameLocation(data)) heard.set(data.host, performance.now());
     if (!data || !isFollower() || !world || !Array.isArray(data.zombies) ||
         !fmSocial.sameLocation(data) || data.host !== leader()) return;
-    if (data.zombies.length > 100) return;
+    if (data.zombies.length > SNAPSHOT_PACKET_SIZE) return;
     if (data.host === lastLeader && data.stream === lastStream && data.seq <= lastReceived) return;
     let expectedHordeGroup;
     if (!game.inside && data.weekendHordeSlot != null) {
       const clock = bossNow(), active = weekendHordeSchedule(clock);
       if (!active?.sectors.has(world.cell) || active.slot !== data.weekendHordeSlot || clock < active.spawnAt) return;
-      if (!Number.isInteger(data.packets) || data.packets < 1 || data.packets > 5 ||
+      const packetLimit = Math.ceil((NORMAL_SNAPSHOT_LIMIT + WEEKEND_HORDE_SIZE) / SNAPSHOT_PACKET_SIZE);
+      if (!Number.isInteger(data.packets) || data.packets < 1 || data.packets > packetLimit ||
           !Number.isInteger(data.part) || data.part < 0 || data.part >= data.packets) return;
       expectedHordeGroup = active.sectors.get(world.cell).group;
       const key = [data.host, data.stream, data.seq, world.cell.code].join(":");

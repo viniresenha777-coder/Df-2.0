@@ -2306,7 +2306,14 @@ function drawHUD() {
 
   // faixa de aviso (zona, nível, chefe)
   const clock = bossNow(), horde = !game.inside && weekendHordeSchedule(clock);
-  if (horde && horde.sectors.has(world.cell) && clock < horde.spawnAt) {
+  const hordeSector = horde?.sectors?.get(world.cell);
+  const remaining = hordeSector ? weekendHordeRemaining(horde.slot) : null;
+  if (remaining != null) {
+    ctx.fillStyle = "rgba(15,5,4,0.88)";
+    rr(W / 2 - 114, 174, 228, 28, 6); ctx.fill();
+    txt("Horda · " + remaining + " / " + hordeSector.count + " restantes", W / 2, 193, 14, "#ff615b", "center", true);
+  }
+  if (hordeSector && clock < horde.spawnAt) {
     const seconds = Math.ceil((horde.spawnAt - clock) / 1000);
     ctx.fillStyle = "rgba(15,5,4,0.88)";
     rr(W / 2 - 130, 118, 260, 34, 6); ctx.fill();
