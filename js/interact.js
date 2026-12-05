@@ -1155,6 +1155,7 @@ function travelCost(id) {
   return 2 * ((ECON[cell?.tier] ?? ECON[0]).travel + distance * TRAVEL_COST_PER_BLOCK);
 }
 function travelTo(id) {
+  if (collectionBlocksTeleport()) return;
   const cell = opCell(id);
   if (!save.outposts[id]) { toast("Você ainda não descobriu esse posto"); return; }
   if (game.inside && game.inside.outpost === id) { toast("Você já está aqui"); return; }
@@ -1172,6 +1173,7 @@ function travelTo(id) {
 }
 // admin: vai para a primeira área com esse nível de perigo
 function teleportZone(r) {
+  if (collectionBlocksTeleport()) return;
   r = clamp(r, 0, MAX_ZONE);
   const list = allCells().sort((a, b) => Math.abs(a.zone - r) - Math.abs(b.zone - r));
   startLocationLoad(() => {

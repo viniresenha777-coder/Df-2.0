@@ -137,6 +137,7 @@ function useTokenLoja(selected) {
   const it = selected || player.pack.find(x => x && x.kind === "mat" && x.id === "token_loja" && x.qty > 0);
   if (!it || !player.pack.includes(it) || it.id !== "token_loja" || it.qty < 1) { toast("Você não possui um Token da Loja."); return; }
   if (!fmGifts.ready(it, () => useTokenLoja(it))) return;
+  save.collectionShopTokenFound = true;
   it.qty--;
   if (!it.qty) player.pack.splice(player.pack.indexOf(it), 1);
   save.shopFreeUntil = it.validadeDias ? Math.max(save.shopFreeUntil || 0, it.expiraEm) : Math.max(Date.now(), Number(save.shopFreeUntil) || 0) + TOKEN_LOJA_MS;
@@ -264,7 +265,10 @@ canvas.addEventListener("mousedown", (e) => {
   if (e.button !== 0 || game.trans || game.updateSaving) return;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * (W / r.width); mouse.y = (e.clientY - r.top) * (H / r.height);
-  if (game.menu === "pack" && INV.fmBagPicker) { handleClick(mouse.x, mouse.y); return; }
+  if (game.menu === "pack" && (INV.fmBagPicker || game.implantDropdown || game.implantNameDraft != null || game.implantPresetDelete)) {
+    handleClick(mouse.x, mouse.y);
+    return;
+  }
   // boneco 3D (inventário ou painel da base): arrastar gira; clique simples resolvido ao soltar
   const spinOk = (game.menu === "pack" && !INV.confirm && !allocOpen()) ||
     (game.hub && !game.menu && !game.shop && !game.found && !game.paused && !game.over && !game.quitting);
@@ -318,6 +322,14 @@ canvas.addEventListener("wheel", (e) => {
   }
   if (game.menu === "stash") {
     if (e.deltaY) stashKey(e.deltaY > 0 ? "arrowright" : "arrowleft");
+    return;
+  }
+  if (game.menu === "obj" || (game.menu === "clinic" && game.tab === 2)) {
+    if (!game.collectionPurchase && !game.trans && e.deltaY) {
+      const key = e.deltaY > 0 ? "arrowdown" : "arrowup";
+      if (game.menu === "obj") objKey(key);
+      else clinicKey(key);
+    }
     return;
   }
   if (game.menu === "map") {                                     // rola a lista de jogadores online
@@ -402,7 +414,7 @@ function update(dt) {
       (1 + (player.fx.agility + vestSpeedBonus()) / 100) *
       (1 + (A("agi") - 10) * 0.004) * (1 - slow / 100) *
       (1 - (fmBackpackEquipped()?.speedPenalty || 0) / 100) *
-      (sprinting && trindadeActive() ? 1.35 : 1);
+      (sprinting && trindadeActive() ? 1.35 : 1) * collectionMultiplier("speed");
     goalVX = dx / len * sp; goalVY = dy / len * sp;
   }
   const motionLerp = 1 - Math.exp(-dt / 55);
@@ -688,7 +700,10 @@ function loop(now) {
   tickWeaponAudio();
   tickCreeperScreams();
   missionAutoTick(now);
-  if (!game.trans) checkpointTick(dt);
+  if (!game.trans) {
+    if (save.collection.implantReward === "pending" && !game.marketBusy && !game.updateSaving && !game.over && !game.quitting) deliverCollectionImplantReward();
+    checkpointTick(dt);
+  }
   draw();
   
 

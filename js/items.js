@@ -29,6 +29,7 @@ const RARITY = [
   { name: "Lendária", color: "#ffb030" }
 ];
 const SPECIAL_RARITY = { name: "Especial", color: "#ff574a" };
+const SUPREME_RARITY = { name: "Suprema", color: "#191970" };
 // ruído padrão por categoria: [raio (1 = máximo), chance de ouvir]
 const CAT_SOUND = { pistols: [0.35, 0.5], machinegun: [1, 1], shotguns: [1, 1], rifles: [0.7, 0.8], melee: [0, 0] };
 // Aggro por ataque: [probabilidade, raio em unidades do mapa, pode atrair reforços].
@@ -98,8 +99,8 @@ const WLIST = [
   { id: "serra",    name: "Serra elétrica", short: "Serra", cat: "melee", look: "chainsaw", dmg: 15, delay: 116.67, range: 52, arc: 0.55, price: 0, req: [30, 60], len: 34, color: "#d08a2a", sound: [0.6, 0.8], special: true },
   { id: "lancachamas", name: "Lança-chamas", short: "Lança-ch.", cat: "machinegun", look: "flamer", dmg: 3, delay: 33.33, mag: 120, reload: 2600, ammo: "combustível", price: 0, req: [35, 70], len: 30, color: "#a33b32", pellets: 3, spread: 0.22, life: 300, speed: 7, pierce: true, fire: true, sound: [0.5, 0.6], special: true },
   { id: "lamina",   name: "Lâmina Sombria", short: "Lâmina S.", cat: "melee", look: "katana", dmg: 250, delay: 1000, range: 74, arc: 1.05, price: 0, req: [60, 120], len: 40, color: "#8a5ae0", lifesteal: 0.08, special: true },
-  { id: "trovao",   name: "Rifle Trovão",  short: "Trovão", cat: "rifles", look: "rifle", dmg: 1900, delay: 4000 / 3, mag: 2, reload: 3250, ammo: "Célula de Energia", price: 0, req: [70, 120], minLevel: 75, len: 40, color: "#3a5a8a", pierce: true, thunder: true, baseCrit: true, damageType: "energy", spread: 4.8 * Math.PI / 180, sound: [1, 1], special: true },
-  { id: "vingador", name: "Sniper do Vingador", short: "Vingador", cat: "rifles", look: "rifle", dmg: 750, delay: 1000, mag: 15, reload: 3250, ammo: "12.7mm Rifle", price: 0, req: [70,120], minLevel: 75, len: 40, color: "#586c7a", speed: 20, life: 1500, spread: 4.8 * Math.PI / 180, vindicator: true, pveArmorPierce: true, stun: 0.75, stunMs: 1500, special: true },
+  { id: "trovao", rarity: SPECIAL_RARITY,   name: "Rifle Trovão",  short: "Trovão", cat: "rifles", look: "rifle", dmg: 1900, delay: 4000 / 3, mag: 2, reload: 3250, ammo: "Célula de Energia", price: 0, req: [70, 120], minLevel: 75, len: 40, color: "#3a5a8a", pierce: true, thunder: true, baseCrit: true, damageType: "energy", spread: 4.8 * Math.PI / 180, sound: [1, 1], special: true },
+  { id: "vingador", rarity: SPECIAL_RARITY, name: "Sniper do Vingador", short: "Vingador", cat: "rifles", look: "rifle", dmg: 750, delay: 1000, mag: 15, reload: 3250, ammo: "12.7mm Rifle", price: 0, req: [70,120], minLevel: 75, len: 40, color: "#586c7a", speed: 20, life: 1500, spread: 4.8 * Math.PI / 180, vindicator: true, pveArmorPierce: true, stun: 0.75, stunMs: 1500, special: true },
   // novas armas com efeitos (bleed = chance de sangramento · burn = dano de fogo por segundo · stun = chance de atordoar · crit = +% de crítico)
   { id: "silenciada", name: "Pistola silenciada", short: "Silenciada", cat: "pistols", look: "pistol", dmg: 42, delay: 500, mag: 15, reload: 1100, ammo: "9mm", price: 550, req: [10, 30], len: 18, color: "#2a2a2a", sound: [0.02, 0.05] },
   { id: "incendiaria", name: "Escopeta Incendiária", short: "Incendiária", cat: "shotguns", look: "shotgun", dmg: 24, delay: 666.67, mag: 8, reload: 2400, ammo: "cartucho", price: 0, req: [40, 100], len: 28, color: "#c0502a", wood: true, pellets: 8, spread: 0.3, life: 380, burn: 18 },
@@ -109,7 +110,7 @@ const WLIST = [
   { id: "espadaserra", name: "Espada-Serra", short: "Esp.-Serra", cat: "melee", look: "chainsaw", dmg: 50, delay: 116.67, range: 70, arc: 0.8, price: 0, req: [60, 120], len: 40, color: "#a33b32", bleed: 0.6, sound: [0.6, 0.8] },
   { id: "espadafogo", name: "Espada Flamejante", short: "Esp. Fogo", cat: "melee", look: "sword", dmg: 280, delay: 666.67, range: 82, arc: 1.05, price: 0, req: [70, 120], len: 42, color: "#ff8a3a", burn: 40 },
   // munição infinita, mas superaquece: segure o tiro com cuidado
-  { id: "minigun_inf", name: "Minigun Infernal", short: "Infernal", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "", price: 0, credits: 10000, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, infinite: true, bossArmorPenetration: .15, noCrit: true, spread: 0.2, sound: [1, 1] },
+  { id: "minigun_inf", rarity: SUPREME_RARITY, name: "Minigun Infernal", short: "Infernal", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "", price: 0, credits: 10000, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, infinite: true, bossArmorPenetration: .15, noCrit: true, spread: 0.2, sound: [1, 1] },
   // Variante fabricável: mesma arma, carregador finito e recarga com munição de reserva.
   { id: "minigun_inf_oficina", name: "Minigun Infernal (Oficina)", short: "Infernal Of.", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "5.56", price: 0, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, spinup: true, bossArmorPenetration: .05, noCrit: true, spread: 0.2, sound: [1, 1] },
   // ---------- Evento de Natal (dano Cryo: deixa o zumbi mais lento e atacando mais devagar) ----------
@@ -118,7 +119,7 @@ const WLIST = [
   // só na Loja de Créditos (300 créditos). Modelo: "Candy Shotgun" por Yogensia (sketchfab.com/yogensia), CC-BY-NC-SA-4.0
   { id: "dose", noLoot: true, name: "Shotgun Sweet", short: "Sweet", cat: "shotguns", look: "shotgun", dmg: 12, pellets: 20, delay: 500, mag: 35, reload: 3250, ammo: "cartucho", price: 0, req: [50, 0], minLevel: 25, len: 27, color: "#c8323c", spread: 0.33, life: 380, noCrit: true, cryo: 0.2, cryoMs: 1000, scrap: 57650, scrapMC: 115300, upCost: 126830, credits: 750, eventOnly: true, dual: true },
   // sem arma na mão
-  { id: "empaladora_rr10", name: "Empaladora RR-10", short: "Empaladora", cat: "rifles", look: "crossbow", dmg: 175, delay: 1000 / 7.5, mag: 16, reload: 4250, reloadMin: 290, req: [null, 120], minLevel: 25, ammo: "virote", len: 30, speed: 15, life: 1300, color: "#ff6533", sound: [0, 0], spread: 39.6 * Math.PI / 360, armorPenetration: .5, passOnly: "emergente", infernal: true, muzzleFlash: false, burst: 4, mastery: 5000, fixedUp: [9, 8, 9], noTrade: true },
+  { id: "empaladora_rr10", rarity: { name: "Mítica", color: "#fa60dd" }, name: "Empaladora RR-10", short: "Empaladora", cat: "rifles", look: "crossbow", dmg: 175, delay: 1000 / 7.5, mag: 16, reload: 4250, reloadMin: 290, req: [null, 120], minLevel: 25, ammo: "virote", len: 30, speed: 15, life: 1300, color: "#ff6533", sound: [0, 0], spread: 39.6 * Math.PI / 360, armorPenetration: .5, passOnly: "emergente", infernal: true, muzzleFlash: false, burst: 4, mastery: 5000, fixedUp: [9, 8, 9], noTrade: true },
   { id: "dominadora_x10", name: "Dominadora X-10", short: "Dominadora", cat: "shotguns", look: "ar", dmg: 20, pellets: 15, delay: 1000 / 5.734625, theoreticalRate: 6.5, mag: 24, reload: 2250, reloadMin: 270, req: [50, 120], minLevel: 50, ammo: "10 Gauge", len: 29, speed: 22, life: 350, color: "#fa60dd", rarity: { name: "Mítica", color: "#fa60dd" }, spread: 39.6 * Math.PI / 360, pelletSpread: 18 * Math.PI / 360, effectiveMeters: 14.946778125, falloff: .3, bossArmorPenetration: .15, enhancedKnockback: true, noCrit: true, stun: .15, stunMs: 1000, passOnly: "black", infernal: true, mastery: 10000, fixedUp: [12, 12, 12], noTrade: true },
   { id: "punhos",   name: "Punhos",        cat: "melee", look: "fists",   dmg: 8,   delay: 400,  range: 34, arc: 0.7,  price: 0,    req: [0, 0],   len: 8,  color: "#d2b48c", fists: true }
 ];
@@ -375,7 +376,7 @@ function canUse(d) { if (adm.noReq || d.fists) return true; return A("str") >= d
 function reqText(d) { return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
 function dmgMult(d) {
   const m = 1 + (A(d.cat) - 10) * 0.005;
-  return m * (d.melee ? 1 + (A("str") - 10) * 0.01 : 1 + (A("acc") - 10) * 0.003);
+  return m * (d.melee ? 1 + (A("str") - 10) * 0.01 : 1 + (A("acc") - 10) * 0.003) * collectionMultiplier("damage");
 }
 // coloca a arma num slot vazio; senão na mochila
 function addWeapon(inst) {
@@ -389,9 +390,10 @@ function addMat(id, n, list, max, loot = false) {
   max = list === player.pack ? Math.min(max || PACK_MAX, packCapacity())
     : list === save.vault ? Math.min(max || VAULT_MAX, fmVaultCapacity()) : (max || VAULT_MAX);
   const st = list.find((it) => it.kind === "mat" && it.id === id && !it.validadeDias && !!it.loot === loot);
-  if (st) { st.qty += n; return true; }
-  if ((list === player.pack ? packUsed() : list.length) >= max) return false;
-  list.push({ kind: "mat", id, qty: n, loot });
+  if (!st && (list === player.pack ? packUsed() : list.length) >= max) return false;
+  if (id === "token_loja" && (list === player.pack || list === save.vault)) save.collectionShopTokenFound = true;
+  if (st) st.qty += n;
+  else list.push({ kind: "mat", id, qty: n, loot });
   return true;
 }
 // materiais da mochila contam sempre; os do baú contam quando você está num posto

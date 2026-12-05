@@ -385,6 +385,412 @@ function drawObjTracker() {
   ctx.globalAlpha = 1;
 }
 
+const COLLECTION_TIERS = [
+  { rarity: "Incomum", name: "Verde", cost: 5000000, kills: 1000, region: 1, damage: 2 },
+  { rarity: "Rara", name: "Azul", cost: 7000000, kills: 2000, region: 0, damage: 4 },
+  { rarity: "Épica", name: "Roxa", cost: 10000000, kills: 3000, region: 3, damage: -10, speed: -10, xp: -35 },
+  { rarity: "Lendária", name: "Dourada", cost: 12000000, kills: 4000, region: 4, damage: 15, speed: 20 },
+  { rarity: "Especial", name: "Especial", cost: 15000000, kills: 5000, region: 7, damage: 20, speed: 25 },
+  { rarity: "Mítica", name: "Mítica", credits: 1500, kills: 5000, region: 6, damage: 22, speed: 27 },
+  { rarity: "Suprema", name: "Suprema", credits: 1800, kills: 6000, region: "serralume" }
+];
+function collectionZoneLabel(tier) {
+  return tier.region === "serralume" ? "Serralume" : "Zona " + REGIONS[tier.region].name;
+}
+function collectionPrice(tier) {
+  return tier.credits ? tier.credits.toLocaleString("pt-BR") + " créditos" : bankMoney(tier.cost);
+}
+function collectionRegionAvailable(tier) {
+  return tier.region !== "serralume" || allCells().some(isSerralumeArea);
+}
+function collectionTierIndex(weapon) {
+  return COLLECTION_TIERS.findIndex(tier => tier.rarity === weaponRarity(weapon).name);
+}
+const COLLECTION_WEAPONS = COLLECTION_TIERS.map((_, index) =>
+  WLIST.filter(weapon => !weapon.fists && collectionTierIndex(weapon) === index));
+function collectionTierWeapons(index) { return COLLECTION_WEAPONS[index]; }
+function cleanCollection(data) {
+  const level = clamp(Math.floor(Number(data?.level) || 0), 0, COLLECTION_TIERS.length);
+  const tier = COLLECTION_TIERS[level];
+  function items(entries, kind) {
+    return Object.fromEntries(Object.entries(entries || {}).filter(([id, item]) =>
+      item?.id === id && item.kind === kind && !item.validadeDias && validItem(item)));
+  }
+  return {
+    weapons: items(data?.weapons, "weapon"),
+    implants: items(data?.implants, "implant"),
+    level,
+    partialPaid: !!tier && data?.partialPaid === true,
+    implantReward: ["pending", "delivered", "ineligible"].includes(data?.implantReward) ? data.implantReward : null,
+    challenge: data?.challenge?.tier === level && tier
+      ? { tier: level, kills: clamp(Math.floor(Number(data.challenge.kills) || 0), 0, tier.kills) }
+      : null
+  };
+}
+function collectionThreshold(index) {
+  const weapons = collectionTierWeapons(index);
+  if (!weapons?.length) return 0;
+  let count = 0;
+  for (const weapon of weapons) if (Object.hasOwn(save.collection.weapons, weapon.id)) count++;
+  return count === weapons.length ? 1 : count >= Math.ceil(weapons.length / 2) ? 0.5 : 0;
+}
+function collectionComplete(index) {
+  return collectionThreshold(index) === 1;
+}
+function collectionPrerequisites(index) {
+  for (let i = 0; i <= index; i++) if (!collectionComplete(i)) return false;
+  return true;
+}
+function collectionActiveBonus() {
+  const { level, partialPaid } = save.collection;
+  if (partialPaid && collectionThreshold(level) >= 0.5) return { index: level, fraction: 0.5 };
+  for (let index = level - 1; index >= 0; index--) {
+    if (COLLECTION_TIERS[index].damage && collectionComplete(index)) return { index, fraction: 1 };
+  }
+  return null;
+}
+function collectionMultiplier(field) {
+  const active = collectionActiveBonus();
+  return active ? 1 + (COLLECTION_TIERS[active.index][field] || 0) * active.fraction / 100 : 1;
+}
+function collectionCanChallenge(index) {
+  return collectionThreshold(index) >= 0.5 && collectionPrerequisites(index - 1);
+}
+function collectionCountKill(z) {
+  const challenge = save.collection.challenge;
+  if (!challenge || z.boss) return;
+  const tier = COLLECTION_TIERS[challenge.tier];
+  if (tier.region === "serralume" ? !isSerralumeArea(world.cell) : regionOf(z.zone) !== tier.region) return;
+  const target = tier.kills;
+  if (challenge.kills >= target) return;
+  challenge.kills++;
+  if (challenge.kills === target) toast("Abates concluídos. Ative o conjunto na base.");
+}
+function collectionBlocksTeleport() {
+  if (!save.collection.challenge) return false;
+  toast("Teleporte bloqueado durante o desafio da Coleção.");
+  return true;
+}
+function collectionWeaponUnlocked(id) {
+  const tier = collectionTierIndex(WDEF[id]);
+  return tier <= save.collection.level && (tier <= 0 || collectionPrerequisites(tier - 1));
+}
+function collectionItemEligible(entry, kind) {
+  return entry?.kind === kind && !entry.validadeDias && !itemSaleLocked(entry);
+}
+function collectionToggleItem(kind, id) {
+  if (game.updateSaving || game.marketBusy || game.over || game.quitting) return;
+  const weapon = kind === "weapon";
+  const stored = weapon ? save.collection.weapons : save.collection.implants;
+  const base = atBase() && !fieldShelterActive();
+  const item = stored[id];
+  if (item) {
+    if (!base) return toast("Vá até uma base para resgatar o item no baú.");
+    const slots = fmVaultLayout(), index = slots.indexOf(null);
+    if (index < 0) return toast("Baú cheio. Libere um espaço para resgatar.");
+    item.fmVaultSlot = index;
+    slots[index] = item;
+    save.vault = slots.filter(Boolean);
+    delete stored[id];
+  } else {
+    if (weapon && !collectionWeaponUnlocked(id)) return toast("Complete e ative os conjuntos anteriores primeiro.");
+    const sources = weapon ? [player.pack, player.slots] : [];
+    if (base) sources.push(save.vault);
+    const eligible = entry => entry?.id === id && collectionItemEligible(entry, kind);
+    const source = sources.find(entries => entries.some(eligible));
+    if (!source) return toast(weapon ? "Procure um exemplar permanente e destravado na mochila, inventário ou baú da base." : "Guarde um implante permanente e destravado no baú da base.");
+    const index = source.findIndex(eligible), instance = source[index];
+    if (source === player.slots) {
+      source[index] = null;
+      if (index === player.cur) {
+        player.reloading = 0;
+        player.glockBurstLeft = 0;
+        player.passBurst = null;
+      }
+    } else source.splice(index, 1);
+    delete instance.fmVaultSlot;
+    stored[id] = instance;
+    const collection = save.collection;
+    if (weapon && collection.partialPaid && collectionCanChallenge(collection.level) && collectionComplete(collection.level)) {
+      collection.partialPaid = false;
+      collection.level++;
+      game.banner = { text: "Bônus completo da Coleção", sub: "Próxima raridade liberada", t: 2600, gold: true };
+    }
+  }
+  if (!weapon && !item && !save.collection.implantReward && IMP_IDS.every(id => Object.hasOwn(stored, id))) {
+    save.collection.implantReward = collectionHasShopToken() ? "ineligible" : "pending";
+  }
+  checkpoint(item ? "resgate da Coleção" : "depósito na Coleção");
+  toast(item ? "Item devolvido ao baú da base." : "Item guardado na Coleção.");
+}
+function collectionChallengeAction() {
+  if (game.updateSaving || game.marketBusy || !atBase() || fieldShelterActive()) return;
+  const collection = save.collection, tier = COLLECTION_TIERS[collection.level];
+  if (!tier || collection.partialPaid || !collectionCanChallenge(collection.level))
+    return toast("Complete os conjuntos anteriores e encaixe pelo menos metade das armas deste conjunto.");
+  if (!collectionRegionAvailable(tier)) return toast("Desafio Suprema disponível quando Serralume abrir.");
+  if (!collection.challenge) {
+    collection.challenge = { tier: collection.level, kills: 0 };
+    checkpoint("início do desafio da Coleção");
+    return toast(`Desafio iniciado. Elimine zumbis em ${collectionZoneLabel(tier)}.`);
+  }
+  if (collection.challenge.kills < tier.kills) return;
+  if (tier.credits) {
+    if (save.credits < tier.credits) return toast(`Você precisa de ${collectionPrice(tier)}.`);
+    save.credits -= tier.credits;
+  } else {
+    if (game.money < tier.cost) return toast(`Leve ${collectionPrice(tier)} na mochila.`);
+    game.money -= tier.cost;
+    logMoney("Coleção", tier.name, -tier.cost);
+  }
+  const full = collectionComplete(collection.level);
+  if (full) collection.level++;
+  else collection.partialPaid = true;
+  collection.challenge = null;
+  checkpoint("ativação de conjunto da Coleção");
+  toast(tier.damage ? `Conjunto ${tier.name} ativado com ${full ? "bônus completo" : "meio bônus"}!` : "Conjunto Suprema ativado!");
+}
+function collectionHasShopToken() {
+  return save.collectionShopTokenFound || save.shopFreeUntil > 0 ||
+    [...save.vault, ...player.pack].some(item => item?.kind === "mat" && item.id === "token_loja");
+}
+function deliverCollectionImplantReward() {
+  if (collectionHasShopToken()) {
+    save.collection.implantReward = "ineligible";
+    return checkpoint("elegibilidade da Coleção de implantes");
+  }
+  const vaultHasSpace = save.vault.length < fmVaultCapacity();
+  if (!vaultHasSpace && !player.slots.includes(null) && packUsed() >= packCapacity()) return;
+  const weapon = newInst("minigun_inf");
+  if (vaultHasSpace) {
+    const slots = fmVaultLayout(), index = slots.indexOf(null);
+    weapon.fmVaultSlot = index;
+    save.vault.push(weapon);
+  } else if (!addWeapon(weapon)) return;
+  save.collection.implantReward = "delivered";
+  registerWeapon(weapon.id);
+  checkpoint("recompensa da Coleção de implantes");
+  toast("Coleção de implantes completa! Minigun Infernal (Unlimited) recebida.");
+}
+function collectionOffer(kind, id) {
+  if (kind === "implant") {
+    const def = IMP[id];
+    return !def.craftOnly && (def.price > 0 || def.kitOnly)
+      ? { kind, id, name: def.kitOnly ? "Kit Mimic" : def.name, currency: "credits", price: fmCreditImplantPrice(id) }
+      : null;
+  }
+  const def = WDEF[id];
+  if (def.credits > 0) return { kind, id, name: def.name, currency: "credits", price: def.credits };
+  return def.shop > 0 ? { kind, id, name: def.name, currency: "money", price: def.shop } : null;
+}
+function collectionOfferPrice(offer) {
+  return offer.currency === "money" ? bankMoney(offer.price) : offer.price.toLocaleString("pt-BR") + " cr";
+}
+function buyCollectionOffer(offer) {
+  if (game.updateSaving || game.marketBusy || game.quitting || game.over) return;
+  if (!atBase() || fieldShelterActive() || (offer.kind === "implant" && !inSafe())) return toast("Vá até uma base para comprar.");
+  if (offer.kind === "implant") buyCreditImplant(offer.id);
+  else if (offer.currency === "credits") buyCreditWeapon(offer.id);
+  else buyShopWeapon(offer.id);
+}
+function confirmCollectionPurchase() {
+  const offer = game.collectionPurchase;
+  game.collectionPurchase = null;
+  if (!offer) return;
+  const current = collectionOffer(offer.kind, offer.id);
+  if (!current || current.price !== offer.price || current.currency !== offer.currency)
+    return toast("O preço mudou. Selecione o item novamente.");
+  if (!fmOwnsCreditImplant(offer.id)) buyCollectionOffer(current);
+}
+function drawCollectionPurchase(offer) {
+  game.clicks.length = 0;
+  ctx.fillStyle = "rgba(0,0,0,0.65)";
+  ctx.fillRect(0, 0, W, H);
+  rowBox(270, 195, 420, 162, false, "#b09a60");
+  txt("Você deseja comprar?", 480, 227, 18, "#fff5ce", "center", true);
+  txt(`${offer.name} · ${collectionOfferPrice(offer)}`, 480, 265, 15, "#e5e0c8", "center", false, 380);
+  btn(318, 302, 145, 34, "Cancelar", () => { game.collectionPurchase = null; }, false);
+  btn(496, 302, 145, 34, "Comprar", confirmCollectionPurchase, true);
+}
+const COLLECTION_REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+const COLLECTION_IMPLANTS = IMP_IDS.map(id => ({ id, name: IMP[id].name }));
+const COLLECTION_WEAPON_SILHOUETTES = new Map();
+function drawCollectionWeaponArt(weapon, x, y) {
+  if (drawVingadorMenuArt(weapon, x, y, 88)) return;
+  if (weapon.id === "brasa_fantasma") {
+    const image = weaponIcon(weapon);
+    if (image) {
+      const width = 89, height = width * image.naturalHeight / image.naturalWidth;
+      ctx.drawImage(image, x - width / 2, y - height / 2, width, height);
+      return;
+    }
+  }
+  const style = COLLECTION_WEAPON_ICON_STYLE[weapon.id];
+  if (!style) return drawWeaponSide(weapon, x, y, 0.47);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(style.angle);
+  if (style.flipY) ctx.scale(1, -1);
+  drawWeaponSide(weapon, 0, 0, style.scale);
+  ctx.restore();
+}
+const COLLECTION_WEAPON_ICON_STYLE = {
+  machado: { angle: Math.PI / 3, scale: 0.33 },
+  katana_dragao: { angle: 0, scale: 0.47, flipY: true },
+  empaladora_rr10: { angle: Math.PI / 14, scale: 0.65 },
+  dominadora_x10: { angle: Math.PI / 17, scale: 0.62 }
+};
+function drawCollectionWeapon(weapon, x, y, owned) {
+  if (owned) return drawCollectionWeaponArt(weapon, x, y);
+  const art = weapon.id === "vingador" && FM_VINGADOR_CREDIT_ART.naturalWidth ? FM_VINGADOR_CREDIT_ART
+    : weapon.id === natalFlamer.id ? natalFlamerArt.naturalWidth : weaponIcon(weapon);
+  let entry = COLLECTION_WEAPON_SILHOUETTES.get(weapon.id);
+  if (!entry || entry.art !== art) {
+    const canvas = entry?.canvas || document.createElement("canvas");
+    canvas.width = 104;
+    canvas.height = 44;
+    const original = ctx;
+    ctx = canvas.getContext("2d");
+    try {
+      drawCollectionWeaponArt(weapon, 52, 22);
+      ctx.globalCompositeOperation = "source-in";
+      ctx.fillStyle = "#101410";
+      ctx.fillRect(0, 0, 104, 44);
+    } finally { ctx = original; }
+    entry = { art, canvas };
+    COLLECTION_WEAPON_SILHOUETTES.set(weapon.id, entry);
+  }
+  ctx.drawImage(entry.canvas, x - 52, y - 22);
+}
+function drawCollectionImplant(id, x, y, revealed) {
+  const art = id === FM_MIMIC_ID ? FM_MIMIC_ART : IMP_ART[id];
+  const size = 42;
+  ctx.save();
+  ctx.imageSmoothingQuality = "high";
+  if (!revealed) ctx.filter = "brightness(0) invert(0.08)";
+  if (art?.naturalWidth) {
+    ctx.drawImage(art, x - size / 2, y - size / 2, size, size);
+  } else if (!art && cmClean.width) {
+    const tile = 160, index = IMP_IDS.indexOf(id);
+    ctx.drawImage(cmClean, (index % 6) * tile, Math.floor(index / 6) * tile, tile, tile,
+      x - size / 2, y - size / 2, size, size);
+  }
+  ctx.restore();
+}
+function drawCollectionActivation(index, x, y, base) {
+  const collection = save.collection, tier = COLLECTION_TIERS[index];
+  const color = index < 0 ? "#f1eee8" : rarColor(COLLECTION_WEAPONS[index][0]);
+  const current = index === collection.level;
+  const active = collectionActiveBonus();
+  const fraction = active?.index === index ? active.fraction : 0;
+  const challenge = current ? collection.challenge : null;
+  const textColor = tier?.rarity === "Suprema" ? "#bdc8ff" : color;
+  rowBox(x, y, 104, 63, false, color);
+  txt(tier?.name || "Comum", x + 52, y + 15, 11, textColor, "center", true);
+  if (fraction) {
+    txt(fraction === 1 ? "Bônus ativo" : "Meio bônus ativo", x + 52, y + 29, 10, "#f1eee8", "center", true);
+    const format = value => (value > 0 ? "+" : "") + (value * fraction).toLocaleString("pt-BR") + "%";
+    const secondary = [tier.speed && `${format(tier.speed)} mov.`, tier.xp && `${format(tier.xp)} XP`].filter(Boolean);
+    txt(`${format(tier.damage)} dano`, x + 52, y + 42, 10, color, "center", true);
+    if (secondary.length) txt(secondary.join(" · "), x + 52, y + 56, 9, color, "center", true, 100);
+  } else {
+    const status = !tier ? "Sem bônus" : index < collection.level ? (collectionComplete(index) ? "Já ativado" : "Bônus suspenso")
+      : current && collection.partialPaid ? "Bônus suspenso" : !current ? "Bloqueado"
+      : !collectionRegionAvailable(tier) ? "Serralume fechada" : challenge ? `${challenge.kills}/${tier.kills} abates` : collectionPrice(tier);
+    txt(status, x + 52, y + 29, 10, textColor, "center", false, 100);
+    if (index >= collection.level && !(current && collection.partialPaid)) btn(x + 8, y + 34, 88, 24, "ATIVAR", collectionChallengeAction, true,
+      !current || !base || !collectionRegionAvailable(tier) || !collectionCanChallenge(index) || !!(challenge && challenge.kills < tier.kills));
+  }
+}
+function drawCollection(implants = false) {
+  const collection = save.collection;
+  const tier = COLLECTION_TIERS[collection.level], bonus = collectionActiveBonus();
+  const challenge = collection.challenge;
+  const weapons = WLIST.filter(weapon => !weapon.fists);
+  const list = implants ? COLLECTION_IMPLANTS : weapons;
+  const stored = implants ? collection.implants : collection.weapons;
+  const base = atBase() && !fieldShelterActive();
+  txt(`${Object.keys(stored).length}/${list.length} ${implants ? "implantes" : "armas"} guardados · clique no item para transferir`, 40, 125, 12, "#c9c4ad");
+  if (!implants) {
+    const active = bonus && COLLECTION_TIERS[bonus.index];
+    const bonuses = active && [[active.damage, "dano"], [active.speed, "mov."], [active.xp, "XP"]]
+      .filter(([value]) => value).map(([value, label]) =>
+        `${value > 0 ? "+" : ""}${(value * bonus.fraction).toLocaleString("pt-BR")}% ${label}`).join(" · ");
+    txt(active ? `${active.name} · ${bonuses}` : "Nenhum conjunto ativado", 40, 152, 12, active ? "#8fe487" : "#c9c4ad");
+    if (tier) {
+      const count = collectionTierWeapons(collection.level);
+      const held = count.filter(weapon => Object.hasOwn(stored, weapon.id)).length;
+      txt(`${tier.name} · ${held}/${count.length} armas${tier.damage && count.length > 1 ? " · Meio bônus com " + Math.ceil(count.length / 2) : ""} · ${collection.partialPaid ? "Complete para liberar a próxima" : (challenge?.kills || 0) + "/" + tier.kills + " abates · " + collectionZoneLabel(tier) + " · " + collectionPrice(tier)}`, 40, 174, 12, "#ffd96a", "left", false, 750);
+      if (challenge) btn(816, 145, 104, 32, "Desistir", () => {
+        if (game.updateSaving || game.marketBusy) return;
+        collection.challenge = null;
+        checkpoint("desistência do desafio da Coleção");
+        toast("Desafio encerrado. Teleporte liberado.");
+      }, false);
+    }
+  } else {
+    const reward = collection.implantReward;
+    txt("Complete todos os implantes para receber a Minigun Infernal (Unlimited).", 40, 153, 12, "#c9c4ad");
+    txt(reward === "delivered" ? "Recompensa entregue" : reward === "pending" ? "Libere espaço para a entrega automática"
+      : collectionHasShopToken() ? "Recompensa indisponível para quem obteve o Token da Loja"
+      : "Implantes são encaixados pelo baú da base.", 40, 174, 11, "#a9a58f");
+  }
+  const cols = 8, visibleRows = 5;
+  const groups = implants ? [list] : [
+    ...[weapons.filter(weapon => weaponRarity(weapon).name === "Comum"), ...COLLECTION_WEAPONS]
+      .map((group, index) => [...group, { activationTier: index - 1 }])
+  ];
+  const rows = groups.flatMap(group => Array.from({ length: Math.ceil(group.length / cols) },
+    (_, row) => group.slice(row * cols, (row + 1) * cols)));
+  const off = clamp(game.oscroll, 0, Math.max(0, rows.length - visibleRows));
+  game.oscroll = off;
+  const kind = implants ? "implant" : "weapon";
+  const vault = base ? save.vault : [];
+  const available = new Set((implants ? vault : [...player.pack, ...player.slots, ...vault])
+    .filter(entry => collectionItemEligible(entry, kind)).map(entry => entry.id));
+  const owned = new Set(implants
+    ? [...player.bag, ...save.installed, ...save.vault.filter(item => item.kind === kind)].map(item => item?.id)
+    : [...player.pack, ...player.slots, ...save.vault].filter(item => item?.kind === kind).map(item => item.id));
+  const pulse = COLLECTION_REDUCED_MOTION.matches ? 0.25 : 0.22 + 0.12 * Math.sin(performance.now() / 220);
+  rows.slice(off, off + visibleRows).forEach((entries, row) => entries.forEach((entry, col) => {
+    const x = 40 + col * 110, y = 190 + row * 69;
+    if (entry.activationTier != null) return drawCollectionActivation(entry.activationTier, x, y, base);
+    const held = Object.hasOwn(stored, entry.id), color = implants ? impColor(entry) : rarColor(entry);
+    const ready = !held && available.has(entry.id) && (implants || collectionWeaponUnlocked(entry.id));
+    const revealed = held || owned.has(entry.id);
+    const offer = revealed ? null : collectionOffer(kind, entry.id);
+    const outline = !implants && weaponRarity(entry).name === "Comum" ? "#f1eee8" : color;
+    const redBackground = !implants && (entry.id === "trovao" || entry.id === "vingador");
+    rowBox(x, y, 104, 63, false, outline);
+    if (redBackground || held || ready) {
+      ctx.save();
+      ctx.globalAlpha = ready ? pulse : redBackground ? 0.32 : 0.18;
+      ctx.fillStyle = redBackground ? "#e53f39" : outline;
+      rr(x + 1, y + 1, 102, 61, 4);
+      ctx.fill();
+      if (held || ready) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    if (implants) drawCollectionImplant(entry.id, x + 52, y + 22, revealed);
+    else drawCollectionWeapon(entry, x + 52, y + 23, revealed);
+    const supreme = !implants && weaponRarity(entry) === SUPREME_RARITY;
+    txt(revealed || offer ? entry.short || entry.name : "???", x + 52, y + 46, 10,
+      revealed || offer ? (supreme ? "#a8b5ff" : color) : "#817c69", "center", true, 98);
+    if (held || ready || offer || supreme) txt(held ? "Guardado" : ready ? "Ative" : offer ? collectionOfferPrice(offer) : "Suprema",
+      x + 52, y + 58, 9, held ? "#c9c4ad" : "#fff5ce", "center", true);
+    regClick(x, y, 104, 63, () => {
+      if (offer?.kind === "implant") game.collectionPurchase = offer;
+      else if (offer) buyCollectionOffer(offer);
+      else collectionToggleItem(kind, entry.id);
+    });
+  }));
+  if (game.collectionPurchase) drawCollectionPurchase(game.collectionPurchase);
+}
 const OBJ_TABS = ["História", "Conquistas", "Desafios do dia", "Coleção", "Estatísticas"];
 function objKey(k) {
   if (k === "tab" || k === "d" || k === "arrowright") { game.otab = (game.otab + 1) % OBJ_TABS.length; game.oscroll = 0; }
@@ -449,17 +855,7 @@ function drawObjectives() {
       txt(c.done ? "✔ concluído" : "em andamento", x + 135, y + 195, 12, c.done ? "#6fae4f" : "#a9a58f", "center", true);
     });
   } else if (tab === 3) {
-    const list = WLIST.filter((d) => !d.fists);
-    txt(`${save.coll.length}/${list.length} armas encontradas · a cor mostra a raridade`, W / 2, 112, 13, "#a9a58f", "center");
-    list.forEach((d, i) => {
-      const x = 40 + (i % 8) * 110, y = 124 + Math.floor(i / 8) * 70, has = save.coll.includes(d.id);
-      ctx.fillStyle = "rgba(26,26,21,0.95)"; rr(x, y, 104, 64, 5); ctx.fill();
-      ctx.strokeStyle = has ? rarColor(d) : "#2e2d26"; ctx.lineWidth = 1; ctx.stroke();
-      if (!has) { ctx.globalAlpha = 0.35; ctx.filter = "brightness(0)"; }
-      drawWeaponSide(d, x + 52, y + 26, 0.5);
-      ctx.filter = "none"; ctx.globalAlpha = 1;
-      txt(has ? d.short || d.name : "???", x + 52, y + 57, 10, has ? rarColor(d) : "#55534a", "center", true, 98);
-    });
+    drawCollection();
   } else {
     const rows = [["Zumbis eliminados", S("kills")], ["Cães infectados", S("dogs")], ["Mutantes e abominações", S("monsters")], ["Chefes derrotados", S("bosses")],
       ["Eliminações à noite", S("nightKills")], ["Corpo a corpo", S("meleeKills")], ["Com rifles", S("rifleKills")], ["Com fogo e chamas", S("fireKills")],
@@ -473,5 +869,5 @@ function drawObjectives() {
       txt(k, x + 12, y + 19, 13, "#c9c4ad"); txt(String(v), x + 398, y + 19, 13, "#ffd96a", "right", true);
     });
   }
-  hint("A/D ou Tab trocam de aba · W/S rolam · O, E ou Esc fecha");
+  hint("A/D ou Tab trocam de aba · Roda do mouse ou W/S rolam · O, E ou Esc fecha");
 }

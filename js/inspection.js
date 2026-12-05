@@ -9,7 +9,7 @@ const inspectionGreen = "#b1ef70";
 const inspectionBadges = [[17,471],[480,891],[896,1316],[1317,1726],[1730,2153]];
 const inspectionRarityEffects = new Map([
   ["Comum","comum"],["Incomum","incomum"],["Rara","raro"],
-  ["Épica","epico"],["Lendária","lendario"],["Mítica","mitico"],["Especial","especial"],
+  ["Épica","epico"],["Lendária","lendario"],["Mítica","mitico"],["Especial","especial"],["Suprema","especial"],
 ]);
 const inspectionLegendaryClothing = new Set(["cl_pants_corrupted","cl_jacket_corrupted"]);
 const inspectionReducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -75,20 +75,31 @@ function inspectionRow(x,y,w,h,iconWidth,color,rarity) {
   ctx.restore();
   drawEquipmentRarity(x+2,y+2,iconWidth,h-4,{name:rarity,color});
 }
-function drawEquipmentRarity(x,y,w,h,rarity) {
+function drawEquipmentRarity(x,y,w,h,rarity, redBackground = false) {
   const {color}=rarity;
   const effect=inspectionRarityEffects.get(rarity.name);
+  const supreme = rarity.name === "Suprema";
   ctx.save();
-  ctx.shadowColor=color; ctx.shadowBlur=effect?5:10; ctx.strokeStyle=color; ctx.lineWidth=1.5;
+  if (supreme || redBackground) {
+    const background = ctx.createLinearGradient(x,y,x,y+h);
+    background.addColorStop(0,supreme ? "#191970" : "#411a18");
+    background.addColorStop(1,supreme ? "#090d2d" : "#160b0a");
+    ctx.fillStyle = background;
+    rr(x,y,w,h,7); ctx.fill();
+  }
+  ctx.shadowColor=supreme?"#596bea":color; ctx.shadowBlur=effect?5:10;
+  ctx.strokeStyle=supreme?"#7184f4":color; ctx.lineWidth=1.5;
   rr(x,y,w,h,7); ctx.stroke();
   ctx.shadowBlur=0; ctx.globalAlpha=.55;
   const sheen=ctx.createLinearGradient(x,y,x+w,y+h);
-  sheen.addColorStop(0,"#fff2cc"); sheen.addColorStop(.42,color); sheen.addColorStop(.72,"#21150f"); sheen.addColorStop(1,color);
+  sheen.addColorStop(0,supreme?"#d7dfff":"#fff2cc"); sheen.addColorStop(.42,color);
+  sheen.addColorStop(.72,supreme?"#383f91":"#21150f"); sheen.addColorStop(1,supreme?"#91a3ff":color);
   ctx.strokeStyle=sheen; ctx.lineWidth=.7; rr(x+1,y+1,w-2,h-2,6); ctx.stroke();
   if (effect) {
     // A abertura do efeito acompanha a borda, dentro do espaço reservado para a miniatura.
     rr(x-2,y-2,w+4,h+4,8); ctx.clip();
     ctx.globalCompositeOperation="screen"; ctx.globalAlpha=.26;
+    if (supreme) ctx.filter = "hue-rotate(220deg)";
     inspectionEffect(`raridade-${effect}`,92,x-w*.18,y-h*.75,w*1.36,h*2.5);
   }
   ctx.restore();
@@ -100,8 +111,6 @@ function inspectionSlot(x,y,w,h,paint) {
   ctx.restore();
 }
 function weaponDisplayRarity(weapon) {
-  if (weapon.id === "minigun_inf") return SPECIAL_RARITY;
-  if (weapon.id === "empaladora_rr10") return weaponRarity(WDEF.dominadora_x10);
   return weaponRarity(weapon);
 }
 function inspectionWatch(x,y,w,h,title,color,rows) {

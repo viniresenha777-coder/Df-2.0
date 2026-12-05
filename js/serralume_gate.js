@@ -5,6 +5,10 @@ const SERRALUME_GATE_X = MID_X + ST_W / 2 - 36;
 const SERRALUME_GATE_Y = 34;
 const SERRALUME_GATE_MESSAGE = "Ainda em Desenvolvimento";
 
+function isSerralumeArea(cell) {
+  return cell?.regionId === "serralume";
+}
+
 function isSerralumeGateSector(cell) {
   return cell?.code === SERRALUME_GATE_SECTOR;
 }

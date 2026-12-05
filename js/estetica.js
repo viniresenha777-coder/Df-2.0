@@ -111,6 +111,67 @@ function uiBgImg(key) {
   return im.complete && im.naturalWidth ? im : null;
 }
 function uiBackdrop(alpha, bg) {
+  if (bg === "natal-equipamento" || bg === "natal-bau") {
+    UI_GLASS = false;
+    ctx.save();
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#081321"); sky.addColorStop(.7, "#111619"); sky.addColorStop(1, "#18151a");
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+    const lightX = bg === "natal-bau" ? 35 : W * .49;
+    const lantern = ctx.createRadialGradient(lightX, H * .48, 0, lightX, H * .48, H * .43);
+    lantern.addColorStop(0, "rgba(220,132,45,.23)"); lantern.addColorStop(1, "rgba(220,132,45,0)");
+    ctx.fillStyle = lantern; ctx.fillRect(0, 0, W, H);
+    const stashArt = bg === "natal-bau" ? uiBgImg("bau-natal-enviado") : null;
+    const inventoryArt = bg === "natal-equipamento" ? uiBgImg("inventario-natal-enviado") : null;
+    if (inventoryArt) {
+      const scene = uiBgImg("inventario-natal-cenario");
+      if (scene) {
+        const scale = Math.max(W / scene.naturalWidth, H / scene.naturalHeight);
+        const width = scene.naturalWidth * scale, height = scene.naturalHeight * scale;
+        ctx.drawImage(scene, (W - width) / 2, (H - height) / 2, width, height);
+        ctx.fillStyle = "rgba(4,8,14,.16)";
+        ctx.fillRect(0, 0, W, H);
+      }
+      const width = inventoryArt.naturalWidth, height = inventoryArt.naturalHeight;
+      const regions = [
+        [0, 0, 1, .087], [0, .087, .015, .883], [.988, .087, .012, .883], [0, .97, 1, .03],
+      ];
+      for (const [x, y, w, h] of regions) {
+        ctx.drawImage(inventoryArt, x * width, y * height, w * width, h * height,
+          x * W, y * H, w * W, h * H);
+      }
+    }
+    if (stashArt) {
+      // Use a continuous header and leave the painted controls out.
+      const regions = [
+        [0, 0, 1, .173],
+        [0, .173, .098, .516], [.902, .173, .098, .516],
+        [0, .689, .023, .28], [.977, .689, .023, .28], [0, .969, 1, .031],
+      ];
+      for (const [sx, sy, sw, sh] of regions) {
+        ctx.drawImage(stashArt, sx * stashArt.naturalWidth, sy * stashArt.naturalHeight,
+          sw * stashArt.naturalWidth, sh * stashArt.naturalHeight, sx * W, sy * H, sw * W, sh * H);
+      }
+      // The snow bands sit behind the live inventory and its button row.
+      ctx.drawImage(stashArt, 22, 675, 1538, 17, 13, 416, W - 26, 15);
+      ctx.drawImage(stashArt, 22, 953, 1538, 17, 13, 547, W - 26, H - 565);
+      const columns = [[38, 18, 25, 11], [56, 1468, 36, 886], [1524, 18, 922, 11]];
+      const rows = [[691, 14, 429, 9], [705, 176, 438, 101], [881, 14, 539, 9]];
+      for (const [sx, sw, x, w] of columns) for (const [sy, sh, y, h] of rows) {
+        if (sx === 56 && sy === 705) continue;
+        ctx.drawImage(stashArt, sx, sy, sw, sh, x, y, w, h);
+      }
+    }
+    uiSnow(0, 0, W, H, .48);
+    ctx.strokeStyle = "#e4ad53"; ctx.shadowColor = "#e6a433"; ctx.shadowBlur = 10;
+    ctx.lineWidth = 1.5; rr(13, 10, W - 26, H - 20, 12); ctx.stroke();
+    ctx.restore();
+    if (!stashArt && !inventoryArt) {
+      uiLights(33, W - 33, 17, 12, 36);
+      uiHolly(25, 26, false); uiHolly(W - 25, 26, true);
+    }
+    return;
+  }
   const img = bg ? uiBgImg(bg) : null;
   UI_GLASS = !!img;
   if (img) {

@@ -313,7 +313,7 @@ function armorRed(withVest = vestEff() > 0) {
   return Math.min(vest?.armorCap ?? (player.flags.jugger ? 0.8 : 0.95), boosted);
 }
 function moneyMult() { return (1 + player.fx.greed / 100) * (vipActive() ? 2 : 1); }
-function xpMult() { return (1 + player.fx.exp / 100) * (vipActive() ? 2 : 1); }
+function xpMult() { return (1 + player.fx.exp / 100) * (vipActive() ? 2 : 1) * collectionMultiplier("xp"); }
 function attrEffect(id, v) {
   switch (id) {
     case "endurance": return `${Math.round(v)} de vida-base (melhorias até 200 HP)`;

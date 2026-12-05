@@ -644,6 +644,14 @@ function invCell(x, y, w, h, opt) {
   const hov = mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
   const drop = INV.drag && INV.drag.moved && hov;
   uiCell(x, y, w, h, opt.sel, hov, drop);
+  if (game.menu === "pack" && !drop) {
+    ctx.save();
+    ctx.strokeStyle = opt.sel || hov ? "#f3d486" : "#b88a48";
+    ctx.lineWidth = opt.sel || hov ? 1.6 : 1.2;
+    rr(x + .6, y + .6, w - 1.2, h - 1.2, w < 58 ? 4 : 6);
+    ctx.stroke();
+    ctx.restore();
+  }
   if (opt.label) txt(opt.label, x + w / 2, y + h + 13, 11, "#c9c4ad", "center", true);
   return hov;
 }
@@ -780,7 +788,11 @@ function fmBagPanel(entries) {
     } else if (it) slotBox(x, y, w, h, null, { ...it, cell: idx, fmBagSlot: true });
     else slotBox(x, y, w, h, null, { area: "backpack-extra", cell: idx, fmBagSlot: true, item: null, type: null });
   }
-  btn(744, 311, 186, 24, "Trocar mochila", () => fmSetBagPicker(true));
+  const inventoryArt = uiBgImg("inventario-natal-enviado");
+  if (inventoryArt) {
+    ctx.drawImage(inventoryArt, 1225, 508, 313, 46, 744, 311, 186, 24);
+    regClick(744, 311, 186, 24, () => fmSetBagPicker(true));
+  } else btn(744, 311, 186, 24, "Trocar mochila", () => fmSetBagPicker(true));
   if (bag) btn(744, 342, 186, 22, "Retirar mochila", () => unequipClothing("pack"));
 }
 function fmEquipVaultBackpack(bag) {
@@ -865,19 +877,25 @@ function drawInventoryVitals() {
 function drawInventory() {
   const inv = packSel();
   INV.zones = []; INV.hover = null;
-  menuFrame("Inventário", `$${game.money}  ·  Mochila ${packUsed()}/${packCapacity()}  ·  ${playerName()} · nível ${player.level}`);
+  const summary = `$${game.money}  ·  Mochila ${packUsed()}/${packCapacity()}  ·  ${playerName()} · nível ${player.level}`;
+  if (uiBgImg("inventario-natal-enviado")) {
+    uiBackdrop(0.93, "natal-equipamento");
+    txt(summary, W / 2, 72, 15, "#e8ddbd", "center");
+  } else menuFrame("Inventário", summary, "natal-equipamento");
 
   if (save.serralumeAccessCard) {
     ctx.fillStyle = "rgba(22,16,6,.96)";
     ctx.strokeStyle = "#ae8238";
     ctx.lineWidth = 1;
-    rr(39, 61, 196, 28, 5);
+    rr(736, 55, 212, 28, 5);
     ctx.fill();
     ctx.stroke();
-    drawSerralumeCardArt(44, 65, 33);
-    txt(SERRALUME_CARD_NAME, 83, 73, 9, "#ffe399", "left", true, 146);
-    txt("Acesso à área Serralume (em desenvolvimento)", 83, 84, 9, "#ccb780", "left", false, 146);
+    drawSerralumeCardArt(741, 59, 33);
+    txt(SERRALUME_CARD_NAME, 780, 67, 9, "#ffe399", "left", true, 162);
+    txt("Acesso à área Serralume (em desenvolvimento)", 780, 78, 9, "#ccb780", "left", false, 162);
   }
+
+  drawImplantPresetControls(39, 62, 130, 25, 58, 25);
 
   // ---- implantes (esquerda)
   txt("Implantes", 40, 100, 14, "#e5e0c8", "left", true);
@@ -933,7 +951,7 @@ function drawInventory() {
   const baseCap = fmBackpackBase(player.level), nextCapacity = baseCap < 30 ? packSlotUnlockLevel(baseCap) : null;
   ctx.fillStyle = "rgba(9,10,9,0.93)";
   rr(31, 439, 901, 118, 8); ctx.fill();
-  ctx.strokeStyle = "#49453a"; ctx.lineWidth = 1.4; ctx.stroke();
+  ctx.strokeStyle = "#a88048"; ctx.lineWidth = 1.4; ctx.stroke();
   ctx.fillStyle = "#1b1c19"; ctx.fillRect(39, 448, 885, 22);
   txt("INVENTÁRIO", 44, 465, 14, "#d6d1bd", "left", true);
   txt("Ctrl sobre o item: travar ou destravar", 638, 464, 10, "#d9b95e", "right");
@@ -974,7 +992,7 @@ function drawInventory() {
     }
     // Moldura reforçada, com índice discreto e acabamento próximo à
     // referência, sem replicar os itens que estavam na fotografia.
-    ctx.strokeStyle = locked ? "#3b332b" : entry ? "#76694a" : "#494437";
+    ctx.strokeStyle = locked ? "#5c4a35" : "#8b683f";
     ctx.lineWidth = .8; ctx.strokeRect(x + 1.5, y + 1.5, width - 3, height - 3);
   }
 
@@ -996,6 +1014,7 @@ function drawInventory() {
     ctx.globalAlpha = 0.85; invIcon(z, mouse.x - w / 2, mouse.y - h / 2, w, h); ctx.globalAlpha = 1;
   }
   fmBalãoDetalhes(fmItemHover);
+  if (!INV.confirm && !INV.drag && !allocOpen()) drawImplantPresetOverlays(39, 62, 25, 179, 25);
   // confirmação de descarte
   if (INV.confirm) {
     game.clicks = [];

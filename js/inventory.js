@@ -732,7 +732,8 @@ function drawItemCell(it, x, y, w, h, sel, label) {
   if (it.kind === "weapon") {
     const d = WDEF[it.id];
     const rarity = weaponDisplayRarity(d);
-    if (rarity !== RARITY[0]) drawEquipmentRarity(x + 2, y + 2, w - 4, h - 4, rarity);
+    if (rarity !== RARITY[0]) drawEquipmentRarity(x + 2, y + 2, w - 4, h - 4, rarity,
+      d.id === "trovao" || d.id === "vingador");
     drawWeaponSide(d, x + w / 2, y + h / 2 - 4, Math.min(0.55, (w - 12) / 125));
     txt(d.short || d.name, x + w / 2, y + h - 8, 10, !canUse(d) ? "#e07b5a" : rarity.color, "center", true, w - 8);
     const s = upSum(it);
@@ -1446,6 +1447,16 @@ function drawItemTooltip(title) {
   ctx.strokeRect(x, y, w, 30);
   txt(title, x + 9, y + 20, 12, "#f7d98b", "left", true, w - 18);
 }
+function drawStashArtButton(source, x, y, w, h, label, action, primary, disabled) {
+  const art = uiBgImg("bau-natal-enviado");
+  if (!art) return btn(x, y, w, h, label, action, primary, disabled);
+  const [left, top, width, height] = source;
+  ctx.save();
+  if (disabled) ctx.globalAlpha = .55;
+  ctx.drawImage(art, left, top, width, height, x, y, w, h);
+  ctx.restore();
+  if (!disabled) regClick(x, y, w, h, action);
+}
 function drawStash() {
   if (!fmCanAccessStash()) { game.menu = null; return; }
   const atShelter = fieldShelterActive();
@@ -1461,25 +1472,36 @@ function drawStash() {
   const inventoryCapacity = fmStashInventoryCapacity();
   const inventoryPages = Math.max(1, Math.ceil(inventory.length / inventoryCapacity));
   game.fmStashInventoryPage = Math.min(game.fmStashInventoryPage || 0, inventoryPages - 1);
-  menuFrame("BAÚ DA BASE", atShelter ? "Abrigo de Campo · Selecione ou arraste para guardar e retirar" : "Arraste para mover, trocar ou transferir · Clique para selecionar");
+  const illustratedHeader = !atShelter && uiBgImg("bau-natal-enviado");
+  if (illustratedHeader) uiBackdrop(0.93, "natal-bau");
+  else menuFrame("BAÚ DA BASE", atShelter ? "Abrigo de Campo · Selecione ou arraste para guardar e retirar" : "Arraste para mover, trocar ou transferir · Clique para selecionar", atShelter ? null : "natal-bau");
   ctx.fillStyle = "rgba(10,11,9,.72)";
   rr(99, 110, 766, 307, 6);
   ctx.fill();
-  ctx.strokeStyle = "#69533a";
+  ctx.strokeStyle = "#bd914e";
   ctx.lineWidth = 1.4;
   ctx.stroke();
-  txt("ARMAZENAMENTO", 110, 82, 17, "#b9362d", "left", true);
+  if (!illustratedHeader) txt("ARMAZENAMENTO", 110, 82, 17, "#b9362d", "left", true);
   txt("Página " + (game.vpage + 1) + " / 10", 848, 82, 13, "#ffe2a2", "right", true);
   const price = fmVaultRowPrice(rows, atShelter);
   if (rows < 50) btn(385, 82, 260, 26, "Liberar +8 slots · $" + price.toLocaleString("pt-BR"), fmVaultBuy, true, !!game.updateSaving);
   else if (rows === 50) txt("400 espaços liberados", 468, 99, 13, "#9fe6a1", "center", true);
   txt("Ocupação " + save.vault.length + "/" + cap, 120, 103, 11, "#c6bca7", "left", true);
-  btn(38, 250, 44, 38, "◀", () => {
+  txt("Carteira " + bankMoney(game.money), 848, 103, 11, "#ffe2a2", "right", true);
+  const previousPage = () => {
     game.vpage = Math.max(0, game.vpage - 1);
-  });
-  btn(883, 250, 44, 38, "▶", () => {
+  };
+  const nextPage = () => {
     game.vpage = Math.min(9, game.vpage + 1);
-  });
+  };
+  if (illustratedHeader) {
+    const y = H * 399 / 994, w = W * 81 / 1582, h = H * 69 / 994;
+    regClick(W * 60 / 1582, y, w, h, previousPage);
+    regClick(W * 1445 / 1582, y, w, h, nextPage);
+  } else {
+    btn(38, 250, 44, 38, "◀", previousPage);
+    btn(883, 250, 44, 38, "▶", nextPage);
+  }
   let tooltip = "";
   let hoveredEntry;
   for (let row = 0; row < 5; row++) {
@@ -1532,11 +1554,14 @@ function drawStash() {
   }
   // Separador entre o baú (40 por página) e o inventário pessoal (2 × 15).
   ctx.fillStyle = "rgba(9,10,8,.86)";
-  rr(26, 430, 906, 117, 5);
+  if (illustratedHeader) rr(30, 434, 898, 109, 4);
+  else rr(26, 430, 906, 117, 5);
   ctx.fill();
-  ctx.strokeStyle = "#60513c";
-  ctx.lineWidth = 1.2;
-  ctx.stroke();
+  if (!illustratedHeader) {
+    ctx.strokeStyle = "#a8763b";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
   txt("INVENTÁRIO", 480, 446, 15, "#e4d3aa", "center", true);
   txt(
     "Itens disponíveis: " + inventory.length,
@@ -1591,11 +1616,12 @@ function drawStash() {
         hoveredEntry = entry;
       }
     }
-  btn(
-    710,
-    553,
-    100,
-    25,
+  drawStashArtButton(
+    [1161, 906, 171, 47],
+    700,
+    551,
+    105,
+    29,
     "↓ Guardar",
     () => {
       const sel = game.fmVaultSelection;
@@ -1609,11 +1635,12 @@ function drawStash() {
     },
     true,
   );
-  btn(
-    815,
-    553,
+  drawStashArtButton(
+    [1339, 906, 195, 47],
+    813,
+    551,
     116,
-    25,
+    29,
     "↑ Retirar",
     () => {
       const sel = game.fmVaultSelection;
@@ -1627,7 +1654,7 @@ function drawStash() {
     true,
   );
   const { x, y, w, h } = FM_STASH_DEPOSIT_BUTTON;
-  btn(x, y, w, h, "Guardar tudo", fmStashDepositAll, true, !fmStashDepositAllReady());
+  drawStashArtButton([642, 906, 246, 47], x, y, w, h, "Guardar tudo", fmStashDepositAll, true, !fmStashDepositAllReady());
   txt("Cadeados e itens equipados ficam de fora.", 40, 570, 11, "#bdb19b", "left");
   if (draggingAll) drawItemTooltip("Solte nesta página para guardar os itens destravados");
   else if (dragged) fmDrawStashDrag(dragged);

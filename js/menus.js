@@ -26,9 +26,10 @@ function menuKey(k) {
   if (game.input) { inputKey(k); return; }
   // Modais personalizados de esquemas capturam teclado antes do menu,
   // inclusive letras E/B que normalmente fechariam a Clínica.
-  if (game.menu === "clinic" && game.implantNameDraft != null) { clinicPresetNameKey(k); return; }
-  if (game.menu === "clinic" && game.implantPresetDelete) { clinicPresetDeleteKey(k); return; }
-  if (game.menu === "clinic" && game.implantDropdown && k === "escape") { game.implantDropdown = false; return; }
+  const allowsImplantPresets = game.menu === "clinic" || game.menu === "pack";
+  if (allowsImplantPresets && game.implantNameDraft != null) { clinicPresetNameKey(k); return; }
+  if (allowsImplantPresets && game.implantPresetDelete) { clinicPresetDeleteKey(k); return; }
+  if (allowsImplantPresets && game.implantDropdown && k === "escape") { game.implantDropdown = false; return; }
   // Bloqueia fechar a Clínica sem resolver a confirmação de venda/descarte.
   if (game.menu === "clinic" && game.implantConfirm) { clinicConfirmKey(k); return; }
   if (game.menu === "admin") { if (!canUseAdmin()) { game.menu = null; game.input = null; return; } adminKey(k); return; }
@@ -46,6 +47,11 @@ function menuKey(k) {
   if (game.menu === "creditshop") { creditShopKey(k); return; }
   if (game.menu === "library") { libraryKey(k); return; }
   if (game.menu === "map" && game.mapAsk) { if (k === "escape" || k === "e" || k === "n") game.mapAsk = null; return; }   // janela do admin por cima do mapa
+  if ((game.menu === "obj" || (game.menu === "clinic" && game.tab === 2)) && game.collectionPurchase) {
+    if (k === "escape") game.collectionPurchase = null;
+    else if (k === "enter") confirmCollectionPurchase();
+    return;
+  }
   if (k === "escape" || k === "e" || k === "b" || (k === "c" && game.menu === "stats") || (k === "m" && game.menu === "sector") || (k === "n" && game.menu === "map") || (k === "o" && game.menu === "obj")) {
     game.fmStashDrag = null;
     game.menu = fieldShelterActive() && ["bank", "stash"].includes(game.menu) ? "fieldShelter" : null;
@@ -384,7 +390,12 @@ function clinicItems() {
 }
 function clinicKey(k) {
   if (allocOpen()) { ALLOC.im = null; return; }
-  if (k === "tab") { game.tab ^= 1; game.cur = 0; game.implantDropdown = false; return; }
+  if (k === "tab") { selectClinicTab((game.tab + 1) % 3); return; }
+  if (game.tab === 2) {
+    if (k === "w" || k === "arrowup") game.oscroll = Math.max(0, game.oscroll - 1);
+    else if (k === "s" || k === "arrowdown") game.oscroll++;
+    return;
+  }
   const len = game.tab === 0 ? clinicItems().length : game.stock.length;
   if (k === "w" || k === "arrowup") game.cur = Math.max(0, game.cur - 1);
   else if (k === "s" || k === "arrowdown") game.cur = Math.max(0, Math.min(len - 1, game.cur + 1));
@@ -528,6 +539,7 @@ function buyCreditWeapon(id) {
 }
 function fmOwnsCreditImplant(id) {
   return (
+    Object.hasOwn(save.collection.implants, id) ||
     player.bag.some((im) => im.id === id) ||
     save.installed.some((im) => im.id === id) ||
     save.vault.some((item) => item?.kind === "implant" && item.id === id)
@@ -1928,25 +1940,136 @@ function drawImplantInfo(im) {
   txt(`Único (só um instalado) · sucata $${implantSellPrice(im).toLocaleString("pt-BR")}`, W - 56, 448, 12, "#a9a58f", "right");
   txtWrap(implantDesc(im), 56, 470, 13, "#d8d2ba", W - 112, 17, 4);
 }
+function drawImplantPresetControls(x, y, width, statsW, saveW, height) {
+  const selected = (save.implantPresets || []).find(p => p.name === game.implantPresetSelected);
+  const statsX = x + width + 10;
+  btn(x, y, width, height, "Implantes: " + (selected?.name || "Atual").slice(0, 18) + " ▾",
+    () => { game.implantDropdown = !game.implantDropdown; game.implantShowStats = false; }, true);
+  const hovered = mouse.x >= statsX && mouse.x <= statsX + statsW && mouse.y >= y && mouse.y <= y + height;
+  btn(statsX, y, statsW, height, "B", () => { game.implantShowStats = !game.implantShowStats; }, hovered || !!game.implantShowStats);
+  btn(statsX + statsW + 10, y, saveW, height, "Salvar", clinicPresetStartSave, false, !save.installed.length);
+}
+function drawImplantPresetOverlays(panelX, controlY, controlH, statsX, statsW) {
+  if (game.implantDropdown && game.implantNameDraft == null) {
+    const presets = save.implantPresets || [];
+    const compact = game.menu === "pack";
+    const x = panelX, y = controlY + controlH + 8, w = compact ? 276 : 427;
+    const step = compact ? 24 : 28, h = compact ? 61 + Math.max(1, presets.length) * step : 100 + presets.length * step;
+    const actionW = (w - 28) / 2;
+    regClick(0, 0, W, H, () => { game.implantDropdown = false; });
+    ctx.fillStyle = "#10130e"; rr(x, y, w, h, 8); ctx.fill();
+    ctx.strokeStyle = "#a89044"; ctx.lineWidth = 1.5; ctx.stroke();
+    txt(compact ? "Esquemas salvos" : "ESQUEMAS SALVOS · selecionar para equipar", x + 12, y + (compact ? 17 : 21), compact ? 11 : 13, "#f3dc93", "left", true);
+    if (!presets.length) txt("Nenhum esquema salvo ainda.", x + 12, y + (compact ? 40 : 54), compact ? 11 : 13, "#b7b1a0");
+    presets.forEach((preset, i) => {
+      const py = y + (compact ? 23 : 31) + i * step, isSelected = preset.name === game.implantPresetSelected;
+      btn(x + 10, py, w - 20, step - 3,
+        (isSelected ? "✓ " : "") + preset.name + " · " + preset.slots.length + " implantes",
+        () => {
+          game.implantPresetSelected = preset.name;
+          game.implantDropdown = false;
+          if (canSwapImplants()) implantPresetApply(preset.name);
+          else toast("Esquema selecionado para consulta. Equipe-o na base.");
+        }, isSelected);
+    });
+    const actionY = y + (compact ? 28 + Math.max(1, presets.length) * step : 33 + presets.length * step);
+    btn(x + 10, actionY, actionW, compact ? 25 : 30, compact ? "Salvar atual" : "Salvar esquema atual", clinicPresetStartSave, true, !save.installed.length);
+    btn(x + 18 + actionW, actionY, actionW, compact ? 25 : 30, compact ? "Excluir" : "Excluir selecionado", () => {
+      if (game.implantPresetSelected && presets.some(p => p.name === game.implantPresetSelected)) {
+        game.implantPresetDelete = game.implantPresetSelected;
+        game.implantDropdown = false;
+      } else toast("Selecione um esquema salvo para excluir.");
+    }, false, !game.implantPresetSelected);
+    if (!compact) txt("Um esquema utiliza apenas implantes já possuídos.", x + 11, actionY + 53, 11, "#bbb399");
+  }
+
+  const overB = mouse.x >= statsX && mouse.x <= statsX + statsW && mouse.y >= controlY && mouse.y <= controlY + controlH;
+  if ((overB || game.implantShowStats) &&
+      !game.implantDropdown && game.implantNameDraft == null &&
+      !game.implantPresetDelete && !game.implantConfirm && !allocOpen()) {
+    const preset = (save.implantPresets || []).find(p => p.name === game.implantPresetSelected);
+    const { totals, flags, count } = implantPresetTotals(preset);
+    const stats = Object.entries(totals).filter(([, amount]) => amount !== 0);
+    const compact = game.menu === "pack";
+    const columns = compact ? 1 : 2;
+    const rows = Math.max(1, Math.ceil(stats.length / columns));
+    const px = panelX, py = controlY + controlH + 6, pw = compact ? 240 : 450;
+    const step = compact ? 15 : 19, first = compact ? 48 : 67;
+    const columnWidth = (pw - 30) / columns;
+    const ph = first + (rows - 1) * step + (flags.length ? 34 : 20);
+    ctx.fillStyle = "rgba(10,15,10,0.97)"; rr(px, py, pw, ph, 9); ctx.fill();
+    ctx.strokeStyle = "#88b369"; ctx.lineWidth = 1.5; ctx.stroke();
+    txt("B · SOMA DOS BÔNUS", px + 15, py + (compact ? 17 : 23), compact ? 13 : 16, "#ccedac", "left", true);
+    txt((preset ? preset.name : "Implantes equipados") + " · " + count + " implantes",
+      px + 15, py + (compact ? 32 : 44), 12, "#dfddca", "left", false, pw - 30);
+    if (!stats.length) txt("Nenhum bônus ativo neste esquema.", px + 16, py + first, 11, "#bcb8a0");
+    stats.forEach(([key, amount], i) => {
+      const col = Math.floor(i / Math.max(1, rows)), row = i % Math.max(1, rows);
+      const x = px + 15 + col * columnWidth, y = py + first + row * step;
+      const val = (amount > 0 ? "+" : "") + amount + "%";
+      txt(FX_LABEL[key] || key, x, y, compact ? 10 : 11, "#c5c6b7", "left", false, columnWidth - 41);
+      txt(val, x + columnWidth - 8, y, compact ? 10 : 12, amount >= 0 ? "#89d98d" : "#f18a83", "right", true, 36);
+    });
+    if (flags.length) txt("Efeitos especiais: " + flags.join(", "), px + 15,
+      py + ph - 18, 11, "#f0d58e", "left", false, pw - 30);
+  }
+
+  if (game.implantNameDraft != null) {
+    ctx.fillStyle = "rgba(0,0,0,0.88)"; ctx.fillRect(0, 0, W, H);
+    regClick(0, 0, W, H, () => {});
+    ctx.fillStyle = "#22261b"; rr(215, 200, 530, 206, 10); ctx.fill();
+    ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 2; ctx.stroke();
+    txt("Salvar esquema de implantes", W / 2, 237, 21, "#ffe5a3", "center", true);
+    txt("Exemplo: Loot, Dano, Velocidade, Boss...", W / 2, 263, 13, "#bdb89e", "center");
+    ctx.fillStyle = "#111510"; ctx.fillRect(264, 279, 432, 38);
+    ctx.strokeStyle = "#9a8d52"; ctx.lineWidth = 1; ctx.strokeRect(264, 279, 432, 38);
+    txt(game.implantNameDraft + (Math.floor(performance.now() / 400) % 2 ? "|" : ""),
+      277, 305, 17, "#f5f2dc", "left", true, 402);
+    txt("Ao salvar com o mesmo nome, o esquema anterior será atualizado.", W / 2, 339, 12, "#b3ae96", "center");
+    btn(286, 354, 177, 38, "Salvar (Enter)", () => {
+      const name = game.implantNameDraft.trim();
+      game.implantNameDraft = null; if (name) implantPresetSave(name);
+    }, true, !game.implantNameDraft.trim());
+    btn(496, 354, 177, 38, "Cancelar (Esc)", () => { game.implantNameDraft = null; });
+  }
+
+  if (game.implantPresetDelete) {
+    const name = game.implantPresetDelete;
+    ctx.fillStyle = "rgba(0,0,0,0.88)"; ctx.fillRect(0, 0, W, H);
+    regClick(0, 0, W, H, () => {});
+    ctx.fillStyle = "#22261b"; rr(220, 208, 520, 176, 10); ctx.fill();
+    ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 2; ctx.stroke();
+    txt("Excluir o esquema " + name + "?", W / 2, 251, 21, "#f9d3a0", "center", true, 500);
+    txt("Isso não apaga nem desmonta seus implantes.", W / 2, 289, 13, "#c9c4ad", "center");
+    btn(290, 318, 179, 40, "Excluir (Enter)", clinicPresetConfirmDelete, true);
+    btn(497, 318, 179, 40, "Cancelar", () => { game.implantPresetDelete = null; });
+  }
+
+}
+function selectClinicTab(tab) {
+  game.tab = tab;
+  game.cur = 0;
+  game.oscroll = 0;
+  game.implantDropdown = false;
+  game.implantShowStats = false;
+  game.collectionPurchase = null;
+}
 function drawClinic() {
   const unlocked = implantUnlockedSlots(player.level);
-  const editing = game.tab === 0;
-  menuFrame("Implantes", `Nível ${player.level} · ${unlocked} espaços liberados de 14 · 225–415 bloqueados · Guardados na mochila: ${player.bag.length}`);
-  btn(40, 85, 194, 32, editing ? "Minha mochila" : "Ver meus implantes", () => {
-    game.tab = 0; game.cur = 0; game.implantDropdown = false;
-  }, editing);
-  btn(246, 85, 232, 32, editing ? "Loja de implantes (Tab)" : "Loja de implantes", () => {
-    game.tab = 1; game.cur = 0; game.implantDropdown = false;
-  }, !editing);
+  const editing = game.tab === 0, collection = game.tab === 2;
+  menuFrame(collection ? "Coleção de Implantes" : "Implantes", collection ? "Clínica"
+    : `Nível ${player.level} · ${unlocked} espaços liberados de 14 · 225–415 bloqueados · Guardados na mochila: ${player.bag.length}`);
+  const tabY = collection ? 78 : 85;
+  btn(40, tabY, 135, 29, "Minha mochila", () => selectClinicTab(0), editing);
+  btn(185, tabY, 174, 29, "Loja de implantes", () => selectClinicTab(1), game.tab === 1);
+  btn(369, tabY, 111, 29, "Coleção", () => selectClinicTab(2), collection);
+  if (collection) {
+    drawCollection(true);
+    hint("Tab troca de aba · Roda do mouse ou W/S rolam · Esc fecha");
+    return;
+  }
   if (editing) {
-    const presets = save.implantPresets || [];
-    const selectedName = presets.some(p => p.name === game.implantPresetSelected)
-      ? game.implantPresetSelected : "Atual";
-    btn(501, 85, 271, 32, "Implantes: " + selectedName.slice(0, 18) + " ▾",
-      () => { game.implantDropdown = !game.implantDropdown; game.implantShowStats = false; }, true);
-    const onB = mouse.x >= 782 && mouse.x <= 815 && mouse.y >= 85 && mouse.y <= 117;
-    btn(782, 85, 33, 32, "B", () => { game.implantShowStats = !game.implantShowStats; }, onB || !!game.implantShowStats);
-    btn(825, 85, 99, 32, "Salvar", clinicPresetStartSave, false, !save.installed.length);
+    drawImplantPresetControls(501, 85, 271, 33, 99, 32);
     txt("MOCHILA · Enter para instalar", 42, 135, 12, "#bcb8a0", "left", true);
     txt(`EQUIPADOS ${save.installed.length}/${unlocked}  ·  Slots 225+ indisponíveis`, 512, 135, 12, "#bcb8a0", "left", true);
 
@@ -2029,89 +2152,7 @@ function drawClinic() {
   drawAllocPanel();
 
   // Menu suspenso sobre os slots: o clique aplica o esquema salvo imediatamente.
-  if (editing && game.implantDropdown && game.implantNameDraft == null) {
-    const presets = save.implantPresets || [];
-    const x = 498, y = 125, w = 427, h = 100 + presets.length * 28;
-    regClick(0, 0, W, H, () => { game.implantDropdown = false; });
-    ctx.fillStyle = "#10130e"; rr(x, y, w, h, 8); ctx.fill();
-    ctx.strokeStyle = "#a89044"; ctx.lineWidth = 1.5; ctx.stroke();
-    txt("ESQUEMAS SALVOS · selecionar para equipar", x + 12, y + 21, 13, "#f3dc93", "left", true);
-    if (!presets.length) txt("Nenhum esquema salvo ainda.", x + 12, y + 54, 13, "#b7b1a0");
-    presets.forEach((preset, i) => {
-      const py = y + 31 + i * 28, isSelected = preset.name === game.implantPresetSelected;
-      btn(x + 10, py, w - 20, 25,
-        (isSelected ? "✓ " : "") + preset.name + " · " + preset.slots.length + " implantes",
-        () => { implantPresetApply(preset.name); }, isSelected);
-    });
-    const actionY = y + 33 + presets.length * 28;
-    btn(x + 10, actionY, 204, 30, "Salvar esquema atual", clinicPresetStartSave, true, !save.installed.length);
-    btn(x + 225, actionY, 192, 30, "Excluir selecionado", () => {
-      if (game.implantPresetSelected && presets.some(p => p.name === game.implantPresetSelected)) {
-        game.implantPresetDelete = game.implantPresetSelected;
-        game.implantDropdown = false;
-      } else toast("Selecione um esquema salvo para excluir.");
-    }, false, !game.implantPresetSelected);
-    txt("Um esquema utiliza apenas implantes já possuídos.", x + 11, actionY + 53, 11, "#bbb399");
-  }
-
-  const overB = mouse.x >= 782 && mouse.x <= 815 && mouse.y >= 85 && mouse.y <= 117;
-  if (editing && (overB || game.implantShowStats) &&
-      !game.implantDropdown && game.implantNameDraft == null &&
-      !game.implantPresetDelete && !game.implantConfirm && !allocOpen()) {
-    const preset = (save.implantPresets || []).find(p => p.name === game.implantPresetSelected);
-    const { totals, flags, count } = implantPresetTotals(preset);
-    const stats = Object.entries(totals).filter(([, amount]) => amount !== 0);
-    const rows = Math.ceil(stats.length / 2);
-    const px = 487, py = 123, pw = 450, ph = Math.min(435, Math.max(180, 83 + rows * 19));
-    ctx.fillStyle = "rgba(10,15,10,0.97)"; rr(px, py, pw, ph, 9); ctx.fill();
-    ctx.strokeStyle = "#88b369"; ctx.lineWidth = 1.5; ctx.stroke();
-    txt("B · SOMA DOS BÔNUS", px + 15, py + 23, 16, "#ccedac", "left", true);
-    txt((preset ? preset.name : "Implantes equipados") + " · " + count + " implantes",
-      px + 15, py + 44, 12, "#dfddca", "left", false, pw - 30);
-    if (!stats.length) txt("Nenhum bônus ativo neste esquema.", px + 16, py + 81, 13, "#bcb8a0");
-    stats.forEach(([key, amount], i) => {
-      const col = Math.floor(i / Math.max(1, rows)), row = i % Math.max(1, rows);
-      const x = px + 15 + col * 220, y = py + 67 + row * 19;
-      const val = (amount > 0 ? "+" : "") + amount + "%";
-      txt((FX_LABEL[key] || key).slice(0, 23), x, y, 11, "#c5c6b7", "left", false, 160);
-      txt(val, x + 202, y, 12, amount >= 0 ? "#89d98d" : "#f18a83", "right", true, 60);
-    });
-    if (flags.length) txt("Efeitos especiais: " + flags.join(", "), px + 15,
-      Math.min(py + ph - 16, py + 76 + rows * 19), 11, "#f0d58e", "left", false, pw - 30);
-    txt("Somente bônus dos implantes; não inclui o evento nem profissão.",
-      px + 15, py + ph - 8, 10, "#97a68a", "left");
-  }
-
-  if (game.implantNameDraft != null) {
-    ctx.fillStyle = "rgba(0,0,0,0.88)"; ctx.fillRect(0, 0, W, H);
-    regClick(0, 0, W, H, () => {});
-    ctx.fillStyle = "#22261b"; rr(215, 200, 530, 206, 10); ctx.fill();
-    ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 2; ctx.stroke();
-    txt("Salvar esquema de implantes", W / 2, 237, 21, "#ffe5a3", "center", true);
-    txt("Exemplo: Loot, Dano, Velocidade, Boss...", W / 2, 263, 13, "#bdb89e", "center");
-    ctx.fillStyle = "#111510"; ctx.fillRect(264, 279, 432, 38);
-    ctx.strokeStyle = "#9a8d52"; ctx.lineWidth = 1; ctx.strokeRect(264, 279, 432, 38);
-    txt(game.implantNameDraft + (Math.floor(performance.now() / 400) % 2 ? "|" : ""),
-      277, 305, 17, "#f5f2dc", "left", true, 402);
-    txt("Ao salvar com o mesmo nome, o esquema anterior será atualizado.", W / 2, 339, 12, "#b3ae96", "center");
-    btn(286, 354, 177, 38, "Salvar (Enter)", () => {
-      const name = game.implantNameDraft.trim();
-      game.implantNameDraft = null; if (name) implantPresetSave(name);
-    }, true, !game.implantNameDraft.trim());
-    btn(496, 354, 177, 38, "Cancelar (Esc)", () => { game.implantNameDraft = null; });
-  }
-
-  if (game.implantPresetDelete) {
-    const name = game.implantPresetDelete;
-    ctx.fillStyle = "rgba(0,0,0,0.88)"; ctx.fillRect(0, 0, W, H);
-    regClick(0, 0, W, H, () => {});
-    ctx.fillStyle = "#22261b"; rr(220, 208, 520, 176, 10); ctx.fill();
-    ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 2; ctx.stroke();
-    txt("Excluir o esquema " + name + "?", W / 2, 251, 21, "#f9d3a0", "center", true, 500);
-    txt("Isso não apaga nem desmonta seus implantes.", W / 2, 289, 13, "#c9c4ad", "center");
-    btn(290, 318, 179, 40, "Excluir (Enter)", clinicPresetConfirmDelete, true);
-    btn(497, 318, 179, 40, "Cancelar", () => { game.implantPresetDelete = null; });
-  }
+  if (editing) drawImplantPresetOverlays(487, 85, 32, 782, 33);
 
   // Confirmação de venda/descarte preexistente, preservada.
   if (game.implantConfirm) {
@@ -2365,6 +2406,7 @@ function drawMapAsk() {
   }
 }
 function admTeleportCell(cx, cy) {
+  if (collectionBlocksTeleport()) return;
   if (!canUseAdmin()) return;
   const c = cellAt(cx, cy);
   if (!c) { toast("Essa área não tem passagem"); return; }
@@ -2376,6 +2418,7 @@ function admTeleportCell(cx, cy) {
   });
 }
 function admTeleportPlayer(p) {
+  if (collectionBlocksTeleport()) return;
   if (!canUseAdmin()) return;
   const c = cellAt(p.cx, p.cy);
   if (!c) { toast("Não foi possível achar a área do jogador"); return; }

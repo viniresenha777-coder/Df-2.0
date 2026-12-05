@@ -1146,6 +1146,7 @@ function killZombie(z, passWeapon) {
   }
   if (canCredit) {
     game.kills++;
+    collectionCountKill(z);
     killBounty(z); // dinheiro por abate, conforme a região
     const kw = curW();
     stat("kills");
