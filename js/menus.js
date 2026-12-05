@@ -2175,16 +2175,18 @@ function drawClinic() {
 
 function drawTravel() {
   menuFrame("Rádio · viagem rápida", "Um motorista leva você entre postos já descobertos. Paga com o dinheiro da mochila.");
+  const listTop = 90, rowStep = 58, rowHeight = 52;
   OUTPOSTS.forEach((o, i) => {
-    const y = 90 + i * 58, here = game.inside && game.inside.outpost === o.id, known = save.outposts[o.id], cl = opCell(o.id), RG = REGIONS[cl.tier];
-    rowBox(180, y, 600, 52, game.cur === i, here ? "#6fae4f" : null);
-    rowClick(180, y, 600, 52, game.cur === i, () => { game.cur = i; }, () => travelTo(o.id));
+    const y = listTop + i * rowStep, here = game.inside && game.inside.outpost === o.id, known = save.outposts[o.id], cl = opCell(o.id), RG = REGIONS[cl.tier];
+    rowBox(180, y, 600, rowHeight, game.cur === i, here ? "#6fae4f" : null);
+    rowClick(180, y, 600, rowHeight, game.cur === i, () => { game.cur = i; }, () => travelTo(o.id));
     txt(known ? o.name : "??? (não descoberta)", 200, y + 22, 17, known ? "#e5e0c8" : "#6d6a58", "left", true);
     txt(`Área ${cl.code} · ${RG.name} · ${RG.diff}`, 200, y + 41, 13, RG.color === "#2a2a2e" ? "#9a9aa0" : RG.color);
     const price = travelCost(o.id);
     txt(here ? "você está aqui" : known ? bankMoney(price) : "explore para achar", 764, y + 32, 16, here ? "#6fae4f" : known ? (game.money >= price ? "#ffd96a" : "#c0392b") : "#6d6a58", "right", true);
   });
-  txt("Dica: as bases aparecem como ⌂ no mapa (N). Descubra entrando nelas.", W / 2, 470, 14, "#a9a58f", "center");
+  const listBottom = listTop + (OUTPOSTS.length - 1) * rowStep + rowHeight;
+  txt("Dica: as bases aparecem como ⌂ no mapa (N). Descubra entrando nelas.", W / 2, listBottom + 27, 14, "#a9a58f", "center");
   hint("W/S escolhe · Enter viaja · E ou Esc fecha");
 }
 
