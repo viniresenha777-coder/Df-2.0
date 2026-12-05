@@ -206,10 +206,19 @@ function drawNatalWeaponIcon(x,y,width,height){
   }
   ctx.restore();
 }
+let natalEquippedSlotArt=false;
+const originalNatalInvIcon=invIcon;
+invIcon=function(entry,x,y,w,h){
+  const old=natalEquippedSlotArt;
+  natalEquippedSlotArt=entry.area==="wslot" && entry.item?.id===natalFlamer.id;
+  try{return originalNatalInvIcon(entry,x,y,w,h);}
+  finally{natalEquippedSlotArt=old;}
+};
 const originalNatalWeaponSide = drawWeaponSide;
 drawWeaponSide = function(w,x,y,s) {
   if(w !== natalFlamer || !natalFlamerArt.naturalWidth) return originalNatalWeaponSide(w,x,y,s);
-  drawNatalWeaponIcon(x,y,118*s,63*s);
+  if(natalEquippedSlotArt) drawNatalWeaponIcon(x,y-2,78,39);
+  else drawNatalWeaponIcon(x,y,118*s,63*s);
 };
 const originalNatalHudWeapon=drawHudWeapon;
 drawHudWeapon=function(w,x,y){
