@@ -1306,7 +1306,7 @@ function updateBullets(dt, k) {
         break;
       }
       for (const z of list) {
-        if (!bulletTouchesZombie(b, z, zProjectileHits, fromX, fromY)) continue;
+        if (!(b.fx?.id === 'lancachamas_natalino' ? natalFlameTouches(b, z, fromX, fromY) : bulletTouchesZombie(b, z, zProjectileHits, fromX, fromY))) continue;
         if (b.grenade) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg); break; }
         const enhanced = b.fx?.enhancedKnockback;
         const first = !enhanced || !b.shotTargets.has(z);

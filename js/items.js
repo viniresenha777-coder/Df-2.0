@@ -160,7 +160,7 @@ WLIST.push({
 
       const originalFlamer = WLIST.find(w => w.id === "lancachamas");
       WLIST.push({ ...originalFlamer, id:"lancachamas_natalino", name:"Lança-chamas Natalino",
-        short:"Natalino", dmg:20, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
+        short:"Natalino", dmg:50, mag:200, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
       const WDEF = {};
     
 WLIST.forEach((d) => {

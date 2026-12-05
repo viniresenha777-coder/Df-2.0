@@ -24,11 +24,7 @@ let natalDirectionalMarkers = null;
 fetch("img/weapons/lancachamas_natalino/cano-natal-marcadores.json").then(response=>response.ok ? response.json() : null)
   .then(markers=>{ if (markers?.length === 8) natalDirectionalMarkers=markers; })
   .catch(()=>{});
-function natalFixedTrigger(pose) {
-  const [x,y]=SPRITE_POSES[pose][player.sRow | 0][1].hr;
-  const origin=spriteOrigin(), scale=PSHEET.size/PSHEET.cell;
-  return {x:origin.x+x*scale,y:origin.y+y*scale};
-}
+function natalTrigger(pose) { return posePt("hr",pose); }
 function natalDirectionalFit(pose) {
   const torsoHeading = twistBaseAngle(pose, player.sRow | 0, 1);
   const row = torsoHeading == null ? player.sRow | 0 : sheetRow(Math.cos(torsoHeading),Math.sin(torsoHeading));
@@ -36,7 +32,9 @@ function natalDirectionalFit(pose) {
   const image = natalDirectionalWeapon[row];
   if (!marks || !image?.naturalWidth) return null;
   const [grip,tip,foregrip,barrelBase]=marks;
-  const trigger=natalFixedTrigger(pose), scale=foregrip ? .132 : .145;
+  const hand=natalTrigger(pose), scale=foregrip ? .132 : .145;
+  const forward=torsoHeading ?? player.angle;
+  const trigger={x:hand.x+4.5*Math.cos(forward),y:hand.y+4.5*Math.sin(forward)};
   const axis=barrelBase || grip;
   const angle=torsoHeading == null ? 0 : torsoHeading-Math.atan2(tip[1]-axis[1],tip[0]-axis[0]);
   const x=-grip[0]*scale, y=-grip[1]*scale-(foregrip ? 0.8 : 0);
@@ -62,7 +60,7 @@ function drawNatalDirectional(fit) {
   ctx.restore();
 }
 function natalFlamerGrip(pose) {
-  const trigger = natalFixedTrigger(pose);
+  const trigger = natalTrigger(pose);
   const {gripX,gripY,supportX,supportY,muzzleX,muzzleY} = natalGripArt;
   const heading = twistBaseAngle(pose,player.sRow | 0,1) ?? player.angle;
   const side = Math.cos(heading) < 0 ? -1 : 1;
@@ -124,14 +122,14 @@ function drawNatalHeldSparkles(fit){
   ctx.save();
   ctx.globalCompositeOperation="lighter";
   ctx.shadowColor="#ffc065";
-  ctx.shadowBlur=4;
-  for(let i=0;i<10;i++){
+  ctx.shadowBlur=2.5;
+  for(let i=0;i<8;i++){
     const age=(time/1320+i*.173)%1;
     const fraction=.15+(i%5)*.155;
     const x=fit.trigger.x+(fit.muzzle.x-fit.trigger.x)*fraction+Math.sin(age*4+i)*2.2;
-    const y=fit.trigger.y+(fit.muzzle.y-fit.trigger.y)*fraction-3-age*(23+i%3*5);
-    const size=(1+i%3*.65)*(1-.42*age);
-    ctx.globalAlpha=.88*Math.sin(age*Math.PI);
+    const y=fit.trigger.y+(fit.muzzle.y-fit.trigger.y)*fraction-3-age*(21+i%3*4);
+    const size=(.85+i%3*.52)*(1-.42*age);
+    ctx.globalAlpha=.68*Math.sin(age*Math.PI);
     ctx.fillStyle=i%3===0?"#fff5d5":"#ffca75";
     ctx.beginPath();
     ctx.moveTo(x,y-size*1.45);ctx.lineTo(x+size*.30,y-size*.29);
@@ -149,17 +147,12 @@ drawPlayerSprite = function() {
   const pose = weaponSpritePose(natalFlamer);
   const info = SPRITE_POSES[pose][player.sRow | 0][spriteFrame()];
   const fixed = natalDirectionalFit(pose);
-  if (fixed) drawNatalHeldSparkles(fixed);
-  if (!info.bh) return drawn;
   if (fixed) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(fixed.muzzle.x,fixed.muzzle.y,6,0,Math.PI*2);
-    ctx.clip();
-    drawNatalDirectional(fixed);
-    ctx.restore();
+    if (info.bh) drawNatalDirectional(fixed);
+    drawNatalHeldSparkles(fixed);
     return drawn;
   }
+  if (!info.bh) return drawn;
   const {trigger,scale,angle,flip}=natalFlamerGrip(pose);
   const {left,top,width,height,gripX,gripY}=natalGripArt;
   // Nas poses em que o tronco cobre a empunhadura, redesenha a frente do cano.
@@ -357,6 +350,18 @@ function fillNatalFlame(length,width,time,phase,gradient) {
   ctx.fillStyle=gradient;
   ctx.fill();
 }
+function natalFlameTouches(b,z,fromX,fromY){
+  if(z.hp<=0 || b.hit.includes(z)) return false;
+  if(zProjectileHits(z,b.x,b.y,8,fromX,fromY)) return true;
+  const progress=Math.max(0,Math.min(1,1-b.life/b.max));
+  const widening=Math.max(0,(progress-.32)/.68);
+  const padding=8+18*Math.sin(widening*Math.PI/2);
+  if(padding<=8 || !zProjectileHits(z,b.x,b.y,padding,fromX,fromY)) return false;
+  const center=zCenter(z);
+  const dx=b.x-fromX,dy=b.y-fromY,lengthSquared=dx*dx+dy*dy;
+  const closest=lengthSquared>0 ? clamp(((center.x-fromX)*dx+(center.y-fromY)*dy)/lengthSquared,0,1) : 0;
+  return muzzlePathClear(fromX+dx*closest,fromY+dy*closest,center.x,center.y);
+}
 function drawNatalJet(){
   const jet=natalJetState();
   if(!jet) return;
@@ -368,7 +373,7 @@ function drawNatalJet(){
   ctx.scale(1,.72);
   const lightRadius=length*.25+24;
   ctx.globalAlpha=jet.opacity;
-  for (const [fraction, strength] of [[.11,.045],[.28,.18],[.49,.47],[.67,.31],[.85,.13],[1,.04]]) {
+  for (const [fraction, strength] of [[.11,.025],[.28,.085],[.49,.22],[.67,.15],[.85,.065],[1,.02]]) {
     const center=length*fraction;
     const radius = lightRadius * (.65 + .35 * Math.sin(fraction * Math.PI));
     const light=ctx.createRadialGradient(center,0,0,center,0,radius);
@@ -386,21 +391,21 @@ function drawNatalJet(){
   edge.addColorStop(.3,"rgba(255,193,86,.53)");
   edge.addColorStop(.75,"rgba(255,148,44,.30)");
   edge.addColorStop(1,"rgba(255,121,36,0)");
-  fillNatalFlame(length,14,time,1.2,edge);
+  fillNatalFlame(length,22,time,1.2,edge);
   const core=ctx.createLinearGradient(0,0,length,0);
-  core.addColorStop(0,"rgba(255,255,255,.98)");
-  core.addColorStop(.32,"rgba(255,253,237,.86)");
-  core.addColorStop(.74,"rgba(255,233,186,.41)");
+  core.addColorStop(0,"rgba(255,252,233,.86)");
+  core.addColorStop(.32,"rgba(255,249,222,.64)");
+  core.addColorStop(.74,"rgba(255,228,182,.31)");
   core.addColorStop(1,"rgba(255,195,95,0)");
-  fillNatalFlame(length,7,time,0,core);
+  fillNatalFlame(length,11,time,0,core);
   const count=natalFlameFrames.length;
   for(let i=0;i<10&&count;i++){
     const u=i/10;
     const image=natalFlameFrames[(Math.floor(game.time/48)+i*2)%count];
     const size=32+u*43;
-    const drift=u*8*Math.sin(time*3+i*1.7);
-    ctx.globalAlpha=jet.opacity*(.56-u*.22);
-    ctx.drawImage(image,0,75,image.width,240,length*u-3,drift-size*.36,size,size*.72);
+    const drift=u*13*Math.sin(time*3+i*1.7);
+    ctx.globalAlpha=jet.opacity*(.48-u*.22);
+    ctx.drawImage(image,0,75,image.width,240,length*u-3,drift-size*.46,size,size*.92);
   }
   ctx.restore();
 }
