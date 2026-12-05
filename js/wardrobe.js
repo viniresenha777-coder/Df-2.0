@@ -91,7 +91,9 @@ const IMPORTED_CLOTHING = [W3D("cape_hood", "cape", "cape_hood", "Capa com capuz
   W3D("cl_pants_corrupted", "pants", "cl_pants_corrupted_conjunto", "Calça Corrupted", "Corrupted"),
   W3D("cl_pants_baked", "pants", "cl_pants_baked", "Calça Baked", "Baked"),
   // calça cargo masculina (CC-BY, Alexander Kurmanin): encaixada à mão no Roger e presa ao esqueleto
-  W3D("cl_pants_cargo", "pants", "cl_pants_cargo", "Calça Cargo", "Cargo")];
+  W3D("cl_pants_cargo", "pants", "cl_pants_cargo", "Calça Cargo", "Cargo"),
+  // Capa Natalina (Especial): camadas img/gear/capa_natalina_<pose>.png, ícone img/clothing/capa_natalina.png
+  { ...W3D("capa_natalina", "cape", "capa_natalina", "Capa Natalina", "Natalina"), rarity: { name: "Especial", color: "#ff574a" }, special: true, endurancePct: 5, zombieStunChance: 0.05 }];
 // Capa e máscaras: compradas na Loja de Créditos (o resto das roupas o personagem já tem desde o início)
 const CREDIT_CLOTHING = { cape_hood: 400, mask_vendetta: 400, mask_hope: 400, [HANNYA_ID]: 5000 };
 function creditClothingPrice(id, blackCard = game.hannyaBlackCard) {
@@ -117,6 +119,8 @@ async function refreshHannyaPrice() {
 }
 function clothingOwned(id) {
   if (CLOTHING_BY_ID[id]?.kind === "pack") return !!save.clothesOwned?.[id] || save.clothing?.pack === id || fmStashStoredClothing(id);
+  // Capa Natalina: só aparece para quem recebeu o item (conta de teste), não entra na Loja
+  if (id === "capa_natalina") return save.clothesOwned?.[id] === true;
   return CREDIT_CLOTHING[id]
     ? save.clothesOwned?.[id] === true : save.clothesOwned?.[id] !== false;
 }
@@ -163,6 +167,10 @@ for (const item of IMPORTED_CLOTHING) {
   CLOTHING_BY_ID[item.id] = item;
 }
 function clothingBonusRows(item) {
+  if (item?.id === "capa_natalina") return [
+    ["+5% Endurance", "#8bed92"],
+    ["5% de chance de atordoar zumbis", "#8bed92"],
+  ];
   if (item?.id === HANNYA_ID) return [
     [`+${item.hpPoints} pontos de vida máxima`, "#8bed92"],
     [`+${item.lootSpots}% spots de saque`, "#8bed92"],

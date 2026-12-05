@@ -413,7 +413,7 @@ function equipClothing(item) {
     save.passBackpackEquipped = exemplar;
   }
   save.clothing[item.kind] = item.id;
-  if (item.kind === "mask") recalcImplants();
+  if (item.kind === "mask" || item.kind === "cape") recalcImplants();
   persist();
   toast(item.name + " equipada");
 }
@@ -425,7 +425,7 @@ function unequipClothing(kind) {
     save.passBackpackEquipped = null;
   } else if (packUsed() >= packCapacity()) { toast("Inventário e mochila cheios."); return; }
   save.clothing[kind] = null;
-  if (kind === "mask") recalcImplants();
+  if (kind === "mask" || kind === "cape") recalcImplants();
   persist();
   toast(CLOTHING_LABELS[kind] + " retirada");
 }

@@ -389,11 +389,13 @@ function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = nul
   });
   if (blocked && !quiet && !fx?.armorPenetration && Math.random() < 0.3)
     game.floats.push({ x: z.x, y: z.y - z.r - 10, text: "BLOQUEADO", t: 600 });
+  const capeStunChance = clothingGet("cape")?.zombieStunChance || 0;
+  const capeStun = d > 0 && !isBossXpTarget(z) && capeStunChance > 0 && Math.random() < capeStunChance ? 900 : 0;
   // Em um setor compartilhado, só o líder altera a vida dos zumbis.
   // Os tiros de outros jogadores são encaminhados ao líder via Broadcast.
   if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) {
     if (!isBossXpTarget(z)) xpForDamage(z, d);
-    fmWorld.reportHit(z, d, ang, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0, knockback);
+    fmWorld.reportHit(z, d, ang, Math.max(capeStun, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0), knockback);
     z.flash = 90;
     if (!quiet) {
       game.floats.push({ x: z.x, y: z.y - z.r, text: fx?.thunder ? `${Math.round(d)}!` : Math.round(d).toString(), t: 700, crit: !!fx?.thunder && crit, thunderCrit });
@@ -410,6 +412,7 @@ function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = nul
   if (z.type === "alce_natal") rememberReindeer(z);
   if (z.capatazSlot) rememberCapataz(z);
   if (player.fx.leech) player.hp = Math.min(player.maxHp, player.hp + Math.min(player.maxHp * 0.05, d * player.fx.leech / 100));
+  if (capeStun && z.hp > 0) z.stun = Math.max(z.stun || 0, capeStun);
   if (fx && z.hp > 0) {
     if (fx.burn) { z.burn = 3000; z.burnDps = fx.burn * (1 + player.fx.firepower / 100); }
     if (fx.bleed && Math.random() < fx.bleed) { z.bleed = 4000; z.bleedDps = Math.max(z.bleedDps || 0, d * 0.15); }

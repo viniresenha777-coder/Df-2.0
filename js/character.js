@@ -167,7 +167,7 @@ function recalcImplants() {
   const vest = save.vest >= 0 ? vestDefinition(save.vest) : null;
   // Endurance vale a mesma quantidade em HP. Colete e implantes acrescentam
   // pontos de vida até o limite absoluto de 200, sem bônus automático por nível.
-  player.maxHp = characterMaxHp(player.attrs.endurance, all.vigor, vest, mask?.hpPoints);
+  player.maxHp = characterMaxHp(A("endurance"), all.vigor, vest, mask?.hpPoints);
   player.hp = Math.min(player.hp, player.maxHp);
   lastStandTick();
 }
@@ -294,7 +294,10 @@ function xpNeed(level) {
   else percent = 70 + (level - 10) * 3;
   return Math.round(base * percent / 100);
 }
-function A(id) { return player.attrs[id]; }
+function A(id) {
+  const value = player.attrs[id];
+  return id === "endurance" ? value * (1 + (clothingGet("cape")?.endurancePct || 0) / 100) : value;
+}
 // Vest and implant protection stack additively; attribute armor remains a separate layer.
 function vestArmorProtection(vest = vestDefinition(save.vest)) {
   return vest ? Math.min(vest.armorCap ?? .95, (vest.armor + vestUpgrade().armor) / 100) : 0;

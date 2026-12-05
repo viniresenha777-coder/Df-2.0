@@ -477,7 +477,7 @@ function spotLootPrepared(spot, interior = null) {
   if (spot.bossEncounter) {
     if (!bossLootEncounterValid(spot.bossEncounter)) return [];
     const remaining = save.bossLootClaims[spot.bossEncounter];
-    if (remaining) return replaceRetiredLootWeapons(remaining).slice(0, 1);
+    if (remaining) return replaceRetiredLootWeapons(remaining).slice(0, remaining.some(item => item.id === "fecho_dourado") ? 2 : 1);
   }
   const now = game.time || 0;
   const bossDrop = spot.table === "boss" || spot.table === "alce_natal";
@@ -506,7 +506,12 @@ function spotLootPrepared(spot, interior = null) {
         if (dz) found.push(dz);
         if (token) found.push(token);
       }
-      if (commonLootFound) addBrasaIgnitionLoot(found, spot.table, zone);
+      if (commonLootFound) {
+        addBrasaIgnitionLoot(found, spot.table, zone);
+        const region = regionOf(zone);
+        if (isRegularLoot(spot.table) && spot.table !== "airdrop" && (region === 2 || region === 3 || region === 4) && Math.random() < 0.20)
+          found.push({ type: "mat", id: "retalho_veludo", amt: 1 });
+      }
     }
     spot.preparedLoot = found;
     spot.preparedAt = now;
@@ -541,12 +546,18 @@ function applyWeaponLootStreak(spot, found) {
 function openSpot(s) {
   if (s.opened || game.found) return;
   const found = spotLootPrepared(s).slice();
+  const region = regionOf(lootSpotZone(s));
+  const eligibleBoss = s.table === "boss" && ([3, 4, 5, 7].includes(region) || (region === 0 && player.level <= 60));
+  if (eligibleBoss && save.costuraInverno === 2 && !matCount("fecho_dourado") &&
+      !save.bossLootClaims[s.bossEncounter]) {
+    found.unshift({ type: "mat", id: "fecho_dourado", amt: 1 });
+  }
   s.opened = true; s.openedAt = game.time;
   if (s.bossEncounter) {
     if (!bossLootEncounterValid(s.bossEncounter)) { toast("Encontro encerrado."); return; }
     const remaining = save.bossLootClaims[s.bossEncounter];
     if (remaining && !remaining.length) { toast("Você já saqueou este chefe neste ciclo."); return; }
-    if (!remaining || remaining.length > 1) {
+    if (!remaining || (remaining.length > 1 && remaining.some(item => item.id === "fecho_dourado"))) {
       for (const key of Object.keys(save.bossLootClaims)) if (!bossLootEncounterValid(key)) delete save.bossLootClaims[key];
       save.bossLootClaims[s.bossEncounter] = found.slice();
       if (found.length) checkpoint("saque de chefe reservado");

@@ -185,6 +185,9 @@ const MATS = {
     art: "img/mats/blueprint_brasa_fantasma.png", short: "BRASA-FANTASMA",
     description: "Leve uma Peça de Ignição e este blueprint à Oficina para fabricar a Brasa-Fantasma."
   },
+  retalho_veludo: { name: "Retalho de Veludo Vermelho", price: 0, art: "img/mats/retalho_veludo.png" },
+  manto_veludo: { name: "Manto de Veludo", price: 0, art: "img/mats/manto_veludo.png" },
+  fecho_dourado: { name: "Fecho Dourado", price: 0, art: "img/mats/fecho_dourado.png" },
   [BRASA_IGNITION_STAGE.item]: {
     name: "Peça de Ignição", price: 0, art: "img/mats/peca_ignicao.png",
     description: "Material da Operação Brasa-Fantasma, encontrado no loot comum das zonas Laranja e Vermelha."

@@ -399,11 +399,37 @@ function playerGear() {
 // ordem das camadas: calça e botas embaixo de tudo; de frente a capa vai primeiro (fica atrás); de
 // lado/costas o colete vai antes, depois a capa por cima dele e a mochila por cima da capa. Cabeça por último.
 function gearOrder(list, back) {
-  const rank = (id) => id.startsWith("cl_boots") ? -2 : id.startsWith("cl_pants") ? -1 : id.startsWith("cl_jacket") || id.startsWith("cl_moletom") ? -0.5 : id.startsWith("cl_colete") ? -0.25 : id.startsWith("cape") ? (back ? 1 : 0) :
+  const rank = (id) => id.startsWith("cl_boots") ? -2 : id.startsWith("cl_pants") ? -1 : id.startsWith("cl_jacket") || id.startsWith("cl_moletom") ? -0.5 : id.startsWith("cl_colete") ? -0.25 : (id.startsWith("cape") || id.startsWith("capa_natalina")) ? (back ? 1 : 0) :
     id.startsWith("vest") ? (back ? 0 : 1) : id === "pack" || id.startsWith("cl_pack") ? 2 : 3;
   return list.slice().sort((a, b) => rank(a) - rank(b));
 }
+const natalLitAtlases = new WeakMap();
+function natalLitAtlas(image) {
+  if (natalLitAtlases.has(image)) return natalLitAtlases.get(image);
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const g = canvas.getContext("2d", { willReadFrequently: true });
+  g.drawImage(image, 0, 0);
+  const pixels = g.getImageData(0, 0, canvas.width, canvas.height);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    if (!data[i + 3]) continue;
+    const [r, green, b] = [data[i], data[i + 1], data[i + 2]];
+    const white = Math.max(0, Math.min(1, (Math.min(r, green, b) - 145) / 75));
+    const gold = Math.max(0, Math.min(1, (green - b - 18) / 37)) *
+      Math.max(0, Math.min(1, (green - 85) / 60));
+    data[i] += 15 * white + 21 * gold;
+    data[i + 1] += 15 * white + 12 * gold;
+    data[i + 2] += 16 * white + 3 * gold;
+  }
+  g.putImageData(pixels, 0, 0);
+
+  natalLitAtlases.set(image, canvas);
+  return canvas;
+}
 function drawSurvivorGearFrame(g, image, layer, sx, sy, sw, sh, dx, dy, dw, dh, portrait = false) {
+  if (!portrait && layer === "capa_natalina") image = natalLitAtlas(image);
   // A camada natalina também contém calças e botas no atlas original.
   const rows = layer === "cl_colete_natal" ? Math.round(sh * (portrait ? 207 / 400 : 76 / 128)) : sh;
   g.drawImage(image, sx, sy, sw, rows, dx, dy, dw, dh * rows / sh);

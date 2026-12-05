@@ -1830,6 +1830,41 @@ function drawSombriaExchange() {
   txt(inBase ? progress + " lâminas disponíveis" : "Entregue as lâminas em uma base", 563, 511, 11, "#bfb59c", "left", false, 240);
   if (inBase) btn(799, 493, 105, 31, "Trocar", exchangeSombriaBlueprint, true, count < SOMBRIA_EXCHANGE_COUNT);
 }
+function exchangeCosturaInverno() {
+  if (!atBase()) return;
+  if (!save.costuraInverno) {
+    save.costuraInverno = 1;
+  } else if (save.costuraInverno === 1) {
+    if (matCount("retalho_veludo") < 20) return toast("Recolha 20 Retalhos de Veludo Vermelho.");
+    if (!addMat("manto_veludo", 1)) return toast("Libere um espaço para o Manto de Veludo.");
+    takeMat("retalho_veludo", 20);
+    save.costuraInverno = 2;
+  } else if (save.costuraInverno === 2) {
+    const materials = { manto_veludo: 1, fecho_dourado: 1 };
+    if (!hasMats(materials)) return toast("Entregue o Manto de Veludo e o Fecho Dourado.");
+    if (save.clothesOwned?.capa_natalina) return toast("Você já tem a Capa Natalina.");
+    for (const id in materials) takeMat(id, materials[id]);
+    (save.clothesOwned ||= {}).capa_natalina = true;
+    save.costuraInverno = 3;
+    toast("Capa Natalina recebida! Equipe no slot Capa.");
+  } else return;
+  checkpoint("Costura de Inverno");
+}
+function drawCosturaInverno() {
+  const step = save.costuraInverno || 0;
+  const progress = Math.min(20, matCount("retalho_veludo"));
+  rowBox(40, 373, 880, 61, false, "#bf8545");
+  drawMatIcon(step >= 2 ? "fecho_dourado" : "retalho_veludo", 74, 402, 0.65);
+  txt("Costura de Inverno", 109, 392, 15, "#ffd58a", "left", true);
+  const detail = step === 3 ? "Capa Natalina recebida"
+    : step === 2 ? "Fecho de chefe · Verde até nv. 60 · Vermelha, Preta e Cinza em qualquer nível"
+    : progress + "/20 Retalhos · Saque comum Laranja ou Vermelho (20%)";
+  txt(detail, 109, 414, 12, "#e5e0c8", "left", false, 615);
+  if (atBase() && step < 3) {
+    const label = ["Aceitar", "Trocar retalhos", "Receber capa"][step];
+    btn(742, 388, 164, 31, label, exchangeCosturaInverno, true, false);
+  }
+}
 function drawMissions() {
   const delivered = missionDeliveriesToday();
   menuFrame(game.atBase ? "Quadro de missões" : "Missões ativas",
@@ -1840,6 +1875,7 @@ function drawMissions() {
   offers.forEach((m, i) => drawMissionRow(40, 114 + i * 54, 440, m, game.cur === i, false));
   save.missions.forEach((m, j) => drawMissionRow(offers.length ? 500 : 40, 114 + j * 54, offers.length ? 420 : 880, m, game.cur === offers.length + j, true, delivered >= MISSION_DAILY_LIMIT));
   if (!offers.length && !save.missions.length) txt("Nenhuma missão comum no momento.", 40, 140, 15, "#6d6a58");
+  drawCosturaInverno();
   drawBrasaIgnitionStage();
   drawSombriaExchange();
   hint("Missões comuns entram ativas · Entregue na base · W/S seleciona · V abandona · Esc fecha");
