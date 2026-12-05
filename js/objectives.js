@@ -471,10 +471,6 @@ function collectionBlocksTeleport() {
   toast("Teleporte bloqueado durante o desafio da Coleção.");
   return true;
 }
-function collectionWeaponUnlocked(id) {
-  const tier = collectionTierIndex(WDEF[id]);
-  return tier <= save.collection.level && (tier <= 0 || collectionPrerequisites(tier - 1));
-}
 function collectionItemEligible(entry, kind) {
   return entry?.kind === kind && !entry.validadeDias && !itemSaleLocked(entry);
 }
@@ -493,7 +489,6 @@ function collectionToggleItem(kind, id) {
     save.vault = slots.filter(Boolean);
     delete stored[id];
   } else {
-    if (weapon && !collectionWeaponUnlocked(id)) return toast("Complete e ative os conjuntos anteriores primeiro.");
     const sources = weapon ? [player.pack, player.slots] : [];
     if (base) sources.push(save.vault);
     const eligible = entry => entry?.id === id && collectionItemEligible(entry, kind);
@@ -756,7 +751,7 @@ function drawCollection(implants = false) {
     const x = 40 + col * 110, y = 190 + row * 69;
     if (entry.activationTier != null) return drawCollectionActivation(entry.activationTier, x, y, base);
     const held = Object.hasOwn(stored, entry.id), color = implants ? impColor(entry) : rarColor(entry);
-    const ready = !held && available.has(entry.id) && (implants || collectionWeaponUnlocked(entry.id));
+    const ready = !held && available.has(entry.id);
     const revealed = held || owned.has(entry.id);
     const offer = revealed ? null : collectionOffer(kind, entry.id);
     const outline = !implants && weaponRarity(entry).name === "Comum" ? "#f1eee8" : color;
@@ -781,7 +776,7 @@ function drawCollection(implants = false) {
     const supreme = !implants && weaponRarity(entry) === SUPREME_RARITY;
     txt(revealed || offer ? entry.short || entry.name : "???", x + 52, y + 46, 10,
       revealed || offer ? (supreme ? "#a8b5ff" : color) : "#817c69", "center", true, 98);
-    if (held || ready || offer || supreme) txt(held ? "Guardado" : ready ? "Ative" : offer ? collectionOfferPrice(offer) : "Suprema",
+    if (held || ready || offer || supreme) txt(held ? "Guardado" : ready ? (implants ? "Ative" : "Guardar") : offer ? collectionOfferPrice(offer) : "Suprema",
       x + 52, y + 58, 9, held ? "#c9c4ad" : "#fff5ce", "center", true);
     regClick(x, y, 104, 63, () => {
       if (offer?.kind === "implant") game.collectionPurchase = offer;
