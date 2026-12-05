@@ -25,14 +25,37 @@ fetch("img/weapons/lancachamas_natalino/cano-natal-marcadores.json").then(respon
   .then(markers=>{ if (markers?.length === 8) natalDirectionalMarkers=markers; })
   .catch(()=>{});
 function natalTrigger(pose) { return posePt("hr",pose); }
+let natalGripMotion = null;
+const natalBaseSpriteTick = spriteTick;
+spriteTick = function(dt) {
+  natalBaseSpriteTick(dt);
+  if (curW() !== natalFlamer || !useSpriteChar()) {
+    natalGripMotion = null;
+    return;
+  }
+  const pose = weaponSpritePose(natalFlamer);
+  const heading = twistBaseAngle(pose, player.sRow | 0, 1) ?? player.angle;
+  const hand = natalTrigger(pose);
+  const x = hand.x - player.x, y = hand.y - player.y;
+  if (!natalGripMotion || dt <= 0) {
+    natalGripMotion = {heading,x,y};
+    return;
+  }
+  const blend = 1 - Math.exp(-Math.min(dt, 32) / 52);
+  const turn = heading - natalGripMotion.heading;
+  natalGripMotion.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * blend;
+  natalGripMotion.x += (x - natalGripMotion.x) * blend;
+  natalGripMotion.y += (y - natalGripMotion.y) * blend;
+};
 function natalDirectionalFit(pose) {
-  const torsoHeading = twistBaseAngle(pose, player.sRow | 0, 1);
+  const torsoHeading = natalGripMotion?.heading ?? twistBaseAngle(pose, player.sRow | 0, 1);
   const row = torsoHeading == null ? player.sRow | 0 : sheetRow(Math.cos(torsoHeading),Math.sin(torsoHeading));
   const marks = natalDirectionalMarkers?.[row];
   const image = natalDirectionalWeapon[row];
   if (!marks || !image?.naturalWidth) return null;
   const [grip,tip,foregrip,barrelBase]=marks;
-  const hand=natalTrigger(pose), scale=foregrip ? .132 : .145;
+  const hand=natalGripMotion ? {x:player.x+natalGripMotion.x,y:player.y+natalGripMotion.y} : natalTrigger(pose);
+  const scale=foregrip ? .132 : .145;
   const forward=torsoHeading ?? player.angle;
   const trigger={x:hand.x+4.5*Math.cos(forward),y:hand.y+4.5*Math.sin(forward)};
   const axis=barrelBase || grip;
@@ -121,15 +144,13 @@ function drawNatalHeldSparkles(fit){
   const time=performance.now();
   ctx.save();
   ctx.globalCompositeOperation="lighter";
-  ctx.shadowColor="#ffc065";
-  ctx.shadowBlur=2.5;
-  for(let i=0;i<8;i++){
+  for(let i=0;i<4;i++){
     const age=(time/1320+i*.173)%1;
     const fraction=.15+(i%5)*.155;
     const x=fit.trigger.x+(fit.muzzle.x-fit.trigger.x)*fraction+Math.sin(age*4+i)*2.2;
-    const y=fit.trigger.y+(fit.muzzle.y-fit.trigger.y)*fraction-3-age*(21+i%3*4);
+    const y=fit.trigger.y+(fit.muzzle.y-fit.trigger.y)*fraction-3-age*(15+i%3*3);
     const size=(.85+i%3*.52)*(1-.42*age);
-    ctx.globalAlpha=.68*Math.sin(age*Math.PI);
+    ctx.globalAlpha=.46*Math.sin(age*Math.PI);
     ctx.fillStyle=i%3===0?"#fff5d5":"#ffca75";
     ctx.beginPath();
     ctx.moveTo(x,y-size*1.45);ctx.lineTo(x+size*.30,y-size*.29);
@@ -343,14 +364,17 @@ function natalJetState(){
   const length=Math.min(reach,24+(game.time-natalJetStart)*natalFlamer.speed/16.67);
   return {...muzzle,angle,dx:Math.cos(angle),dy:Math.sin(angle),length,opacity:Math.min(1,(105-elapsed)/60)};
 }
-function fillNatalFlame(length,width,time,phase,gradient) {
+function natalFlameHalfWidth(distance) {
+  return 4+distance*.224;
+}
+function fillNatalFlame(length,widthFactor,time,phase,gradient) {
   const segments=24;
   ctx.beginPath();
   for(let side=1;side>=-1;side-=2) for(let point=0;point<=segments;point++){
     const u=(side>0 ? point : segments-point)/segments;
     const ripple=Math.sin(11*u-time*4+phase)+.44*Math.sin(27*u-time*6+side);
-    const spread=(1.3+width*Math.pow(u,.62))*Math.pow(1-u,.45);
-    const curl=width*u*.3*Math.sin(13*u-time*3+phase);
+    const spread=natalFlameHalfWidth(length*u)*widthFactor*Math.min(1,(1-u)*10);
+    const curl=spread*.19*Math.sin(13*u-time*3+phase);
     const y=curl+side*spread*(.78+.19*ripple);
     if(side===1 && point===0) ctx.moveTo(0,y);
     else ctx.lineTo(length*u,y);
@@ -363,13 +387,27 @@ function natalFlameTouches(b,z,fromX,fromY){
   if(z.hp<=0 || b.hit.includes(z)) return false;
   if(zProjectileHits(z,b.x,b.y,8,fromX,fromY)) return true;
   const progress=Math.max(0,Math.min(1,1-b.life/b.max));
-  const widening=Math.max(0,(progress-.32)/.68);
-  const padding=8+18*Math.sin(widening*Math.PI/2);
+  const reach=natalFlamer.speed*natalFlamer.life/16.67;
+  const padding=Math.max(8,natalFlameHalfWidth(reach*progress));
   if(padding<=8 || !zProjectileHits(z,b.x,b.y,padding,fromX,fromY)) return false;
   const center=zCenter(z);
   const dx=b.x-fromX,dy=b.y-fromY,lengthSquared=dx*dx+dy*dy;
   const closest=lengthSquared>0 ? clamp(((center.x-fromX)*dx+(center.y-fromY)*dy)/lengthSquared,0,1) : 0;
   return muzzlePathClear(fromX+dx*closest,fromY+dy*closest,center.x,center.y);
+}
+let natalSnowGlow=null;
+function natalSnowGlowSprite(){
+  if(natalSnowGlow) return natalSnowGlow;
+  const canvas=document.createElement("canvas");
+  canvas.width=canvas.height=96;
+  const g=canvas.getContext("2d");
+  const halo=g.createRadialGradient(48,48,0,48,48,48);
+  halo.addColorStop(0,"rgba(235,249,255,1)");
+  halo.addColorStop(.42,"rgba(191,229,255,.39)");
+  halo.addColorStop(1,"rgba(160,207,255,0)");
+  g.fillStyle=halo;
+  g.fillRect(0,0,96,96);
+  return natalSnowGlow=canvas;
 }
 function drawNatalJet(){
   const jet=natalJetState();
@@ -380,39 +418,33 @@ function drawNatalJet(){
   ctx.rotate(jet.angle);
   ctx.globalCompositeOperation="lighter";
   ctx.scale(1,.72);
-  const lightRadius=length*.25+24;
-  ctx.globalAlpha=jet.opacity;
-  for (const [fraction, strength] of [[.11,.025],[.28,.085],[.49,.22],[.67,.15],[.85,.065],[1,.02]]) {
+  const lightRadius=length*.25+24, glow=natalSnowGlowSprite();
+  for (const [fraction,strength] of [[.11,.018],[.28,.062],[.49,.17],[.67,.11],[.85,.047],[1,.016]]) {
     const center=length*fraction;
-    const radius = lightRadius * (.65 + .35 * Math.sin(fraction * Math.PI));
-    const light=ctx.createRadialGradient(center,0,0,center,0,radius);
-    light.addColorStop(0,"rgba(255,228,165,"+strength+")");
-    light.addColorStop(.42,"rgba(255,202,109,"+(strength*.39)+")");
-    light.addColorStop(1,"rgba(255,168,74,0)");
-    ctx.fillStyle=light;
-    ctx.beginPath();
-    ctx.arc(center,0,radius,0,Math.PI*2);
-    ctx.fill();
+    const radius=lightRadius*(.65+.35*Math.sin(fraction*Math.PI));
+    ctx.globalAlpha=jet.opacity*strength;
+    ctx.drawImage(glow,center-radius,-radius,radius*2,radius*2);
   }
   ctx.scale(1,1/.72);
+  ctx.globalAlpha=jet.opacity;
   const edge=ctx.createLinearGradient(0,0,length,0);
-  edge.addColorStop(0,"rgba(255,238,186,.94)");
-  edge.addColorStop(.3,"rgba(255,193,86,.53)");
-  edge.addColorStop(.75,"rgba(255,148,44,.30)");
-  edge.addColorStop(1,"rgba(255,121,36,0)");
-  fillNatalFlame(length,22,time,1.2,edge);
+  edge.addColorStop(0,"rgba(241,250,255,.81)");
+  edge.addColorStop(.3,"rgba(220,242,255,.43)");
+  edge.addColorStop(.75,"rgba(190,231,255,.24)");
+  edge.addColorStop(1,"rgba(175,221,255,0)");
+  fillNatalFlame(length,1,time,1.2,edge);
   const core=ctx.createLinearGradient(0,0,length,0);
-  core.addColorStop(0,"rgba(255,252,233,.86)");
-  core.addColorStop(.32,"rgba(255,249,222,.64)");
-  core.addColorStop(.74,"rgba(255,228,182,.31)");
-  core.addColorStop(1,"rgba(255,195,95,0)");
-  fillNatalFlame(length,11,time,0,core);
+  core.addColorStop(0,"rgba(255,255,255,.87)");
+  core.addColorStop(.32,"rgba(250,254,255,.64)");
+  core.addColorStop(.74,"rgba(230,248,255,.30)");
+  core.addColorStop(1,"rgba(199,232,255,0)");
+  fillNatalFlame(length,.53,time,0,core);
   const count=natalFlameFrames.length;
-  for(let i=0;i<10&&count;i++){
-    const u=i/10;
+  for(let i=0;i<7&&count;i++){
+    const u=i/7;
     const image=natalFlameFrames[(Math.floor(game.time/48)+i*2)%count];
     const size=32+u*43;
-    const drift=u*13*Math.sin(time*3+i*1.7);
+    const drift=natalFlameHalfWidth(length*u)*.52*Math.sin(time*3+i*1.7);
     ctx.globalAlpha=jet.opacity*(.48-u*.22);
     ctx.drawImage(image,0,75,image.width,240,length*u-3,drift-size*.46,size,size*.92);
   }
