@@ -517,6 +517,7 @@ function update(dt) {
   fieldShelterTick(dt);
   searchTick(dt);
   escortTick(dt, k);
+  if (!game.inside && !fmWorld.isFollower()) tickWeekendHordes();
   updateBullets(dt, k);
   tickBaseGuards(dt);
   updateSpits(dt, k);

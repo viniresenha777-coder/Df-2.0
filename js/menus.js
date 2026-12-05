@@ -2255,6 +2255,12 @@ function drawMap() {
   const secondsLeft = Math.ceil((BOSS_CYCLE_MS - bossNow() % BOSS_CYCLE_MS) / 1000);
   const countdown = [Math.floor(secondsLeft / 60), secondsLeft % 60].map(part => String(part).padStart(2, "0")).join(":");
   txt("Próximo ciclo dos chefes em " + countdown, W - 34, 46, 14, "#ffd96a", "right", true);
+  const event = weekendHordeSchedule();
+  if (event) {
+    const left = Math.max(0, Math.ceil((event.ends - bossNow()) / 1000));
+    const time = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+    txt("Hordas em " + event.cell.code + " · Troca de área em " + time, W - 34, 28, 14, "#ff615b", "right", true);
+  }
   const cs = Math.floor(Math.min(490 / MAP_W, 360 / MAP_H)), gx = 34, gy = 96, now = performance.now(), fs = cs / 34;
   for (let cy = 0; cy < MAP_H; cy++) for (let cx = 0; cx < MAP_W; cx++) {
     const c = cellAt(cx, cy), x = gx + cx * cs, y = gy + cy * cs;
@@ -2267,6 +2273,14 @@ function drawMap() {
     } else {
       ctx.fillStyle = RG.color; ctx.globalAlpha = c.visited ? 0.95 : 0.6; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.globalAlpha = 1;
       if (c.tier === 6) { ctx.strokeStyle = "#55555c"; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); }
+    }
+    if (c === event?.cell) {
+      const pulse = (1 + Math.sin(now / 210)) / 2;
+      ctx.fillStyle = "rgba(255,20,20," + (0.42 + pulse * 0.42) + ")";
+      ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2);
+      ctx.strokeStyle = "#ff3028";
+      ctx.lineWidth = 2 + pulse;
+      ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
     }
     if (c.landmark) { ctx.fillStyle = "rgba(0,0,0,0.55)"; rr(x + 2, y + cs - 12, 10, 10, 2); ctx.fill(); txt({ hospital: "H", prisao: "P", bunker: "B" }[c.landmark], x + 7, y + cs - 4, 8, { hospital: "#ff7a6a", prisao: "#ffc060", bunker: "#a8e07a" }[c.landmark], "center", true); }
     if (c.boss) {
@@ -2330,6 +2344,10 @@ function drawMap() {
     txt(`Área ${RG.name} · ${RG.diff}`, lx, 140, 15, col, "left", true);
     txt(RG.desc, lx, 158, 12, "#c9c4ad", "left", false, 380);
     let y = 182;
+    if (sel === event?.cell) {
+      txt("6 hordas · 350 zumbis · 35% menos XP", lx, y, 13, "#ff615b", "left", true);
+      y += 18;
+    }
     if (isSerralumeGateSector(sel)) {
       txt("Portão de Serralume · " + SERRALUME_GATE_MESSAGE, lx, y, 13, "#90d7ff", "left", true);
       y += 18;

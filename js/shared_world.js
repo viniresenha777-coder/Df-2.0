@@ -13,12 +13,12 @@ function canCoordinateZombies() {
 const fmWorld = (() => {
   const BASE_EPOCH = Date.UTC(2026, 10, 16, 0, 0, 0);
   const WEATHER_PERIOD_MS = 240000; // O clima muda globalmente a cada 4 minutos reais.
-  const SNAPSHOT_MS = 360;
+  const SNAPSHOT_MS = 360, HORDE_SNAPSHOT_MS = 900;
   let epoch = BASE_EPOCH, offsetMs = 0, timeReady = false, loading = false;
   let lastClockFetch = 0, channel = null, channelReady = false;
   let lastSnapshot = 0, lastReceived = 0, lastLeader = "", seq = 0;
   let channelLocation = "", stream = "", lastStream = "";
-  let started = false, snapshotBusy = false;
+  let started = false, snapshotBusy = false, weekendSnapshot;
   // coordenador mudo: se quem deveria mover os zumbis não manda nada por 4 s, é ignorado
   const heard = new Map(), waiting = new Map(), MUTE_MS = 4000;
   const pendingBossHits = new Map(), bodyContactAt = new Map();
@@ -208,7 +208,11 @@ const fmWorld = (() => {
       ...(z.boss ? { atkT: z.atkT || 0, artCueAge: game.time - (z.artCueAt ?? -Infinity) } : {}),
       ...(z.bossId === "necromante" ? { castT: z.castT || 0, castId: z.castId || 0, castAngle: z.castAngle } : {}),
       screamCount: z.screamCount || 0, screamCd: z.screamCd || 0,
-      half: z.half, horde: z.horde, wave1: z.wave1
+      half: z.half, horde: z.horde, wave1: z.wave1,
+      ...(z.weekendHordeSlot == null ? {} : {
+        weekendHordeSlot: z.weekendHordeSlot, weekendGroup: z.weekendGroup,
+        weekendWaypoint: z.weekendWaypoint, weekendDx: z.weekendDx, weekendDy: z.weekendDy
+      })
     };
   }
   function sendSnapshot(force) {
@@ -217,13 +221,18 @@ const fmWorld = (() => {
     if (!force && typeof fmSocial !== "undefined" && !fmSocial.online().some(p =>
       fmSocial.sameLocation(p))) return;
     const now = performance.now();
-    if (!force && now - lastSnapshot < SNAPSHOT_MS) return;
+    const hordeSlot = !game.inside ? world.weekendHordeSlot : null;
+    if (!force && now - lastSnapshot < (hordeSlot == null ? SNAPSHOT_MS : HORDE_SNAPSHOT_MS)) return;
     lastSnapshot = now;
     rememberReindeerPositions();
     rememberCapatazPositions();
+    const living = Zs().filter(z => z.hp > 0 && holidayEnemyActive(z));
+    const normal = living.filter(z => z.weekendHordeSlot == null).slice(0, 100);
+    const horde = hordeSlot == null ? [] : living.filter(z => z.weekendHordeSlot === hordeSlot).slice(0, 350);
+    const packed = normal.concat(horde).map(packedZombie);
     const data = {
       cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), host: id(), stream, seq: ++seq,
-      ts: Date.now(), zombies: Zs().filter(z => z.hp > 0 && holidayEnemyActive(z)).slice(0, 100).map(packedZombie),
+      ts: Date.now(), weekendHordeSlot: hordeSlot ?? null,
       bossCorpses: curCorpses().filter(c => c.table === "boss" && c.netId && holidayEnemyActive(c)).slice(-8).map(c => ({
         id: c.netId, bossId: c.bossId, encounter: c.bossEncounter || null,
         x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime), fighters: c.bossFighters
@@ -233,17 +242,36 @@ const fmWorld = (() => {
       reindeer: game.inside ? null : world.cell.reindeer
     };
     snapshotBusy = true;
-    Promise.resolve(channel.send({ type: "broadcast", event: "zombies", payload: data }))
+    const packets = Math.max(1, Math.ceil(packed.length / 100));
+    Promise.all(Array.from({ length: packets }, (_, part) => channel.send({
+      type: "broadcast", event: "zombies",
+      payload: { ...data, part, packets, zombies: packed.slice(part * 100, (part + 1) * 100) }
+    })))
       .catch(err => console.warn("Falha ao compartilhar zumbis:", err))
       .finally(() => { snapshotBusy = false; });
   }
   function receiveZombies(event) {
-    const data = event && event.payload;
+    let data = event && event.payload;
     if (data && typeof data.host === "string" && world && fmSocial.sameLocation(data)) heard.set(data.host, performance.now());
     if (!data || !isFollower() || !world || !Array.isArray(data.zombies) ||
         !fmSocial.sameLocation(data) || data.host !== leader()) return;
     if (data.zombies.length > 100) return;
     if (data.host === lastLeader && data.stream === lastStream && data.seq <= lastReceived) return;
+    if (!game.inside && data.weekendHordeSlot != null) {
+      const active = weekendHordeSchedule();
+      if (active?.cell !== world.cell || active.slot !== data.weekendHordeSlot) return;
+      if (!Number.isInteger(data.packets) || data.packets < 1 || data.packets > 5 ||
+          !Number.isInteger(data.part) || data.part < 0 || data.part >= data.packets) return;
+      const key = [data.host, data.stream, data.seq, world.cell.code].join(":");
+      if (weekendSnapshot?.key !== key) {
+        if (weekendSnapshot?.host === data.host && weekendSnapshot.stream === data.stream && weekendSnapshot.seq > data.seq) return;
+        weekendSnapshot = { key, host: data.host, stream: data.stream, seq: data.seq, parts: new Map() };
+      }
+      weekendSnapshot.parts.set(data.part, data.zombies);
+      if (weekendSnapshot.parts.size !== data.packets) return;
+      data = { ...data, zombies: Array.from({ length: data.packets }, (_, i) => weekendSnapshot.parts.get(i)).flat() };
+      weekendSnapshot = null;
+    }
     if (data.host !== lastLeader) { lastReceived = 0; lastLeader = data.host; }
     lastReceived = data.seq;
     lastStream = data.stream;
@@ -296,6 +324,9 @@ const fmWorld = (() => {
       const sameSwing = z.swingId && z.swingId === d.swingId;
       const previousTimer = z.abilT;
       const previousCast = z.castId || 0;
+      if (d.weekendHordeSlot != null && (d.weekendHordeSlot !== data.weekendHordeSlot || game.inside ||
+          !Number.isInteger(d.weekendWaypoint) || d.weekendWaypoint < 0 || d.weekendWaypoint >= 8 ||
+          !Number.isFinite(d.weekendDx) || !Number.isFinite(d.weekendDy))) continue;
       Object.assign(z, d);
       if (isLimitedScheduledBoss(z)) {
         z.bossFighters = Array.isArray(d.bossFighters)
@@ -361,7 +392,11 @@ const fmWorld = (() => {
     }
     if (!game.inside && cell.boss === "capataz") restoreCapatazCorpses(cell);
     if (game.inside) game.inside.zombies = next;
-    else zombies = next;
+    else {
+      zombies = next;
+      world.weekendHordeSlot = data.weekendHordeSlot ?? null;
+      world.weekendHordeEnemies = null;
+    }
     if (!game.inside) world.pop = true; // evita recriar zumbis locais diferentes após entrar na área
     if (!game.inside && world.cell.bossEncounter && data.bossEncounter === world.cell.bossEncounter &&
         Number.isFinite(data.bossRespawnAt) && data.bossRespawnAt <= nowMs() + BOSS_RESPAWN_MS + 5000) {
@@ -380,7 +415,8 @@ const fmWorld = (() => {
     const now = performance.now();
     for (const z of Zs()) {
       if (!Number.isFinite(z.netAt)) continue;
-      const t = Math.min(1, (now - z.netAt) / SNAPSHOT_MS);
+      const interval = !game.inside && world.weekendHordeSlot != null ? HORDE_SNAPSHOT_MS : SNAPSHOT_MS;
+      const t = Math.min(1, (now - z.netAt) / interval);
       z.x = z.netFromX + (z.netToX - z.netFromX) * t + (z.netBodyX || 0);
       z.y = z.netFromY + (z.netToY - z.netFromY) * t + (z.netBodyY || 0);
     }

@@ -819,13 +819,24 @@ function interiorZombieTarget(z, x, y) {
 function wander(z, k, dt) {
   z.wt -= dt;
   if (z.wt <= 0 || Math.hypot(z.tx - z.x, z.ty - z.y) < 8) {
-    if (game.inside) { z.tx = rand(80, IW() - 80); z.ty = rand(80, IH() - 160); }
-    else {
-      z.tx = clamp(z.x + rand(-260, 260), 30, WORLD_W - 30);
-      z.ty = clamp(z.y + rand(-200, 200), 30, WORLD_H - 30);
+    if (!game.inside && z.weekendHordeSlot != null) {
+      const route = weekendHordeRoute();
+      const target = route[z.weekendWaypoint];
+      z.tx = target.x + z.weekendDx;
+      z.ty = target.y + z.weekendDy;
+      z.weekendWaypoint = (z.weekendWaypoint + 1) % route.length;
+      z.wt = 50000;
+      z.rest = 0;
+    } else {
+      if (game.inside) {
+        z.tx = rand(80, IW() - 80); z.ty = rand(80, IH() - 160);
+      } else {
+        z.tx = clamp(z.x + rand(-260, 260), 30, WORLD_W - 30);
+        z.ty = clamp(z.y + rand(-200, 200), 30, WORLD_H - 30);
+      }
+      z.wt = 3000 + Math.random() * 5000;
+      z.rest = Math.random() < 0.45 ? 1200 + Math.random() * 2500 : 0;
     }
-    z.wt = 3000 + Math.random() * 5000;
-    z.rest = Math.random() < 0.45 ? 1200 + Math.random() * 2500 : 0;
   }
   if (z.rest > 0) { z.rest -= dt; return 0; }
   z.angle = Math.atan2(z.ty - z.y, z.tx - z.x);
@@ -1093,7 +1104,7 @@ function recordScheduledBossFight(encounter, lifeId, fighters) {
 }
 function zombieXpTotal(z) {
   if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : z.capatazSlot ? CAPATAZ_KEYS.length : 1);
-  return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1);
+  return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1) * (z.weekendHordeSlot == null ? 1 : 0.65);
 }
 const BOSS_XP_KEYS = ["boss", ...REINDEER_KEYS, ...CAPATAZ_KEYS];
 function cleanBossXp(progress) {
@@ -1677,8 +1688,10 @@ function updateZombies(dt, k) {
 function separateZombieCrowd(list) {
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j], min = a.r + b.r;
-    const d = Math.hypot(a.x - b.x, a.y - b.y);
-    if (d >= min || !enemyBlocksPlayer(a) || !enemyBlocksPlayer(b)) continue;
+    const dx = a.x - b.x, dy = a.y - b.y;
+    const distanceSquared = dx * dx + dy * dy;
+    if (distanceSquared >= min * min || !enemyBlocksPlayer(a) || !enemyBlocksPlayer(b)) continue;
+    const d = Math.sqrt(distanceSquared);
     const bossA = isBossXpTarget(a), bossB = isBossXpTarget(b);
     if (bossA && bossB) continue;
     if (bossA || bossB) {

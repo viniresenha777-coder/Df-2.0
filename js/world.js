@@ -49,6 +49,74 @@ function makeMap(seed) {
   syncBossSchedule();
 }
 function bossNow() { return typeof fmWorld !== "undefined" && fmWorld.nowMs ? fmWorld.nowMs() : Date.now(); }
+const WEEKEND_HORDE_MS = 600000;
+const WEEKEND_HORDE_COUNTS = [59, 59, 58, 58, 58, 58];
+const WEEKEND_HORDE_TIERS = [4, 6, 7, 8];
+let weekendHordeMap, weekendHordePools;
+function weekendHordeSchedule(now = bossNow()) {
+  const day = new Date(now - 3 * 3600000).getUTCDay();
+  const localPreview = (location.hostname === "localhost" || location.hostname === "127.0.0.1") &&
+    new URLSearchParams(location.search).has("hordas");
+  if (!localPreview && day !== 6 && day !== 0) return null;
+  const slot = Math.floor(now / WEEKEND_HORDE_MS);
+  if (weekendHordeMap !== MAP) {
+    weekendHordeMap = MAP;
+    weekendHordePools = WEEKEND_HORDE_TIERS.map(tier => allCells().filter(c => c.tier === tier && c.op == null));
+  }
+  const pool = weekendHordePools[slot % WEEKEND_HORDE_TIERS.length];
+  const cell = pool[Math.floor(slot / WEEKEND_HORDE_TIERS.length) % pool.length];
+  return cell ? { slot, cell, ends: (slot + 1) * WEEKEND_HORDE_MS } : null;
+}
+function weekendHordeRoute() {
+  const xs = V_STREETS.map(([a,b]) => (a + b) / 2);
+  const ys = H_STREETS.map(([a,b]) => (a + b) / 2);
+  return [[0,0],[1,0],[2,0],[2,1],[2,2],[1,2],[0,2],[0,1]].map(([x,y]) => ({x:xs[x],y:ys[y]}));
+}
+const WEEKEND_HORDE_STARTS = [0, 1, 2, 4, 5, 6];
+function tickWeekendHordes() {
+  const event = weekendHordeSchedule();
+  const slot = event?.cell === world.cell ? event.slot : null;
+  if (slot === (world.weekendHordeSlot ?? null)) {
+    if (world.weekendHordeEnemies) {
+      zombies.push(...world.weekendHordeEnemies);
+      world.weekendHordeEnemies = null;
+    }
+    return;
+  }
+  zombies = zombies.filter(z => z.weekendHordeSlot == null);
+  world.weekendHordeSlot = slot;
+  world.weekendHordeEnemies = null;
+  if (slot == null) return;
+  const route = weekendHordeRoute();
+  const available = route.flatMap(({x,y}) => {
+    const points = [];
+    for (let dx = -75; dx <= 75; dx += 18) for (let dy = -75; dy <= 75; dy += 18) {
+      if (walkable(x + dx, y + dy, 18)) points.push({x:x + dx,y:y + dy});
+    }
+    return points;
+  });
+  if (!available.length) return;
+  const occupied = new Set();
+  let index = 0;
+  WEEKEND_HORDE_COUNTS.forEach((count, group) => {
+    const start = WEEKEND_HORDE_STARTS[group], center = route[start];
+    const near = [...available].sort((a,b) =>
+      Math.hypot(a.x-center.x,a.y-center.y) - Math.hypot(b.x-center.x,b.y-center.y));
+    for (let i = 0; i < count; i++) {
+      const p = near.find(candidate => !occupied.has(candidate)) || near[i % near.length];
+      occupied.add(p);
+      const enemy = makeZombie(p.x, p.y, pickZType(world.cell.zone), world.cell.zone);
+      enemy.netId = "fim-semana:" + slot + ":" + world.cell.code + ":" + index++;
+      enemy.weekendHordeSlot = slot;
+      enemy.weekendGroup = group;
+      enemy.weekendWaypoint = (start + 1) % route.length;
+      enemy.weekendDx = clamp(p.x-center.x, -75, 75);
+      enemy.weekendDy = clamp(p.y-center.y, -75, 75);
+      zombies.push(enemy);
+    }
+  });
+  game.banner = { text: "Hordas de fim de semana", sub: "6 hordas nas ruas · 35% menos XP", t: 4200, color: "#ff5151" };
+}
 function bossEventActive(id, now = bossNow()) {
   const boss = BOSSES[id];
   if (!boss) return false;
@@ -709,6 +777,8 @@ function manageRows() { if (!game.inside && !world.pop) activateArea(); }
 // sai da área: guarda a vida do chefe e tira os zumbis
 function resetRows() {
   rememberReindeerPositions();
+  if (world.weekendHordeSlot != null)
+    world.weekendHordeEnemies = zombies.filter(z => z.weekendHordeSlot === world.weekendHordeSlot && z.hp > 0);
   for (const z of zombies) if (!z.capatazSlot && z.bossEncounter && z.bossEncounter === world.cell.bossEncounter && z.hp > 0) world.cell.bossHp = z.hp;
   zombies = [];
   if (world.pop) { world.pop = false; world.cell.leftAt = game.time; }
