@@ -819,24 +819,14 @@ function interiorZombieTarget(z, x, y) {
 function wander(z, k, dt) {
   z.wt -= dt;
   if (z.wt <= 0 || Math.hypot(z.tx - z.x, z.ty - z.y) < 8) {
-    if (!game.inside && z.weekendHordeSlot != null) {
-      const route = weekendHordeRoute();
-      const target = route[z.weekendWaypoint];
-      z.tx = target.x + z.weekendDx;
-      z.ty = target.y + z.weekendDy;
-      z.weekendWaypoint = (z.weekendWaypoint + 1) % route.length;
-      z.wt = 50000;
-      z.rest = 0;
+    if (game.inside) {
+      z.tx = rand(80, IW() - 80); z.ty = rand(80, IH() - 160);
     } else {
-      if (game.inside) {
-        z.tx = rand(80, IW() - 80); z.ty = rand(80, IH() - 160);
-      } else {
-        z.tx = clamp(z.x + rand(-260, 260), 30, WORLD_W - 30);
-        z.ty = clamp(z.y + rand(-200, 200), 30, WORLD_H - 30);
-      }
-      z.wt = 3000 + Math.random() * 5000;
-      z.rest = Math.random() < 0.45 ? 1200 + Math.random() * 2500 : 0;
+      z.tx = clamp(z.x + rand(-260, 260), 30, WORLD_W - 30);
+      z.ty = clamp(z.y + rand(-200, 200), 30, WORLD_H - 30);
     }
+    z.wt = 3000 + Math.random() * 5000;
+    z.rest = Math.random() < 0.45 ? 1200 + Math.random() * 2500 : 0;
   }
   if (z.rest > 0) { z.rest -= dt; return 0; }
   z.angle = Math.atan2(z.ty - z.y, z.tx - z.x);
@@ -1583,8 +1573,9 @@ function updateZombies(dt, k) {
       z.puddleCd = (z.puddleCd || 0) - dt * ZOMBIE_ATTACK_RATE;
       if (z.puddleCd <= 0) { addHazard(z.x, z.y, 24, 4000, 4 + diffOf(z.zone) * 2, "poison"); z.puddleCd = 1400; }
     }
-    if (!game.inside && d > 1400) continue; // longe demais: parado
-    if (z.horde) alertZombie(z);
+    const pursuingHorde = z.weekendHordeSlot != null;
+    if (!game.inside && d > 1400 && !pursuingHorde) continue; // longe demais: parado
+    if (z.horde || pursuingHorde) alertZombie(z);
     if (z.alertT > 0) z.alertT -= dt;
     const ox = z.x, oy = z.y;
     if (z.state === "alert" && performance.now() >= (z.noiseUntil || 0)) { z.state = "idle"; z.wt = 0; }
@@ -1632,7 +1623,7 @@ function updateZombies(dt, k) {
       }
       if (step !== 0) moveZ(z, ang, step);
       z.angle = target && step > 0 ? ang : Math.atan2(dy, dx);
-      z.lose = !z.horde && d > 560 && !target ? z.lose + dt : 0;
+      z.lose = !z.horde && !pursuingHorde && d > 560 && !target ? z.lose + dt : 0;
       if (z.lose > 6000) { z.state = "idle"; z.wt = 0; }
       if (Math.random() < dt / 5000) sfx.groan(clamp(1 - d / 700, 0, 1), z);
     } else if (z.state === "alert") {

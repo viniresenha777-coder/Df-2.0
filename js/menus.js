@@ -2259,9 +2259,10 @@ function drawMap() {
   const countdown = [Math.floor(secondsLeft / 60), secondsLeft % 60].map(part => String(part).padStart(2, "0")).join(":");
   txt("Próximo ciclo dos chefes em " + countdown, W - 34, 46, 14, "#ffd96a", "right", true);
   if (event) {
-    const left = Math.max(0, Math.ceil((event.ends - bossNow()) / 1000));
+    const clock = bossNow(), pending = clock < event.spawnAt;
+    const left = Math.max(0, Math.ceil(((pending ? event.spawnAt : event.ends) - clock) / 1000));
     const time = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
-    txt("Hordas mudam de setor em " + time, W - 34, 68, 14, "#ff615b", "right", true);
+    txt((pending ? "Hordas chegam em " : "Hordas mudam de setor em ") + time, W - 34, 68, 14, "#ff615b", "right", true);
   }
   const cs = Math.floor(Math.min(490 / MAP_W, 360 / MAP_H)), gx = 34, gy = 96, now = performance.now(), fs = cs / 34;
   for (let cy = 0; cy < MAP_H; cy++) for (let cx = 0; cx < MAP_W; cx++) {

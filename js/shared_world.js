@@ -210,8 +210,7 @@ const fmWorld = (() => {
       screamCount: z.screamCount || 0, screamCd: z.screamCd || 0,
       half: z.half, horde: z.horde, wave1: z.wave1,
       ...(z.weekendHordeSlot == null ? {} : {
-        weekendHordeSlot: z.weekendHordeSlot, weekendGroup: z.weekendGroup,
-        weekendWaypoint: z.weekendWaypoint, weekendDx: z.weekendDx, weekendDy: z.weekendDy
+        weekendHordeSlot: z.weekendHordeSlot, weekendGroup: z.weekendGroup
       })
     };
   }
@@ -257,11 +256,13 @@ const fmWorld = (() => {
         !fmSocial.sameLocation(data) || data.host !== leader()) return;
     if (data.zombies.length > 100) return;
     if (data.host === lastLeader && data.stream === lastStream && data.seq <= lastReceived) return;
+    let expectedHordeGroup;
     if (!game.inside && data.weekendHordeSlot != null) {
-      const active = weekendHordeSchedule();
-      if (!active?.sectors.has(world.cell) || active.slot !== data.weekendHordeSlot) return;
+      const clock = bossNow(), active = weekendHordeSchedule(clock);
+      if (!active?.sectors.has(world.cell) || active.slot !== data.weekendHordeSlot || clock < active.spawnAt) return;
       if (!Number.isInteger(data.packets) || data.packets < 1 || data.packets > 5 ||
           !Number.isInteger(data.part) || data.part < 0 || data.part >= data.packets) return;
+      expectedHordeGroup = active.sectors.get(world.cell).group;
       const key = [data.host, data.stream, data.seq, world.cell.code].join(":");
       if (weekendSnapshot?.key !== key) {
         if (weekendSnapshot?.host === data.host && weekendSnapshot.stream === data.stream && weekendSnapshot.seq > data.seq) return;
@@ -325,8 +326,7 @@ const fmWorld = (() => {
       const previousTimer = z.abilT;
       const previousCast = z.castId || 0;
       if (d.weekendHordeSlot != null && (d.weekendHordeSlot !== data.weekendHordeSlot || game.inside ||
-          !Number.isInteger(d.weekendWaypoint) || d.weekendWaypoint < 0 || d.weekendWaypoint >= 8 ||
-          !Number.isFinite(d.weekendDx) || !Number.isFinite(d.weekendDy))) continue;
+          d.weekendGroup !== expectedHordeGroup)) continue;
       Object.assign(z, d);
       if (isLimitedScheduledBoss(z)) {
         z.bossFighters = Array.isArray(d.bossFighters)

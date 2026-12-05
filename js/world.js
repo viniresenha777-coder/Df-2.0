@@ -50,6 +50,7 @@ function makeMap(seed) {
 }
 function bossNow() { return typeof fmWorld !== "undefined" && fmWorld.nowMs ? fmWorld.nowMs() : Date.now(); }
 const WEEKEND_HORDE_MS = 600000;
+const WEEKEND_HORDE_WARNING_MS = 20000;
 const WEEKEND_HORDE_COUNTS = [59, 59, 58, 58, 58, 58];
 const WEEKEND_HORDE_TIERS = [4, 6, 7, 8];
 let weekendHordeMap, weekendHordePools, weekendHordeCycle;
@@ -73,7 +74,7 @@ function weekendHordeSchedule(now = bossNow()) {
     const cell = pool[index];
     if (cell) sectors.set(cell, { group, count });
   }
-  weekendHordeCycle = { slot, sectors, ends: (slot + 1) * WEEKEND_HORDE_MS };
+  weekendHordeCycle = { slot, sectors, spawnAt: slot * WEEKEND_HORDE_MS + WEEKEND_HORDE_WARNING_MS, ends: (slot + 1) * WEEKEND_HORDE_MS };
   return weekendHordeCycle;
 }
 function weekendHordeRoute() {
@@ -83,9 +84,9 @@ function weekendHordeRoute() {
 }
 const WEEKEND_HORDE_STARTS = [0, 1, 2, 4, 5, 6];
 function tickWeekendHordes() {
-  const event = weekendHordeSchedule();
+  const now = bossNow(), event = weekendHordeSchedule(now);
   const sector = event?.sectors.get(world.cell);
-  const slot = sector ? event.slot : null;
+  const slot = sector && now >= event.spawnAt ? event.slot : null;
   if (slot === (world.weekendHordeSlot ?? null)) {
     if (world.weekendHordeEnemies) {
       zombies.push(...world.weekendHordeEnemies);
@@ -115,12 +116,10 @@ function tickWeekendHordes() {
     enemy.netId = "fim-semana:" + slot + ":" + world.cell.code + ":" + i;
     enemy.weekendHordeSlot = slot;
     enemy.weekendGroup = sector.group;
-    enemy.weekendWaypoint = (start + 1) % route.length;
-    enemy.weekendDx = clamp(p.x - center.x, -75, 75);
-    enemy.weekendDy = clamp(p.y - center.y, -75, 75);
+    alertZombie(enemy);
     zombies.push(enemy);
   }
-  game.banner = { text: "Horda de fim de semana", sub: "Uma horda está patrulhando este setor", t: 4200, color: "#ff5151" };
+  game.banner = { text: "Horda de fim de semana", sub: "A horda está atrás de você", t: 4200, color: "#ff5151" };
 }
 function bossEventActive(id, now = bossNow()) {
   const boss = BOSSES[id];

@@ -2305,7 +2305,13 @@ function drawHUD() {
   } else drawBossCompass();
 
   // faixa de aviso (zona, nível, chefe)
-  if (game.banner) {
+  const clock = bossNow(), horde = !game.inside && weekendHordeSchedule(clock);
+  if (horde && horde.sectors.has(world.cell) && clock < horde.spawnAt) {
+    const seconds = Math.ceil((horde.spawnAt - clock) / 1000);
+    ctx.fillStyle = "rgba(15,5,4,0.88)";
+    rr(W / 2 - 130, 118, 260, 34, 6); ctx.fill();
+    txt("Horda chegando em " + seconds + " s", W / 2, 141, 18, "#ff615b", "center", true);
+  } else if (game.banner) {
     const a = Math.min(1, game.banner.t / 500);
     ctx.globalAlpha = a;
     txt(game.banner.text, W / 2, 140, 30, game.banner.color || (game.banner.gold ? "#ffd96a" : "#e5e0c8"), "center", true);
