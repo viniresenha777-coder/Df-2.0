@@ -177,6 +177,7 @@ window.addEventListener("keydown", (e) => {
   if (typeof fmChat !== "undefined" && fmChat.typing()) return;   // digitando no chat: o jogo não recebe as teclas
   if (typeof fmBugs !== "undefined" && fmBugs.isOpen()) return;  // escrevendo um relatório de bug
   if (typeof fmPagamento !== "undefined" && fmPagamento.isOpen()) return;  // tela de compra de créditos aberta
+  if (marketSearchKey(e)) return;
   if (["tab", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "backspace", "f2"].includes(k)) e.preventDefault();
   if (game.trans) return;
   keys[k] = true;

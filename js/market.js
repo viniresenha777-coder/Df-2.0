@@ -1,6 +1,6 @@
 "use strict";
 
-const market = { vendaveis: 0, rows: [], tab: "comprar", page: 0, filter: "all", filterOpen: false, filterOffset: 0, error: "", loading: false, confirm: null, seller: null };
+const market = { query: "", searching: false, browseAll: false, rows: [], tab: "comprar", page: 0, filter: "all", filterOpen: false, filterOffset: 0, error: "", loading: false, confirm: null, seller: null };
 const MARKET_MAX_PRICE = 999999999;
 
 const MARKET_FILTERS = [
@@ -29,45 +29,89 @@ function marketItemName(item) {
 }
 
 function marketInventory() {
+  const visible = invPackEntries().slice(0, INV_BASE_SLOTS).filter(Boolean);
   const rows = [];
   const add = (item, local, index = 0) => {
-    if (local === "vest" ? ownedVestSaleLocked(index) : itemSaleLocked(item)) return;
-    if (item && !item.tokenBound && !item.semTroca && !(item.kind === "weapon" && WDEF[item.id]?.noTrade) && !(item.kind === "implant" && IMP[item.id]?.noTrade)
-        && !(item.kind === "vest" && (VESTS[item.id]?.passOnly || (save.vestSemTroca || []).includes(item.id)))) rows.push({ item, local, index });
+    if (!item || !validMarketInventoryItem(item) || itemSaleLocked(item)) return;
+    if (item.kind === "vest" && (ownedVestSaleLocked(item.id) || (save.vestSemTroca || []).includes(item.id))) return;
+    rows.push({ item, local, index });
   };
-  for (const [local, items] of [["slots", player.slots], ["pack", player.pack], ["vault", save.vault]])
-    items.forEach((item, index) => add(item, local, index));
-  player.bag.forEach((item, index) => add({ ...item, kind: "implant" }, "bag", index));
-  VESTS.forEach((_, index) => {
-    if (save.vestsOwned[index] && save.vest !== index)
-      add({ kind: "vest", id: index, dur: vestDur(index) }, "vest", index);
-  });
-  for (const id of Object.keys(AMMO)) {
-    const qty = sellableAmmo(id);
+  const ammo = new Map();
+  for (const entry of visible) {
+    const { area, item, i } = entry;
+    if (area === "pack" && ["weapon", "mat", "vest", "implant"].includes(item.kind)) add(item, area, i);
+    else if (area === "bag") add({ ...item, kind: "implant" }, area, i);
+    else if (area === "vests" && VESTS[item.i]) add({ kind: "vest", id: item.i, dur: vestDur(item.i) }, "vest", item.i);
+    else if (area === "ammo") ammo.set(item.t, (ammo.get(item.t) || 0) + item.n);
+    else if (area === "supply" && item.id === "food") {
+      for (const id of Object.keys(FOOD_Q)) {
+        const qty = player.foodQ[id];
+        if (qty > 0) add({ kind: "food", id, qty }, "food:" + id);
+      }
+    } else if (area === "supply" && Object.hasOwn(MARKET_SUPPLIES, item.id)) {
+      add({ kind: item.id, qty: item.n }, item.id);
+    }
+  }
+  for (const [id, visibleQty] of ammo) {
+    const qty = Math.min(visibleQty, sellableAmmo(id));
     if (qty > 0) add({ kind: "ammo", id, qty }, "ammo:" + id);
   }
-  for (const id of Object.keys(FOOD_Q)) {
-    const qty = player.foodQ[id];
-    if (qty > 0) add({ kind: "food", id, qty }, "food:" + id);
-  }
-  for (const kind of Object.keys(MARKET_SUPPLIES)) {
-    if (player[kind] > 0) add({ kind, qty: player[kind] }, kind);
-  }
-  // créditos comprados com dinheiro real (o servidor diz quantos podem ser vendidos)
-  const cr = Math.min(market.vendaveis, save.credits || 0);
-  if (cr >= 10) rows.unshift({ item: { kind: "credits", id: "credits", qty: cr }, local: "credits", index: cr });
   return rows;
+}
+function validMarketInventoryItem(item) {
+  return !item.tokenBound && !item.semTroca &&
+    !(item.kind === "weapon" && WDEF[item.id]?.noTrade) &&
+    !(item.kind === "implant" && IMP[item.id]?.noTrade) &&
+    !(item.kind === "vest" && VESTS[item.id]?.passOnly);
+}
+const MARKET_COLLATOR = new Intl.Collator("pt-BR", { sensitivity: "base", numeric: true });
+function marketNormalize(value) {
+  return String(value || "").normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("pt-BR");
+}
+function marketSellerName(row) {
+  return row.meu ? playerName() : row.vendedor || "";
+}
+function marketBaseName(item) {
+  if (item.kind === "weapon") return WDEF[item.id]?.name || marketItemName(item);
+  if (item.kind === "credits") return "Créditos";
+  if (item.kind === "vest") return VESTS[item.id]?.name || marketItemName(item);
+  if (item.kind === "mat") return MATS[item.id]?.name || marketItemName(item);
+  return marketItemName(item).replace(/^\d+× /, "");
+}
+function marketEntries() {
+  const query = marketNormalize(market.query.trim());
+  if (market.tab === "comprar" && !query && market.filter === "all" && !market.browseAll) return [];
+  const available = market.tab === "vender" ? marketInventory()
+    : market.rows.filter(row => market.tab === "meus" ? row.meu : !row.meu || row.state !== "sold");
+  return available.filter(row => (market.filter === "all" || marketCategory(row.item) === market.filter) &&
+    (!query || [marketItemName(row.item), marketBaseName(row.item),
+      WDEF[row.item.kind === "weapon" ? row.item.id : ""]?.short, marketSellerName(row)]
+      .some(value => marketNormalize(value).includes(query))))
+    .sort((a, b) => MARKET_COLLATOR.compare(marketBaseName(a.item), marketBaseName(b.item)) ||
+      (Number(a.price) || 0) - (Number(b.price) || 0));
+}
+function marketSearchKey(event) {
+  if (game?.menu !== "market" || !market.searching) return false;
+  if (event.key === "Escape" || event.key === "Enter" || event.key === "Tab") {
+    market.searching = false;
+  } else if (event.key === "Backspace") {
+    market.query = market.query.slice(0, -1);
+  } else if (!event.ctrlKey && !event.metaKey && !event.altKey && event.key.length === 1 && market.query.length < 64) {
+    market.query += event.key;
+  }
+  market.page = 0;
+  event.preventDefault();
+  return true;
 }
 
 async function marketRefresh() {
   if (market.loading) return;
   market.loading = true;
   market.error = "";
-  fmCloud.socialClient().rpc("fm_creditos_vendaveis").then(({ data }) => { market.vendaveis = Number(data) || 0; }).catch(() => {});
   try {
     const { data, error } = await fmCloud.socialClient().rpc("fm_mercado_listar");
     if (error) throw error;
-    market.rows = data;
+    market.rows = Array.isArray(data) ? data : [];
   } catch (error) {
     market.rows = [];
     market.error = /schema cache|could not find the function/i.test(error.message || "")
@@ -83,6 +127,9 @@ function openMarket() {
   game.menu = "market";
   game.clicks = [];
   market.tab = "comprar";
+  market.query = "";
+  market.searching = false;
+  market.browseAll = false;
   market.filter = "all";
   market.filterOpen = false;
   market.page = 0;
@@ -94,7 +141,7 @@ function openMarket() {
 
 async function marketTrade(acao, args) {
   if (game.menu !== "market" || !game.hub || game.marketBusy || market.error) return;
-  if (acao === "listar" && args.local_item !== "credits" &&
+  if (acao === "listar" &&
       !marketInventory().some(row => row.local === args.local_item && row.index === args.posicao)) return;
   market.confirm = null;
   const saved = checkpoint("Mercado Negro");
@@ -134,25 +181,6 @@ async function marketTrade(acao, args) {
   }
 }
 
-// créditos: primeiro a quantidade (lotes de 10), depois o preço por crédito ($1.000 a $5.000); taxa de 10% na venda
-function marketAskCredits(row) {
-  const max = Math.min(500, Math.floor(row.item.qty / 10) * 10);
-  game.input = {
-    mode: "market", text: "", label: `Quantos créditos anunciar? (lotes de 10 · até ${max})`, unit: "",
-    fn(qty) {
-      if (!Number.isInteger(qty) || qty < 10 || qty > max || qty % 10) { toast(`Digite um múltiplo de 10 entre 10 e ${max}.`); return; }
-      setTimeout(() => {
-        game.input = {
-          mode: "market", text: "", label: `${qty} créditos · preço POR crédito ($1.000 a $5.000) · taxa de 10%`,
-          fn(per) {
-            if (!Number.isInteger(per) || per < 1000 || per > 5000) { toast("Preço por crédito: de $1.000 a $5.000."); return; }
-            marketTrade("listar", { local_item: "credits", posicao: qty, preco: qty * per });
-          }
-        };
-      }, 0);
-    }
-  };
-}
 // valores de referência para quem anuncia: preço na Loja (créditos contam a $CREDIT_PRICE) e quanto o Ferro Velho paga
 function marketRefPrices(item) {
   const q = Number(item.qty) || 1, R = { shop: 0, scrap: 0, shopTxt: "" };
@@ -198,10 +226,12 @@ function marketPriceWarnings(item, price) {
   return w;
 }
 function marketAskQuantity(row) {
-  if (row.item.kind === "credits") { marketAskCredits(row); return; }
   row = { ...row, item: structuredClone(row.item) };
   const max = row.item.qty;
-  if (!Number.isInteger(max) || max <= 1) { marketAskPrice(row); return; }
+  if (!Number.isInteger(max) || max <= 1) {
+    marketAskPrice(row, max === 1 ? 1 : undefined);
+    return;
+  }
   game.input = {
     mode: "market", unit: "", text: "", label: `Quantas unidades anunciar? (1 a ${max})`,
     fn(qty) {
@@ -244,11 +274,15 @@ function marketAskPrice(row, qty) {
 }
 
 function drawMarket() {
-  menuFrame("Mercado Negro", `Dinheiro na mochila · ${bankMoney(game.money)}`, "mercado_bg");
+  menuFrame("Mercado Negro", `Dinheiro na mochila · ${bankMoney(game.money)}`, "natal-mercado");
   const locked = game.marketBusy || !!game.input || !!market.confirm || !!market.aviso || !!market.seller;
   const tabs = [["comprar", "Comprar"], ["vender", "Anunciar"], ["meus", "Meus anúncios"]];
   tabs.forEach(([key, label], i) => btn(60 + i * 132, 84, 122, 34, label, () => {
     market.tab = key;
+    market.searching = false;
+    market.query = "";
+    market.filter = "all";
+    market.browseAll = false;
     market.page = 0;
   }, market.tab === key, locked));
   btn(W - 300, 84, 118, 34, "Atualizar", marketRefresh, false, locked || market.loading);
@@ -256,32 +290,46 @@ function drawMarket() {
 
   const selected = MARKET_FILTERS.findIndex(([key]) => key === market.filter);
   btn(60, 127, 230, 32, "Categoria · " + MARKET_FILTERS[selected][1] + " ▾", () => {
+    market.searching = false;
     market.filterOpen = true;
     market.filterOffset = Math.min(selected, MARKET_FILTERS.length - MARKET_VISIBLE);
   }, false, locked);
-  const available = market.tab === "vender" ? marketInventory()
-    : market.rows.filter(row => market.tab === "meus" ? row.meu : !row.meu);
-  const entries = available.filter(({ item }) => market.filter === "all" || marketCategory(item) === market.filter);
+  const searchX = 302, searchWidth = W - 362;
+  rowBox(searchX, 127, searchWidth, 32, false, market.searching ? "#ffd96a" : null);
+  const caret = market.searching && Math.floor(performance.now() / 450) % 2 ? "|" : "";
+  txt(market.query || market.searching ? market.query + caret : "Buscar por nome do item ou vendedor",
+    searchX + 11, 148, 14, market.query || market.searching ? "#f2eedc" : "#b6ad96", "left", false, searchWidth - 54);
+  if (!locked) regClick(searchX, 127, searchWidth, 32, () => { market.searching = true; market.filterOpen = false; });
+  if (market.query) btn(W - 98, 129, 34, 27, "×", () => { market.query = ""; market.page = 0; }, false, locked);
+  const entries = marketEntries();
   const pageSize = 6;
   const last = Math.max(0, Math.ceil(entries.length / pageSize) - 1);
   market.page = Math.min(market.page, last);
   const status = market.error || (market.loading ? "Carregando anúncios…" : "");
   if (status) txt(status, W / 2, 201, 14, "#ffd96a", "center");
   if (!entries.length && !status) {
-    txt(market.tab === "vender" ? "Nenhum item disponível para anunciar nesta categoria." : "Nenhum anúncio nesta aba.",
+    const prompt = market.tab === "comprar" && !market.query.trim() && market.filter === "all" && !market.browseAll;
+    txt(prompt ? "Digite um nome ou selecione uma categoria para ver anúncios." : market.tab === "vender"
+      ? "Nenhum item do inventário disponível para anunciar." : "Nenhum anúncio encontrado.",
       W / 2, 230, 16, "#c9c4ad", "center");
   }
   entries.slice(market.page * pageSize, (market.page + 1) * pageSize).forEach((row, i) => {
     const y = 212 + i * 44;
     const published = market.tab !== "vender";
-    ctx.fillStyle = UI_GLASS ? "rgba(20,19,14,0.78)" : "#27251e";
-    ctx.fillRect(60, y, W - 120, 40);
+    ctx.save();
+    ctx.fillStyle = "rgba(15,17,13,.90)";
+    rr(60, y, W - 120, 40, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#b78c4a";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
     const condition = row.item.kind === "vest" ? vestDurDisplay(row.item.id, row.item.dur ?? 100) : null;
     txt(marketItemName(row.item), 78, y + 25, 15, condition?.color || "#f2eedc", "left", true, published ? W / 2 - 160 : W - 390);
     if (published) {
-      const x = W / 2 - 64, canInspect = !!(row.vendedor && row.id) && !locked && !market.filterOpen;
+      const x = W / 2 - 64, canInspect = !!(marketSellerName(row) && row.id) && !locked && !market.filterOpen;
       const hover = canInspect && mouse.x >= x && mouse.x <= x + 156 && mouse.y >= y + 5 && mouse.y <= y + 35;
-      txt(row.vendedor || "—", W / 2 + 14, y + 25, 14, hover ? "#ffd96a" : "#c6bda4", "center", true, 156);
+      txt(marketSellerName(row) || "—", W / 2 + 14, y + 25, 14, hover ? "#ffd96a" : "#c6bda4", "center", true, 156);
       if (canInspect) regClick(x, y + 5, 156, 30, () => { market.seller = { row, busy: false, status: "" }; });
     }
     if (row.price) txt(bankMoney(row.price), W - 214, y + 25, 15, "#aad279", "right", true);
@@ -345,7 +393,7 @@ function drawMarketSeller() {
   ctx.fillStyle = "rgba(7,7,5,0.68)"; ctx.fillRect(0, 0, W, H);
   regClick(0, 0, W, H, () => { market.seller = null; });
   uiPanel(x, y, 510, seller.status ? 151 : 127, 9);
-  txt(row.vendedor, W / 2, y + 37, 19, "#f2eedc", "center", true, 466);
+  txt(marketSellerName(row), W / 2, y + 37, 19, "#f2eedc", "center", true, 466);
   btn(x + 22, y + 63, 218, 36, "Inspecionar jogador", () => {
     market.seller = null;
     openPlayerInspection(row.id, row.vendedor);
@@ -369,6 +417,7 @@ function drawMarketDropdown() {
   MARKET_FILTERS.slice(market.filterOffset, market.filterOffset + MARKET_VISIBLE).forEach(([key, label], i) => {
     btn(x, y + i * row, width - 8, row, label, () => {
       market.filter = key;
+      market.browseAll = key === "all";
       market.page = 0;
       market.filterOpen = false;
     }, market.filter === key);

@@ -111,7 +111,7 @@ function uiBgImg(key) {
   return im.complete && im.naturalWidth ? im : null;
 }
 function uiBackdrop(alpha, bg) {
-  if (bg === "natal-equipamento" || bg === "natal-bau") {
+  if (bg === "natal-equipamento" || bg === "natal-bau" || bg === "natal-mercado") {
     UI_GLASS = false;
     ctx.save();
     const sky = ctx.createLinearGradient(0, 0, 0, H);
@@ -123,15 +123,17 @@ function uiBackdrop(alpha, bg) {
     ctx.fillStyle = lantern; ctx.fillRect(0, 0, W, H);
     const stashArt = bg === "natal-bau" ? uiBgImg("bau-natal-enviado") : null;
     const inventoryArt = bg === "natal-equipamento" ? uiBgImg("inventario-natal-enviado") : null;
-    if (inventoryArt) {
+    if (inventoryArt || bg === "natal-mercado") {
       const scene = uiBgImg("inventario-natal-cenario");
       if (scene) {
         const scale = Math.max(W / scene.naturalWidth, H / scene.naturalHeight);
         const width = scene.naturalWidth * scale, height = scene.naturalHeight * scale;
         ctx.drawImage(scene, (W - width) / 2, (H - height) / 2, width, height);
-        ctx.fillStyle = "rgba(4,8,14,.16)";
+        ctx.fillStyle = bg === "natal-mercado" ? "rgba(4,8,14,.40)" : "rgba(4,8,14,.16)";
         ctx.fillRect(0, 0, W, H);
       }
+    }
+    if (inventoryArt) {
       const width = inventoryArt.naturalWidth, height = inventoryArt.naturalHeight;
       const regions = [
         [0, 0, 1, .087], [0, .087, .015, .883], [.988, .087, .012, .883], [0, .97, 1, .03],
