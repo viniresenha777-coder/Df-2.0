@@ -1817,7 +1817,7 @@ function drawProjectiles() {
       ctx.restore();
       continue;
     }
-    if (b.fire) {
+    if (b.fire) { if (b.fx?.id === 'lancachamas_natalino') continue;
       const age = 1 - b.life / b.max, r = 5 + age * 16;
       ctx.globalCompositeOperation = "lighter";
       ctx.fillStyle = `rgba(255,${Math.round(180 - age * 140)},40,${0.55 * (1 - age)})`; circle(b.x, b.y, r);
@@ -1838,6 +1838,7 @@ function drawProjectiles() {
     ctx.strokeStyle = b.explode ? "rgba(150,190,255,0.95)" : b.color || (b.big ? "rgba(255,240,180,0.95)" : "rgba(255,225,140,0.85)"); ctx.lineWidth = b.big ? 2.5 : 1.8;
     drawBulletTracer(b);
   }
+  drawNatalJet();
   for (const f of game.flashes) {
     const k = f.t / 220;
     ctx.globalCompositeOperation = "lighter";
@@ -1941,7 +1942,7 @@ function drawLightingDark() {
   }
   if (game.inside && game.inside.safe) hole(W / 2, H / 2, 500, 0.5);
   for (const s of game.spits) hole(s.x - cam.x, s.y - cam.y, 40, 0.6);
-  for (const b of bullets) if (b.fire && Math.random() < 0.5) hole(b.x - cam.x, b.y - cam.y, 60, 0.5);
+  for (const b of bullets) if (b.fire && b.fx?.id !== 'lancachamas_natalino' && Math.random() < 0.5) hole(b.x - cam.x, b.y - cam.y, 60, 0.5); const jet = natalJetState(); if(jet) for(const fraction of [.2,.5,.8]) hole(jet.x + jet.dx*jet.length*fraction - cam.x,jet.y + jet.dy*jet.length*fraction - cam.y,68,.24*jet.opacity);
   for (const f of game.flashes) hole(f.x - cam.x, f.y - cam.y, f.r * 1.5, f.t / 220);
   ctx.drawImage(lightC, 0, 0, W, H);
   if (!game.inside && dark > 0.3) {

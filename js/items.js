@@ -150,14 +150,19 @@ const W_TINT = { ak_ouro: "sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.
   p90: "hue-rotate(60deg) saturate(0.8)", aa12: "grayscale(0.8) brightness(0.7)", glock: "grayscale(0.9) brightness(0.7)", deagle: "grayscale(0.6) brightness(1.15)" };
 // ícone de cada munição
 const AMMO_SPR = { "9mm": "o_mag", ".45": "o_mag2", "5.56": "o_mag3", "7.62": "o_bullet_l", ".50": "o_bullet_l", "12.7mm Rifle": "o_bullet_l", "granada": "o_grenade", "virote": "crossbow" };
-const CRAFT_ONLY = ["besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina", "brasa_fantasma"];
+const CRAFT_ONLY = ["lancachamas_natalino", "besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina", "brasa_fantasma"];
 WLIST.push({
   ...WLIST.find(weapon => weapon.id === "mp5"),
   id: "brasa_fantasma", name: "Brasa-Fantasma", categoryLabel: "Submetralhadora",
   dmg: 175.47, mag: 50, delay: 60000 / 1080, reload: 1350, spread: .30, len: 23, noCrit: true,
   req: [60, 110], minLevel: 0, price: 0, shop: 0, legendary: true, noLoot: true,
 });
-const WDEF = {};
+
+      const originalFlamer = WLIST.find(w => w.id === "lancachamas");
+      WLIST.push({ ...originalFlamer, id:"lancachamas_natalino", name:"Lança-chamas Natalino",
+        short:"Natalino", dmg:20, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
+      const WDEF = {};
+    
 WLIST.forEach((d) => {
   WDEF[d.id] = d;
   d.melee = d.cat === "melee";
@@ -180,6 +185,8 @@ const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "snip
 const FIELD_HAMMER_ID = "martelo_campo";
 const BRASA_BLUEPRINT = "blueprint_brasa_fantasma";
 const MATS = {
+        blueprint_lancachamas_natalino: { name:"Blueprint Lança-chamas Natalino", price:0, chance:.00067,
+          rar:4, blueprint:true, short:"LANÇA-CHAMAS NATALINO", art:"img/mats/blueprint_lancachamas_natalino.png" },
   [BRASA_BLUEPRINT]: {
     name: "Blueprint Brasa-Fantasma", price: 0, chance: 0.00067, rar: 4, blueprint: true,
     art: "img/mats/blueprint_brasa_fantasma.png", short: "BRASA-FANTASMA",
@@ -229,6 +236,7 @@ function cashProtection(pack = player.pack) {
 }
 function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.toLocaleString("pt-BR")} ao morrer.`; }
 const RECIPES = [
+        { id:"lancachamas_natalino", mats:{ blueprint_lancachamas_natalino:2, coracao_demonio:2, nucleo:25, sucata:25 }, money:6000000, level:0 },
   { id: "brasa_fantasma", mats: { [BRASA_BLUEPRINT]: 1, [BRASA_IGNITION_STAGE.item]: 1 }, money: 0, level: 0 },
   { id: "serra",       mats: { sucata: 6, pecas: 3, eletronicos: 3 },     money: 20000, level: 10 },
   { id: "lancachamas", mats: { sucata: 8, pecas: 5, eletronicos: 3 },     money: 35000, level: 15 },

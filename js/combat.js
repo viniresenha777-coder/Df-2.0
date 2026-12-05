@@ -577,7 +577,7 @@ function attack() {
     return;
   }
   const brasa = w.id === "brasa_fantasma";
-  const aim = brasa && useSpriteChar() ? brasaPoseAngle(weaponSpritePose(w)) : player.angle;
+  const aim = w.id === 'lancachamas_natalino' ? natalTorsoFireAngle() : brasa && useSpriteChar() ? brasaPoseAngle(weaponSpritePose(w)) : player.angle;
   if (brasa) {
     advanceBrasaBurst(it);
     if (brasaRecoil.rounds > 1 && previousCooldown < 0 && previousCooldown > -50) {
@@ -589,7 +589,7 @@ function attack() {
   const barrel = muzzlePoint(2);
   const origin = shotOrigin(barrel, aim);
   const { x: mx, y: my } = origin;
-  const bulletAim = brasa ? player.gunAngle : shotDirection(origin, aim);
+  const bulletAim = w.id === 'lancachamas_natalino' ? aim : brasa ? player.gunAngle : shotDirection(origin, aim);
   player.shotAng = bulletAim;
   const n = w.pellets || 1;
   if (origin.blocked) {
@@ -606,12 +606,13 @@ function attack() {
     player.shotAng = a;
   }
   else for (let i = 0; i < n; i++) {
-    const a = bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
+    const a = w.id === 'lancachamas_natalino' ? bulletAim : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
     const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
     bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
       dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
       grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
   }
+  if (!origin.blocked && w.id === 'lancachamas_natalino') noteNatalJetShot();
   if (!origin.blocked && typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(mx, my, player.shotAng, w.id, n, player.fx.silence, !!w.vindicator);   // alt=true mantém alvo único nos clientes antigos
   if (!w.fire) {
     player.flashT = 60;
