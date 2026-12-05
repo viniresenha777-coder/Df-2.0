@@ -1448,3 +1448,213 @@ function drawAtmosphere() {
   v.addColorStop(1, `rgba(0,0,6,${0.55 - 0.22 * sun})`);
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
 }
+
+const NATAL_CAPE = CLOTHING_BY_ID.capa_natalina;
+if (!NATAL_CAPE) throw Error("Cadastro da Capa Natalina ausente");
+let natalCapeLastSpark = -Infinity;
+const natalCapeParticles = [];
+function natalCapeEquipped() { return clothingGet("cape") === NATAL_CAPE; }
+const packageCapeNeedsTorso=gearNeedsTorsoFrame;
+gearNeedsTorsoFrame=id=>id===NATAL_CAPE.layer||packageCapeNeedsTorso(id);
+// Posição da base da gola nas oito direções do Roger (quadro de 128 px).
+const natalShoulders = [[63,43],[63,41],[64,43],[65,44],[64,45],[64,44],[63,43],[64,42]];
+const natalHeadOffsets = [[0,-3],[1,1],[1,0],[0,-2],[0,-3],[-1,-2],[-1,0],[-1,-1]];
+const natalCollars = new WeakMap();
+
+function natalShoulderMarker(info) {
+  const left = info.eL, right = info.eR;
+  const eyes = left && right ? [(left[0] + right[0]) / 2, (left[1] + right[1]) / 2]
+    : left || right || [info.c[0], info.c[1] - 15];
+  return [(eyes[0] + info.c[0]) / 2, (eyes[1] + info.c[1]) / 2];
+}
+
+function natalVisualRow(pose, row) {
+  const turn = pose.match(/_t([mp])(\d+)$/);
+  return (row + (turn ? Number(turn[2]) / 45 * (turn[1] === "p" ? -1 : 1) : 0) + 8) % 8;
+}
+
+function natalShoulderAnchor(pose, row, frame, visualRow) {
+  const index = Math.floor(visualRow), next = (index + 1) % 8, mix = visualRow - index;
+  const steps = SPRITE_POSES[pose] || SPRITE_POSES.longa;
+  const [x, y] = natalShoulderMarker(steps[row][frame]);
+  const [restX, restY] = natalShoulderMarker(steps[row][1]);
+  return [
+    natalShoulders[index][0] * (1 - mix) + natalShoulders[next][0] * mix + x - restX,
+    natalShoulders[index][1] * (1 - mix) + natalShoulders[next][1] * mix + y - restY
+  ];
+}
+
+function drawNatalCapeHead(g, pose, row, frame, cell, dx, dy, dw, dh, fit) {
+  const body = tintedSheet(pose);
+  const index = Math.floor(fit.visualRow), next = (index + 1) % 8, mix = fit.visualRow - index;
+  const [x0, y0] = natalHeadOffsets[index], [x1, y1] = natalHeadOffsets[next];
+  const scaleX = dw / cell, scaleY = dh / cell;
+  const x = fit.x + x0 * (1 - mix) + x1 * mix;
+  const y = fit.y + y0 * (1 - mix) + y1 * mix;
+  // Recompõe o cabelo e o rosto que a gola pode alcançar, antes do chapéu e da máscara.
+  const head = new Path2D();
+  head.ellipse(dx + x * scaleX, dy + y * scaleY, 8 * scaleX, 9 * scaleY, 0, 0, Math.PI * 2);
+  const info = SPRITE_POSES[pose]?.[row]?.[frame];
+  const eyes = info ? [info.eL, info.eR].filter(Boolean) : [];
+  if (eyes.length && fit.visualRow >= 1.5 && fit.visualRow <= 6.5) {
+    const eyeX = eyes.reduce((sum, e) => sum + e[0], 0) / eyes.length;
+    const eyeY = eyes.reduce((sum, e) => sum + e[1], 0) / eyes.length;
+    const jawX = dx + (eyeX + 1.7 * Math.sin(fit.visualRow * Math.PI / 4)) * scaleX;
+    const jawY = dy + (eyeY + 4.8) * scaleY;
+    head.moveTo(jawX + 6.1 * scaleX, jawY);
+    head.ellipse(jawX, jawY, 6.1 * scaleX, 6.6 * scaleY, 0, 0, Math.PI * 2);
+  }
+  g.save();
+  g.clip(head);
+  g.drawImage(body, frame * cell, row * cell, cell, cell, dx, dy, dw, dh);
+  g.restore();
+}
+
+function natalCollarFrame(image, sx, sy, cell) {
+  let frames = natalCollars.get(image);
+  if (!frames) natalCollars.set(image, frames = new Map());
+  const key = sy * image.width + sx;
+  if (frames.has(key)) return frames.get(key);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = cell;
+  const layer = canvas.getContext("2d", {willReadFrequently: true});
+  layer.drawImage(image, sx, sy, cell, cell, 0, 0, cell, cell);
+  const rgba = layer.getImageData(0, 0, cell, cell).data;
+  let top = -1, totalX = 0, count = 0;
+  for (let y = 0; y < cell && (top < 0 || y < top + 9); y++) {
+    for (let x = 0; x < cell; x++) {
+      if (rgba[(y * cell + x) * 4 + 3] < 128) continue;
+      if (top < 0) top = y;
+      totalX += x;
+      count++;
+    }
+  }
+  if (top < 0) {
+    frames.set(key, null);
+    return null;
+  }
+
+  // Mantém a pele, a gola vermelha e os fechos acima do tecido comprido.
+  const bottom = Math.min(cell, top + 23);
+  const edge = layer.createLinearGradient(0, bottom - 4, 0, bottom);
+  edge.addColorStop(0, "#000");
+  edge.addColorStop(1, "#0000");
+  layer.globalCompositeOperation = "destination-in";
+  layer.fillStyle = edge;
+  layer.fillRect(0, 0, cell, cell);
+  const collar = {canvas, top, bottom, center: totalX / count};
+  frames.set(key, collar);
+  return collar;
+}
+
+function natalCapeFit(image, pose, row, frame, cell) {
+  const collar = natalCollarFrame(image, frame * cell, row * cell, cell);
+  if (!collar) return null;
+  const visualRow = natalVisualRow(pose, row);
+  const [x, y] = natalShoulderAnchor(pose, row, frame, visualRow);
+  const back = visualRow <= 2 || visualRow >= 6;
+  // A barra inteira fica à frente das pernas em qualquer direção. A abertura
+  // no desenho da própria capa deixa as pernas visíveis onde não há tecido.
+  // Nas vistas voltadas para a câmera, só o trecho acima da barra fica atrás.
+  const fabricStart = back ? 0 : collar.bottom - 4;
+  return {collar, x, y, shiftX: x - collar.center, shiftY: y - collar.top, fabricStart, visualRow};
+}
+
+function drawNatalCapeFabric(g, image, sx, sy, cell, dx, dy, dw, dh, fit, start, end) {
+  const height = end - start;
+  if (height <= 0) return;
+  g.drawImage(image, sx, sy + start, cell, height,
+    dx + fit.shiftX * dw / cell, dy + (fit.shiftY + start) * dh / cell, dw, height * dh / cell);
+}
+
+const packageCapeDraw = drawSurvivorGearFrame;
+drawSurvivorGearFrame = function(g, image, layer, sx, sy, sw, sh, dx, dy, dw, dh, portrait) {
+  if (layer !== NATAL_CAPE.layer || portrait) {
+    return packageCapeDraw(g, image, layer, sx, sy, sw, sh, dx, dy, dw, dh, portrait);
+  }
+  const pose = weaponSpritePose(curW()), row = Math.floor(sy / sh), frame = Math.floor(sx / sw);
+  image = natalLitAtlas(image);
+  const fit = natalCapeFit(image, pose, row, frame, sw);
+  if (!fit) return;
+  const {collar, x, y} = fit;
+  drawNatalCapeFabric(g, image, sx, sy, sw, dx, dy, dw, dh, fit, fit.fabricStart, sh);
+  const collarWidth = 1.18;
+  g.drawImage(collar.canvas, 0, collar.top, sw, collar.bottom - collar.top,
+    dx + (x - collar.center * collarWidth) * dw / sw, dy + y * dh / sh,
+    dw * collarWidth, (collar.bottom - collar.top) * dh / sh);
+  drawNatalCapeHead(g, pose, row, frame, sw, dx, dy, dw, dh, fit);
+};
+const natalCapeGif = {frames: [], duration: 0};
+const capeGifBounds = {x: 35, y: 54, width: 346, height: 279};
+(async () => {
+  const response = await fetch("img/clothing/capa_natalina_particulas.gif");
+  if (!response.ok) throw Error("Animação de partículas indisponível");
+  const bytes = await response.arrayBuffer();
+  if (typeof ImageDecoder === "undefined") {
+    const bitmap = await createImageBitmap(new Blob([bytes], {type: "image/gif"}));
+    natalCapeGif.frames = [{bitmap, end: 990}];
+    natalCapeGif.duration = 990;
+    return;
+  }
+  const decoder = new ImageDecoder({data: bytes, type: "image/gif"});
+  try {
+    await decoder.tracks.ready;
+    const frames = [];
+    let duration = 0;
+    for (let index = 0; index < decoder.tracks.selectedTrack.frameCount; index++) {
+      const {image} = await decoder.decode({frameIndex: index});
+      try {
+        duration += (image.duration || 110000) / 1000;
+        frames.push({bitmap: await createImageBitmap(image), end: duration});
+      } finally { image.close(); }
+    }
+    natalCapeGif.frames = frames;
+    natalCapeGif.duration = duration;
+  } finally { decoder.close(); }
+})().catch(error => console.warn("Partículas da capa natalina", error));
+
+const natalCapeOriginalPlayer = drawPlayerSprite;
+drawPlayerSprite = function() {
+  const time = game.time, duration = natalCapeGif.duration;
+  const capeEquipped = natalCapeEquipped();
+  if (!capeEquipped || game.over) natalCapeParticles.length = 0;
+  if (capeEquipped && player.moving && !game.over && duration && time - natalCapeLastSpark > 235) {
+    natalCapeLastSpark = time;
+    const heading = player.moveAng ?? player.angle;
+    const dx = Math.cos(heading), dy = Math.sin(heading);
+    const side = natalCapeParticles.length % 2 ? -2 : 2;
+    natalCapeParticles.push({
+      time, x: player.x - dx * 19 - dy * side, y: player.y - dy * 19 + dx * side + 1,
+      dx: -dx * 10, dy: -dy * 10,
+    });
+  }
+  while (natalCapeParticles.length && time - natalCapeParticles[0].time >= duration) natalCapeParticles.shift();
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (const particle of natalCapeParticles) {
+    const elapsed = time - particle.time, age = elapsed / duration;
+    const frame = natalCapeGif.frames.find(item => item.end > elapsed);
+    if (!frame) continue;
+    const x = particle.x + particle.dx * age, y = particle.y + particle.dy * age;
+    const width = 59, height = width * capeGifBounds.height / capeGifBounds.width;
+    ctx.globalAlpha = .91 * Math.min(1, (1 - age) / .32);
+    ctx.drawImage(frame.bitmap, capeGifBounds.x, capeGifBounds.y, capeGifBounds.width, capeGifBounds.height,
+      x - width / 2, y - height, width, height);
+  }
+  ctx.restore();
+  if (capeEquipped && useSpriteChar()) {
+    const w = curW(), pose = weaponSpritePose(w), base = weaponPose(w);
+    const sprite = clothingSprite(NATAL_CAPE.layer, pose, base);
+    if (sprite) {
+      const image = natalLitAtlas(sprite);
+      const {x,y} = spriteOrigin(), row = player.sRow|0, frame = spriteFrame();
+      const {cell,size} = PSHEET;
+      const kick = w.id === "brasa_fantasma" ? brasaKickRecoil() : (player.flashT > 0 ? 2 : 0);
+      const fit = natalCapeFit(image, pose, row, frame, cell);
+      if (fit) drawNatalCapeFabric(ctx, image, frame * cell, row * cell, cell,
+        x - Math.cos(player.angle) * kick, y - Math.sin(player.angle) * kick, size, size, fit, 0, fit.fabricStart);
+    }
+  }
+  return natalCapeOriginalPlayer();
+};
