@@ -2251,15 +2251,17 @@ function drawMapBase(x, y, size, color, regionColor) {
 function drawMap() {
   const here = world.cell;
   if (!game.mapSel) game.mapSel = { cx: here.cx, cy: here.cy };
-  menuFrame("Mapa da cidade", `${allCells().length} áreas · ${fmSocial.online().length + 1} jogador(es) online · ☠ = área de chefe (${bossCells().length})`);
+  const event = weekendHordeSchedule();
+  const subtitle = `${allCells().length} áreas · ${fmSocial.online().length + 1} jogador(es) online · ☠ = área de chefe (${bossCells().length})`;
+  menuFrame("Mapa da cidade", event ? "" : subtitle);
+  if (event) txt(subtitle, 34, 67, 13, "#c9c4ad", "left", false, 525);
   const secondsLeft = Math.ceil((BOSS_CYCLE_MS - bossNow() % BOSS_CYCLE_MS) / 1000);
   const countdown = [Math.floor(secondsLeft / 60), secondsLeft % 60].map(part => String(part).padStart(2, "0")).join(":");
   txt("Próximo ciclo dos chefes em " + countdown, W - 34, 46, 14, "#ffd96a", "right", true);
-  const event = weekendHordeSchedule();
   if (event) {
     const left = Math.max(0, Math.ceil((event.ends - bossNow()) / 1000));
     const time = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
-    txt("Hordas em " + event.cell.code + " · Troca de área em " + time, W - 34, 28, 14, "#ff615b", "right", true);
+    txt("Hordas em " + event.cell.code + " · Troca de área em " + time, W - 34, 68, 14, "#ff615b", "right", true);
   }
   const cs = Math.floor(Math.min(490 / MAP_W, 360 / MAP_H)), gx = 34, gy = 96, now = performance.now(), fs = cs / 34;
   for (let cy = 0; cy < MAP_H; cy++) for (let cx = 0; cx < MAP_W; cx++) {
