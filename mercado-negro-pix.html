@@ -252,7 +252,17 @@ async function branchRequest(path,body){
   const res=await fetch(url,{method:"POST",headers,body:JSON.stringify(token?body:{path,body,role})});
   const bodyText=await res.text();
   const data=bodyText?JSON.parse(bodyText):null;
-  if(!res.ok)throw Error(data.error||"Falha ao consultar o mercado da prévia.");
+  if(!res.ok){
+    if(path.endsWith("/fm_pix_cadastrar_chave")&&data?.code==="23514"){
+      throw Error("A chave Pix não corresponde ao tipo selecionado. Confira o tipo e o formato.");
+    }
+    if(path.endsWith("/fm_pix_reservar")&&data?.code==="P0002"){
+      const error=Error("O inventário mudou. A lista foi atualizada. Selecione o item e tente novamente.");
+      error.inventoryChanged=true;
+      throw error;
+    }
+    throw Error(data?.error||data?.message||(official?"Falha ao acessar o Mercado Negro Pix.":"Falha ao consultar o mercado da prévia."));
+  }
   return data;
 }
 async function efi(action,data){
@@ -507,6 +517,9 @@ $("sellerPixKey").onsubmit=async event=>{
   event.preventDefault();
   const form=event.currentTarget;
   const fields=Object.fromEntries(new FormData(form));
+  fields.chave=fields.chave.trim();
+  if(fields.tipo==="CPF"||fields.tipo==="CNPJ")fields.chave=fields.chave.replace(/[.\s/-]/g,"");
+  if(fields.tipo==="EVP")fields.chave=fields.chave.toLowerCase();
   try{await branchRequest("/rest/v1/rpc/fm_pix_cadastrar_chave",fields);form.reset();status("Chave Pix salva.");}
   catch(error){status(error.message);}
 };
@@ -520,7 +533,14 @@ $("listForm").onsubmit=async event=>{
     const row=sellerAssets[Number($("asset").value)];if(!row)return;
     const units=row.origem==="cash"?Number(prompt("Quanto do dinheiro na mão deseja anunciar?")):1;
     if(!Number.isSafeInteger(units)||units<1||(row.origem==="cash"&&units>row.item.qty))return;
-    try{await branchRequest("/rest/v1/rpc/fm_pix_reservar",{origem:row.origem,posicao:row.posicao,unidades:units,preco:price,versao:row.versao,equipamento:row.equipamento});await refreshMarket();status("Item reservado.");}catch(e){status(e.message);}return;
+    try{await branchRequest("/rest/v1/rpc/fm_pix_reservar",{origem:row.origem,posicao:row.posicao,unidades:units,preco:price,versao:row.versao,equipamento:row.equipamento});await refreshMarket();status("Item reservado.");}
+    catch(e){
+      if(e.inventoryChanged){
+        try{await refreshMarket();}catch(refreshError){status(refreshError.message);return;}
+      }
+      status(e.message);
+    }
+    return;
   }
   if(addListing($("asset").value,price))status("Anúncio publicado. Item reservado.");
   else status("Selecione um item e informe um valor a partir de R$ 0,10.");
