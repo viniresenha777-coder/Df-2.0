@@ -232,7 +232,7 @@ $("offers").addEventListener("keydown",event=>{
 let efiReady=false, pending=false, mercadoPago=false, asaas=false;
 let sellerAssets=[],refreshMarket;
 function availableSellerAssets(assets){
-  return assets.filter(row=>row.confirmado===true&&["pack","bag","cash","vault"].includes(row.origem)&&
+  return assets.filter(row=>row.confirmado===true&&["pack","bag","cash","vault","vest"].includes(row.origem)&&
     row.item&& !["credit","credits","creditos"].includes(row.item.kind)&&
     !["credit","credits","creditos"].includes(row.item.id));
 }
