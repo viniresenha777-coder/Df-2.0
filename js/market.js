@@ -139,6 +139,23 @@ function openMarket() {
   marketRefresh();
 }
 
+window.fmMoveClanVault=async(args, expected)=>{
+ if(args.p_acao==="depositar"&&JSON.stringify((args.p_origem==="bag"?player.bag:player.pack)?.[args.p_pos])!==JSON.stringify(expected)){const current=(args.p_origem==="bag"?player.bag:player.pack)?.[args.p_pos];if(!current||Object.keys(expected||{}).some(key=>JSON.stringify(current[key])!==JSON.stringify(expected[key])))throw new Error("O item da mochila mudou. Reabra o baú.");}
+ if(!game?.hub||game.marketBusy)throw new Error("Use o Baú do Clã na base.");
+ if(args.p_acao==="retirar"&&(packUsed()>=packCapacity()||(args.p_origem==="bag"&&player.bag.length>=8)))throw new Error("Mochila cheia.");
+ const saved=checkpoint("Baú do Clã");
+ game.marketBusy=true;
+ try{
+  if(!await saved)throw new Error("Não foi possível salvar antes da transferência.");
+  return await fmCloud.clanVaultMove(args,data=>{
+   player.pack=data.pack;
+   player.bag=data.bag;
+   save.run.p.pack=data.pack;
+   save.run.p.bag=data.bag;
+  });
+ }finally{game.marketBusy=false;}
+};
+window.fmClanVaultItemName=(item,origin)=>origin==="bag"?(IMP[item.id]?.name||item.id):item.kind==="weapon"?(WDEF[item.id]?.name||item.id):item.kind==="vest"?(VESTS[item.id]?.name||item.id):(MATS[item.id]?.name||item.id);
 async function marketTrade(acao, args) {
   if (game.menu !== "market" || !game.hub || game.marketBusy || market.error) return;
   if (acao === "listar" &&

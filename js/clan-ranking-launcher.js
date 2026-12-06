@@ -151,13 +151,18 @@
             if(action==="estado"&&r.data)r.data.dinheiroMochila=window.fmClanWalletBalance?.()??0;
             if(action==="melhorar"&&r.data)window.fmRefreshClanBonuses?.();
             return r.data;
-          });
+          },async (args,expected)=>{
+            if(args)return window.fmMoveClanVault(args,expected);
+            const r=await client.rpc("fm_cla_bau_estado");
+            if(r.error)throw new Error(r.error.message);
+            return r.data;
+          },(item,origin)=>window.fmClanVaultItemName?.(item,origin)||String(item.id));
         };
         const listener=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==="fm-clan-close")windowDialog.close();};
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=doacao-mochila";
+        frame.src="/cla-visao-geral.html?v=bau-mochila-real";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";

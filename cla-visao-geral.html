@@ -33,7 +33,7 @@ const status=document.querySelector("#status");
 const fmt=new Intl.NumberFormat("pt-BR");
 const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
 document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
-window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy)=>{
+window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy, vaultService, itemName)=>{
  const heading=document.querySelector("#clan-heading");
  heading.textContent=clan.nome;
  const crest=add(heading,"span","","clan-crest");
@@ -115,17 +115,54 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
  const tile=add(stash,"button","","vault-tile");
  tile.type="button";
  const art=add(tile,"img","","vault-mark has-art");art.src="/img/ui/clan-bau.png";art.alt="";
- add(tile,"span","Ver baú de 40 slots");
+ add(tile,"span","Abrir Baú do Clã");
  const vault=document.querySelector("#vault-dialog");
- tile.onclick=()=>{
+ let mode="depositar";
+ let moving=false;
+ async function showVault(){
   vault.replaceChildren();
   const header=add(vault,"div","","vault-header");add(header,"h2","❄ Baú do Clã ❄");
   const close=add(header,"button","Fechar");close.onclick=()=>vault.close();
-  add(vault,"p","Transferências ainda indisponíveis.");
+  const tabs=add(vault,"nav","","vault-controls");
+  const message=add(vault,"p");message.setAttribute("role","status");
+  for(const [key,label] of [["depositar","Minha mochila"],["retirar","Baú compartilhado"]]){
+   const tab=add(tabs,"button",label);tab.setAttribute("aria-selected",String(mode===key));tab.onclick=()=>{if(!moving){mode=key;showVault();}};
+  }
+  let current;
+  try{current=await vaultService();}catch{message.textContent="Não foi possível carregar o inventário.";return;}
+  if(!current){message.textContent="Seu clã não foi localizado.";return;}
   const grid=add(vault,"div","","vault-slots");
-  for(let index=0;index<40;index++)add(grid,"div","","vault-slot empty");
-  vault.showModal();
- };
+  const backpack=[...current.mochila.map((item,index)=>({item,origem:"pack",slot:index})),...current.implantes.map((item,index)=>({item,origem:"bag",slot:index}))];
+  const items=mode==="depositar"?backpack:Array.from({length:40},(_,slot)=>current.slots.find(row=>row.slot===slot));
+  const allowed=mode==="depositar"?current.podeDepositar:current.podeRetirar;
+  const confirm=add(vault,"button",mode==="depositar"?"Depositar":"Retirar");confirm.disabled=true;
+  let selected=null;let operation=null;
+  for(const row of items){
+   if(!row){add(grid,"div","","vault-slot empty");continue;}
+   const cell=add(grid,"button",itemName(row.item,row.origem)+(row.item.qty?" ×"+row.item.qty:""),"vault-slot");
+   cell.onclick=()=>{
+    if(moving)return;
+    for(const button of grid.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button===cell));
+    selected=row;operation=crypto.randomUUID();confirm.disabled=!allowed;
+   };
+  }
+  if(!allowed)message.textContent="Seu cargo não permite esta ação.";
+  if(mode==="depositar"&&!items.length)message.textContent="Nenhum item disponível na mochila.";
+  confirm.onclick=async()=>{
+   if(!selected||!allowed||moving)return;
+   moving=true;confirm.disabled=true;
+   try{
+    await vaultService({p_acao:mode,p_origem:selected.origem,p_pos:selected.slot,p_operacao:operation},selected.item);
+    await showVault();status.textContent="Movimentação registrada.";
+   }catch(e){message.textContent=e.message||"Falha ao movimentar o item.";confirm.disabled=false;}
+   finally{moving=false;}
+  };
+  add(vault,"h3","Histórico");
+  const history=add(vault,"div","","vault-history");history.tabIndex=0;
+  if(!current.historico.length)add(history,"p","Ainda não houve movimentações.");
+  for(const event of current.historico)add(history,"p",event.nome+" · "+(event.acao==="depositar"?"depositou ":"retirou ")+itemName(event.item,event.item.kind?"pack":"bag"));
+ }
+ tile.onclick=()=>{if(vault.open)return;vault.showModal();showVault();};
  const bank=panel("Cofre e doações","donations");
  const buildings=panel("Construções","buildings");
  const cofre=add(bank,"div"), levels=add(buildings,"div");

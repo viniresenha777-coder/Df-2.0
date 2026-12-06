@@ -380,6 +380,25 @@ const fmCloud = (() => {
   pending=task.catch(()=>{});
   return task;
 };
+  const clanVaultMove = async (args,apply) => {
+  const playerId=user?.id;
+  const task=pending.then(async()=>{
+    if(!playerId||user?.id!==playerId||!revision)throw new Error("Salve a partida antes de mover itens.");
+    const state=JSON.parse(snapshot);
+    if(!state?.run?.p)throw new Error("Inventário do save indisponível.");
+    const {data,error}=await requireClient().rpc("fm_cla_bau_mover",{...args,p_revisao:revision});
+    if(error)throw new Error(error.message);
+    if(user?.id!==playerId||data?.revisao!==args.p_operacao||!Array.isArray(data.pack)||!Array.isArray(data.bag))throw new Error("Reabra o jogo para sincronizar a mochila.");
+    revision=data.revisao;
+    state.run.p.pack=data.pack;
+    state.run.p.bag=data.bag;
+    snapshot=JSON.stringify(state);
+    apply(data);
+    return data;
+  });
+  pending=task.catch(()=>{});
+  return task;
+};
   function marketAction(args) {
     const userId = user?.id;
     const operation = pending.then(async () => {
@@ -554,7 +573,7 @@ const fmCloud = (() => {
   }
   return { lastConfirmedAt: () => confirmedTime, resume, login, logout, resend, ping, protectedGameScript,
     sendPasswordRecovery, observeAuth, recoverySession, changeRecoveredPassword,
-    write, saleMail, marketAction, clanDonation, renameCharacter, passOperation, redeemCreditPurchase, read: () => snapshot, isActive: () => !!user, isAdmin: () => !!user && userIsAdmin, hasOnlineSave: () => revision !== null,
+    write, saleMail, marketAction, clanDonation, clanVaultMove, renameCharacter, passOperation, redeemCreditPurchase, read: () => snapshot, isActive: () => !!user, isAdmin: () => !!user && userIsAdmin, hasOnlineSave: () => revision !== null,
     userId: () => user ? user.id : null, socialClient: () => client,
     // administrador: o servidor confere a permissão em cada chamada
     ban: (uid, dias, motivo) => rpc("fm_banir", { alvo: uid, dias: dias || null, motivo: motivo || "" }),
