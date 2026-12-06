@@ -2201,7 +2201,7 @@ function drawHUD() {
   hudT(`NÍV ${player.level}: ${xpTxt}`, 12, ny, 11, "#e5e0c8", "left", true); ny += 15;
   hudT(`ENERGIA: ${Math.round(player.stamina)}%${player.exhausted ? " · EXAUSTO" : ""}`, 12, ny, 11, player.exhausted ? "#e05a4a" : "#e5e0c8", "left", true); ny += 15;
   hudT(`DINHEIRO NA MOCHILA · ${bankMoney(game.money)}`, 12, ny, 11, "#aad279", "left", true); ny += 15;
-  const holidayLabel = typeof fmHolidayLabel === "function" ? fmHolidayLabel() : EVENTO_NATAL.ativo ? "★ EVENTO DE NATAL · BÔNUS PARA TODOS" : "";
+  const holidayLabel = typeof fmBugActive === "function" && fmBugActive() && typeof fmHolidayLabel === "function" ? fmHolidayLabel() : "";
   game.holidayLabelRect = null;
   if (holidayLabel) {
     hudT(holidayLabel, 12, ny, 11, "#ffdb78", "left", true, 340);
@@ -2218,16 +2218,9 @@ function drawHUD() {
       hbar(12, ny + 4, 112, 4, condition.ratio, condition.color);
       ny += 17;
     }
-    ny += 6;
-    const RG = REGIONS[world.cell.tier], rc = RG.color === "#2a2a2e" ? "#9a9aa0" : RG.color;
-    if (inSafe()) hudT("ÁREA SEGURA", 12, ny, 11, "#6fd06a", "left", true);
-    else hudT(`PERIGO: ${RG.diff.toUpperCase()}`, 12, ny, 11, rc, "left", true);
-    ny += 15;
-    if (player.points + player.wpoints > 0) { hudT(`${player.points + player.wpoints} PONTOS PARA GASTAR (C)`, 12, ny, 10, "#ffd96a", "left", true); ny += 14; }
     if (player.hunger <= 0 || player.thirst <= 0) { hudT("COM FOME OU SEDE A ENERGIA NÃO VOLTA", 12, ny, 10, "#e07b5a", "left", true); ny += 14; }
     if (inf >= 100) { hudT("INFECÇÃO TERMINAL: VOCÊ PERDE VIDA · ANTIBIÓTICO (I)", 12, ny, 10, "#ff3b2f", "left", true); ny += 14; }
-    const rm = rescueMission();
-    if (rm) { hudT(game.escort ? "RESGATE: LEVE O SOBREVIVENTE A UM POSTO" : `RESGATE: SOBREVIVENTE EM ${rm.code}`, 12, ny, 10, "#8fe0a8", "left", true); ny += 14; }
+
   }
   game.hudBonusY = ny + 14;
 
