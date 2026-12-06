@@ -83,33 +83,61 @@ function weekendHordeRoute() {
   return [[0,0],[1,0],[2,0],[2,1],[2,2],[1,2],[0,2],[0,1]].map(([x,y]) => ({x:xs[x],y:ys[y]}));
 }
 const WEEKEND_HORDE_STARTS = [0, 1, 2, 4, 5, 6];
+const WEEKEND_HORDE_MIN_DISTANCE = 600;
 function tickWeekendHordes() {
   const now = bossNow(), event = weekendHordeSchedule(now);
   const sector = event?.sectors.get(world.cell);
   const slot = sector && now >= event.spawnAt ? event.slot : null;
-  if (slot === (world.weekendHordeSlot ?? null)) {
-    if (world.weekendHordeEnemies) {
-      zombies.push(...world.weekendHordeEnemies);
-      world.weekendHordeEnemies = null;
-    }
+  const sameSlot = slot === (world.weekendHordeSlot ?? null);
+  const saved = sameSlot ? world.weekendHordeEnemies : null;
+  if (sameSlot && !saved) return;
+  if (!sameSlot) {
+    zombies = zombies.filter(z => z.weekendHordeSlot == null);
+    world.weekendHordeSlot = null;
+    world.weekendHordeEnemies = null;
+  }
+  if (slot == null || now < (world.weekendHordeRetryAt || 0)) return;
+
+  const survivors = [player];
+  if (typeof fmSocial !== "undefined") survivors.push(...fmSocial.online().filter(fmSocial.sameLocation));
+  const isDistant = (x,y) => survivors.every(p => Math.hypot(x - p.x, y - p.y) >= WEEKEND_HORDE_MIN_DISTANCE);
+  const nearby = saved?.filter(z => !isDistant(z.x,z.y));
+  if (saved && !nearby.length) {
+    zombies.push(...saved);
+    world.weekendHordeEnemies = null;
     return;
   }
-  zombies = zombies.filter(z => z.weekendHordeSlot == null);
-  world.weekendHordeSlot = slot;
-  world.weekendHordeEnemies = null;
-  if (slot == null) return;
+
   const route = weekendHordeRoute();
   const available = route.flatMap(({x,y}) => {
     const points = [];
     for (let dx = -75; dx <= 75; dx += 18) for (let dy = -75; dy <= 75; dy += 18) {
-      if (walkable(x + dx, y + dy, 18)) points.push({x:x + dx,y:y + dy});
+      const px = x + dx, py = y + dy;
+      if (isDistant(px,py) && walkable(px,py,18)) points.push({x:px,y:py});
     }
     return points;
   });
-  if (!available.length) return;
-  const start = WEEKEND_HORDE_STARTS[sector.group], center = route[start];
+  if (!available.length) {
+    world.weekendHordeRetryAt = now + 1000;
+    return;
+  }
+  world.weekendHordeRetryAt = 0;
+  const center = route[WEEKEND_HORDE_STARTS[sector.group]];
   available.sort((a,b) =>
     Math.hypot(a.x - center.x, a.y - center.y) - Math.hypot(b.x - center.x, b.y - center.y));
+
+  if (saved) {
+    nearby.forEach((enemy,i) => {
+      const p = available[i % available.length];
+      enemy.x = p.x; enemy.y = p.y;
+      alertZombie(enemy);
+    });
+    zombies.push(...saved);
+    world.weekendHordeEnemies = null;
+    return;
+  }
+
+  world.weekendHordeSlot = slot;
   for (let i = 0; i < sector.count; i++) {
     const p = available[i % available.length];
     const enemy = makeZombie(p.x, p.y, pickZType(world.cell.zone), world.cell.zone);
