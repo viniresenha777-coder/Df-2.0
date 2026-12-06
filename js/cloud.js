@@ -367,14 +367,14 @@ const fmCloud = (() => {
   const playerId=user?.id;
   const task=pending.then(async()=>{
     if(!playerId||user?.id!==playerId||!revision)throw new Error("Salve a partida antes de doar.");
-    const {data,error}=await requireClient().rpc("fm_cla_doar",{p_valor:amount,p_revisao:revision,p_operacao:operation});
+    const {data,error}=await requireClient().rpc("fm_cla_doar_mochila",{p_valor:amount,p_revisao:revision,p_operacao:operation});
     if(error)throw new Error(error.message);
-    if(user?.id!==playerId||data?.revisao!==operation||!Number.isSafeInteger(data.banco))throw new Error("Abra o jogo novamente para sincronizar o saldo.");
+    if(user?.id!==playerId||data?.revisao!==operation||!Number.isSafeInteger(data.mochila))throw new Error("Abra o jogo novamente para sincronizar o saldo.");
     revision=data.revisao;
     const state=JSON.parse(snapshot);
-    state.bank=data.banco;
+    state.run.g.money=data.mochila;
     snapshot=JSON.stringify(state);
-    apply(data.banco);
+    apply(data.mochila);
     return data;
   });
   pending=task.catch(()=>{});

@@ -99,7 +99,7 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
    for(const role of info.cargos)add(version,"option",role.nome).value=role.id;
    const roleName=add(editor,"input");roleName.required=true;roleName.maxLength=32;roleName.placeholder="Nome do cargo";
    const description=add(editor,"input");description.maxLength=120;description.placeholder="Descrição";
-   const checks=[["convidar","Convidar"],["depositar","Depositar"],["retirar","Retirar"],["doar","Doar"],["melhorar","Melhorar construções"]].map(([value,label])=>{
+   const checks=[["convidar","Convidar"],["melhorar","Melhorar construções"]].map(([value,label])=>{
     const box=add(editor,"label");const input=add(box,"input");input.type="checkbox";input.value=value;box.append(" "+label);return input;
    });
    const save=add(editor,"button","Salvar cargo");
@@ -134,12 +134,14 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   const data=await economy("estado");
   cofre.replaceChildren();levels.replaceChildren();
   add(cofre,"p","Saldo do clã: $"+fmt.format(data.saldo));
+  const available=Math.max(0,Math.floor(Number(data.dinheiroMochila)||0));
+  add(cofre,"p","Dinheiro na mochila: $"+fmt.format(available));
   if(data.podeDoar){
    const form=add(cofre,"form");
-   const amount=add(form,"input");amount.type="number";amount.min="1";amount.max="9007199254740991";amount.required=true;amount.setAttribute("aria-label","Valor da doação");
-   const submit=add(form,"button","Doar do banco");
+   const amount=add(form,"input");amount.type="number";amount.min="1";amount.max=String(available);amount.required=true;amount.setAttribute("aria-label","Valor da doação");
+   const submit=add(form,"button","Doar da mochila");submit.disabled=available<1;
    form.onsubmit=async e=>{
-    e.preventDefault();const value=Number(amount.value);if(!Number.isSafeInteger(value)||value<1)return;
+    e.preventDefault();const value=Number(amount.value);if(!Number.isSafeInteger(value)||value<1||value>available)return;
     if(pendingDonation?.value!==value)pendingDonation={value,id:crypto.randomUUID()};
     submit.disabled=true;amount.disabled=true;
     try{await economy("doar",pendingDonation);pendingDonation=null;status.textContent="Doação registrada.";await economyView();}
