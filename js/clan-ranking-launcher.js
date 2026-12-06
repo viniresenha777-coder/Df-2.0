@@ -122,7 +122,45 @@
           const invites=document.createElement("button");
           invites.textContent="Ver convites no Correio";
           invites.onclick=()=>window.fmOpenClanMail();
-          windowDialog.replaceChildren(close,title,create,invites,status);
+          const menu=document.createElement("nav");
+          const createTab=document.createElement("button");createTab.textContent="Criar clã";
+          const applyTab=document.createElement("button");applyTab.textContent="Solicitar entrada";
+          menu.append(createTab,applyTab,invites);
+          const directory=document.createElement("section");directory.hidden=true;
+          const toggle=show=>{
+            create.hidden=show;directory.hidden=!show;
+            createTab.setAttribute("aria-pressed",String(!show));applyTab.setAttribute("aria-pressed",String(show));
+            title.textContent=show?"Encontrar um clã":"Criar clã";
+            status.textContent="";
+          };
+          createTab.onclick=()=>toggle(false);
+          applyTab.onclick=async()=>{
+            toggle(true);directory.textContent="Carregando clãs…";
+            try{
+              const res=await client.rpc("fm_cla_diretorio");
+              if(res.error||!Array.isArray(res.data))throw new Error();
+              directory.replaceChildren();
+              if(!res.data.length)directory.textContent="Nenhum clã cadastrado.";
+              for(const team of res.data){
+                const item=document.createElement("article");
+                const name=document.createElement("h3");name.textContent=team.nome;
+                const details=document.createElement("p");
+                details.textContent="Líder: "+team.lider+" · "+(team.posicao?team.posicao+"º no ranking de XP · "+Number(team.pontos).toLocaleString("pt-BR")+" pontos":"Fora do ranking público");
+                const send=document.createElement("button");send.textContent=team.solicitado?"Pedido enviado":"Solicitar entrada";send.disabled=team.solicitado;
+                send.onclick=async()=>{
+                  send.disabled=true;
+                  try{
+                    const reply=await client.rpc("fm_cla_solicitar_entrada",{p_cla:team.id});
+                    if(reply.error||!reply.data)throw new Error();
+                    send.textContent="Pedido enviado";status.textContent="Solicitação enviada aos responsáveis do clã.";
+                  }catch{send.disabled=false;status.textContent="Não foi possível enviar a solicitação.";}
+                };
+                item.append(name,details,send);directory.append(item);
+              }
+            }catch{directory.textContent="Não foi possível carregar a lista de clãs.";}
+          };
+          toggle(false);
+          windowDialog.replaceChildren(close,title,menu,create,directory,status);
           status.textContent="";
           return;
         }
@@ -156,13 +194,17 @@
             const r=await client.rpc("fm_cla_bau_estado");
             if(r.error)throw new Error(r.error.message);
             return r.data;
-          },(item,origin)=>window.fmClanVaultItemName?.(item,origin)||String(item.id));
+          },(item,origin)=>window.fmClanVaultItemName?.(item,origin)||String(item.id),async args=>{
+            const r=args?await client.rpc("fm_cla_responder_solicitacao",args):await client.rpc("fm_cla_listar_solicitacoes");
+            if(r.error)throw new Error(r.error.message);
+            return r.data;
+          });
         };
         const listener=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==="fm-clan-close")windowDialog.close();};
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=bau-mochila-real";
+        frame.src="/cla-visao-geral.html?v=solicitacoes-de-entrada";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";

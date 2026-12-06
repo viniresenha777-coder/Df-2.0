@@ -33,7 +33,7 @@ const status=document.querySelector("#status");
 const fmt=new Intl.NumberFormat("pt-BR");
 const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
 document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
-window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy, vaultService, itemName)=>{
+window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy, vaultService, itemName, requests)=>{
  const heading=document.querySelector("#clan-heading");
  heading.textContent=clan.nome;
  const crest=add(heading,"span","","clan-crest");
@@ -99,7 +99,7 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
    for(const role of info.cargos)add(version,"option",role.nome).value=role.id;
    const roleName=add(editor,"input");roleName.required=true;roleName.maxLength=32;roleName.placeholder="Nome do cargo";
    const description=add(editor,"input");description.maxLength=120;description.placeholder="Descrição";
-   const checks=[["convidar","Convidar"],["melhorar","Melhorar construções"]].map(([value,label])=>{
+   const checks=[["convidar","Convidar"],["aprovar","Aprovar entradas"],["melhorar","Melhorar construções"]].map(([value,label])=>{
     const box=add(editor,"label");const input=add(box,"input");input.type="checkbox";input.value=value;box.append(" "+label);return input;
    });
    const save=add(editor,"button","Salvar cargo");
@@ -111,6 +111,32 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   }catch{add(management,"p","Não foi possível carregar os cargos.");}
  }
  renderRoles();
+ const incoming=add(members,"div");
+ const reloadRequests=add(members,"button","Ver pedidos de entrada");
+ reloadRequests.onclick=async()=>{
+  incoming.replaceChildren();reloadRequests.disabled=true;
+  try{
+   const entries=await requests();
+   if(!entries.length){add(incoming,"p","Nenhum pedido disponível.");return;}
+   for(const entry of entries){
+    const row=add(incoming,"div","","row");add(row,"strong",entry.nome);
+    const buttons=[];
+    for(const [label,accept] of [["Aceitar",true],["Recusar",false]]){
+     const respond=add(row,"button",label);buttons.push(respond);
+     respond.onclick=async()=>{
+      buttons.forEach(b=>b.disabled=true);
+      try{
+       if(!await requests({p_cla:entry.cla,p_jogador:entry.jogador,p_aceitar:accept}))throw new Error();
+       status.textContent=accept?"Entrada aprovada.":"Pedido recusado.";
+       row.remove();if(accept)await renderRoles();
+      }catch{status.textContent="Não foi possível responder ao pedido.";}
+      finally{buttons.forEach(b=>b.disabled=false);}
+     };
+    }
+   }
+  }catch{add(incoming,"p","Não foi possível carregar os pedidos.");}
+  finally{reloadRequests.disabled=false;}
+ };
  const stash=panel("Baú do Clã","stash");
  const tile=add(stash,"button","","vault-tile");
  tile.type="button";
