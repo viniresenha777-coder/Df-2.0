@@ -84,7 +84,7 @@ main,main::after{background-image:url("mercado-negro-pix-natal.jpg")}
 <section class="panel" id="newListing" hidden><h2>Anunciar</h2><form id="listForm" class="form">
 <label>Item do inventário<select id="asset" required></select></label>
 <label>Preço em reais<input id="price" type="text" inputmode="decimal" value="10,00" required></label>
-<button class="primary">Anunciar</button></form>
+<button class="primary" id="submitListing" type="submit">Anunciar</button></form>
 <form id="sellerPixKey" class="form" hidden>
 <label>Tipo de chave <select name="tipo"><option value="EMAIL">E-mail</option><option value="CPF">CPF</option><option value="CNPJ">CNPJ</option><option value="PHONE">Telefone</option><option value="EVP">Chave aleatória</option></select></label>
 <label>Chave Pix do vendedor <input name="chave" maxlength="77" autocomplete="off" required></label>
@@ -231,6 +231,11 @@ $("offers").addEventListener("keydown",event=>{
 });
 let efiReady=false, pending=false, mercadoPago=false, asaas=false;
 let sellerAssets=[],refreshMarket;
+function availableSellerAssets(assets){
+  return assets.filter(row=>row.confirmado===true&&["pack","bag","cash","vault"].includes(row.origem)&&
+    row.item&& !["credit","credits","creditos"].includes(row.item.kind)&&
+    !["credit","credits","creditos"].includes(row.item.id));
+}
 const itemCategories={weapon:"Arma",implant:"Implante",backpack:"Mochila",mat:"Blueprint",vest:"Colete",money:"Dinheiro do jogo"};
 // Nomes usados pelo inventário do jogo, a partir das definições de itens.
 const gameItemNames=Object.freeze({
@@ -587,16 +592,25 @@ function render(){
   $("seller").setAttribute("aria-pressed",role==="seller");
   $("newListing").hidden=role!=="seller";
   $("resumePix").hidden=role!=="buyer"||!activeOrder;
-  $("asset").replaceChildren(...inventory.filter(item=>!asaas||previewItems.get(item.id)?.canList).map(item=>{
-    const option=element("option",item.name);option.value=item.id;return option;
-  }));
+  const assetSelect=$("asset");
   const selectedKind=$("offerKind").value;
-  if(asaas)$("asset").replaceChildren(...sellerAssets.map((row,index)=>{
+  const options=asaas?sellerAssets.map((row,index)=>{
     const name=row.item.kind==="money"?"Dinheiro na mão · $ "+Number(row.item.qty).toLocaleString("pt-BR")
       :gameItemName(row.item);
-    const option=element("option",row.confirmado===false?name+" · aguardando validação":name);
-    option.value=String(index);option.disabled=row.confirmado===false;return option;
-  }));
+    const option=element("option",row.origem==="vault"?name+" · Baú":name);
+    option.value=String(index);return option;
+  }):inventory.map(item=>{
+    const option=element("option",item.name);option.value=item.id;return option;
+  });
+  const unavailable=asaas&&options.length===0;
+  if(unavailable){
+    const placeholder=element("option","Nenhum item disponível para anunciar");
+    placeholder.value="";
+    options.push(placeholder);
+  }
+  assetSelect.replaceChildren(...options);
+  assetSelect.disabled=unavailable;
+  $("submitListing").disabled=unavailable;
   const rows=listings.filter(listing=>{
     if(selectedKind&&(previewItems.get(listing.item.id)?.kind??listing.item.kind)!==selectedKind)return false;
     if(asaas&&listing.mine!==(role==="seller"))return false;
@@ -708,7 +722,7 @@ $("listForm").onsubmit=async event=>{
   const price=Number(whole)*100+Number(decimal.padEnd(2,"0"));
   if(asaas){
     if(price<399){status("O preço mínimo do anúncio é R$ 3,99. Com o acréscimo, o Pix totaliza R$ 6,98.");return;}
-    const row=sellerAssets[Number($("asset").value)];if(!row)return;
+    const row=sellerAssets[Number($("asset").value)];if(!row||$("asset").disabled)return;
     const units=row.origem==="cash"?Number(prompt("Quanto do dinheiro na mão deseja anunciar?")):1;
     if(!Number.isSafeInteger(units)||units<1||(row.origem==="cash"&&units>row.item.qty))return;
     try{await branchRequest("/rest/v1/rpc/fm_pix_reservar",{origem:row.origem,posicao:row.posicao,unidades:units,preco:price,versao:row.versao,equipamento:row.equipamento});await refreshMarket();status("Item reservado.");}
@@ -744,8 +758,7 @@ marketConfig.then(async ({ready,mercadoPago:useMp,asaas:useAsaas,items})=>{
     const loadOffers=async()=>{
       const offers=await branchRequest("/rest/v1/rpc/fm_pix_listar",{});
       const assets=await branchRequest("/rest/v1/rpc/fm_pix_inventario_para_anuncio",{});
-      sellerAssets=assets.filter(row=>["pack","bag","cash"].includes(row.origem)&&
-        row.item?.kind!=="credits"&&row.item?.kind!=="credit");
+      sellerAssets=availableSellerAssets(assets);
       listings.length=0;
       for(const offer of offers){
         const item=previewItems.get(offer.item.id==="brasa_fantasma"?"brasa":offer.item.id);
