@@ -41,6 +41,12 @@ header nav{display:contents}
 #newListing p{margin-top:.3em;font-size:.87em;line-height:1.15}
 #account{top:60.6%;height:11.7%}
 #status{position:absolute;left:5%;right:5%;top:75%;height:11%;overflow:auto;margin:0}
+main:not(.four-weapon-display){width:min(100%,108.29dvh);min-height:0;font-size:clamp(10px,1.6dvh,16px)}
+main:not(.four-weapon-display) #newListing{font-size:clamp(8px,1.35dvh,13px)}
+main:not(.four-weapon-display) #account{top:60.4%;height:14.1%;padding:clamp(4px,.75dvh,10px)}
+main:not(.four-weapon-display) #assets{margin-top:.25em;line-height:1.25}
+main:not(.four-weapon-display) #status{top:76%;height:10%;line-height:1.22}
+
 .offer{padding:clamp(4px,.8vw,12px) 0}.heading,.offer,.form{gap:7px}.form{margin-top:7px}.form>*{width:auto}h2{font-size:1.12em}button,input,select{padding:.35em .55em}
 #order img{width:clamp(64px,12vw,160px);height:auto;float:left;margin-right:10px} #order input{max-width:100%}
 .offer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6em}
