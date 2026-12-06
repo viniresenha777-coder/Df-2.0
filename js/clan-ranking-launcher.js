@@ -204,7 +204,7 @@
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=solicitacoes-de-entrada";
+        frame.src="/cla-visao-geral.html?v=bau-quantidade";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";

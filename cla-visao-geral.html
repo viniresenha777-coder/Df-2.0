@@ -162,31 +162,47 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   const items=mode==="depositar"?backpack:Array.from({length:40},(_,slot)=>current.slots.find(row=>row.slot===slot));
   const allowed=mode==="depositar"?current.podeDepositar:current.podeRetirar;
   const confirm=add(vault,"button",mode==="depositar"?"Depositar":"Retirar");confirm.disabled=true;
+  const quantityLabel=add(vault,"label","Quantidade ");
+  quantityLabel.hidden=true;
+  const quantity=add(quantityLabel,"input");
+  quantity.type="number";quantity.min="1";quantity.step="1";quantity.required=true;
   let selected=null;let operation=null;
+  const validQuantity=()=>quantity.checkValidity()&&Number.isSafeInteger(quantity.valueAsNumber);
+  const updateConfirm=()=>{confirm.disabled=!selected||!allowed||moving||!validQuantity();};
+  quantity.oninput=updateConfirm;
   for(const row of items){
    if(!row){add(grid,"div","","vault-slot empty");continue;}
    const cell=add(grid,"button",itemName(row.item,row.origem)+(row.item.qty?" ×"+row.item.qty:""),"vault-slot");
    cell.onclick=()=>{
     if(moving)return;
     for(const button of grid.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button===cell));
-    selected=row;operation=crypto.randomUUID();confirm.disabled=!allowed;
+    if(selected!==row)operation=null;
+    selected=row;
+    const count=Number(row.item.qty);
+    const limit=row.item.kind==="mat"&&Number.isSafeInteger(count)&&count>1?count:1;
+    quantity.max=String(limit);quantity.value="1";
+    quantityLabel.hidden=limit===1;
+    quantity.setAttribute("aria-label",mode==="depositar"?"Quantidade a depositar":"Quantidade a retirar");
+    updateConfirm();
    };
   }
   if(!allowed)message.textContent="Seu cargo não permite esta ação.";
   if(mode==="depositar"&&!items.length)message.textContent="Nenhum item disponível na mochila.";
   confirm.onclick=async()=>{
-   if(!selected||!allowed||moving)return;
-   moving=true;confirm.disabled=true;
+   if(!selected||!allowed||moving||!validQuantity())return;
+   const amount=quantity.valueAsNumber;
+   if(operation?.amount!==amount)operation={amount,id:crypto.randomUUID()};
+   moving=true;confirm.disabled=true;quantity.disabled=true;
    try{
-    await vaultService({p_acao:mode,p_origem:selected.origem,p_pos:selected.slot,p_operacao:operation},selected.item);
+    await vaultService({p_acao:mode,p_origem:selected.origem,p_pos:selected.slot,p_operacao:operation.id,p_quantidade:amount},selected.item);
     await showVault();status.textContent="Movimentação registrada.";
-   }catch(e){message.textContent=e.message||"Falha ao movimentar o item.";confirm.disabled=false;}
-   finally{moving=false;}
+   }catch(e){message.textContent=e.message||"Falha ao movimentar o item.";}
+   finally{moving=false;quantity.disabled=false;updateConfirm();}
   };
   add(vault,"h3","Histórico");
   const history=add(vault,"div","","vault-history");history.tabIndex=0;
   if(!current.historico.length)add(history,"p","Ainda não houve movimentações.");
-  for(const event of current.historico)add(history,"p",event.nome+" · "+(event.acao==="depositar"?"depositou ":"retirou ")+itemName(event.item,event.item.kind?"pack":"bag"));
+  for(const event of current.historico)add(history,"p",event.nome+" · "+(event.acao==="depositar"?"depositou ":"retirou ")+itemName(event.item,event.item.kind?"pack":"bag")+(event.item.qty?" ×"+event.item.qty:""));
  }
  tile.onclick=()=>{if(vault.open)return;vault.showModal();showVault();};
  const bank=panel("Cofre e doações","donations");

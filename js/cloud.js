@@ -386,7 +386,7 @@ const fmCloud = (() => {
     if(!playerId||user?.id!==playerId||!revision)throw new Error("Salve a partida antes de mover itens.");
     const state=JSON.parse(snapshot);
     if(!state?.run?.p)throw new Error("Inventário do save indisponível.");
-    const {data,error}=await requireClient().rpc("fm_cla_bau_mover",{...args,p_revisao:revision});
+    const {data,error}=await requireClient().rpc("fm_cla_bau_mover_quantidade",{...args,p_revisao:revision});
     if(error)throw new Error(error.message);
     if(user?.id!==playerId||data?.revisao!==args.p_operacao||!Array.isArray(data.pack)||!Array.isArray(data.bag))throw new Error("Reabra o jogo para sincronizar a mochila.");
     revision=data.revisao;
