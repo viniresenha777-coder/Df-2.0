@@ -286,65 +286,50 @@ function drawHubPageArrow() {
   }, true);
 }
 
+let hubServicesSnow;
+function drawHubServicesSnow() {
+  if (!hubServicesSnow) {
+    hubServicesSnow = new Image();
+    hubServicesSnow.src = "img/ui/base-neve-fundo.png";
+  }
+  // Replace only the baked-in service tiles. Keep the original frame, ornaments and controls.
+  const x = 307, y = 65, width = 618, height = 431;
+  if (hubServicesSnow.complete && hubServicesSnow.naturalWidth) {
+    ctx.drawImage(hubServicesSnow, x, y, width, height);
+  } else {
+    ctx.fillStyle = "#101720";
+    ctx.fillRect(x, y, width, height);
+  }
+}
+
 function drawHubServicesPage() {
-  ctx.fillStyle = "#0b0c0a";
-  ctx.fillRect(0, 0, W, H);
-  if (HUB_NATAL.complete && HUB_NATAL.naturalWidth) ctx.drawImage(HUB_NATAL, 0, 0, W, H);
-
-  ctx.fillStyle = "#401611";
-  rr(14, 8, W - 28, 34, 6); ctx.fill();
-  shadowTxt("Base", W / 2, 33, 19, "#fff0d7", "center", true);
-
-  const left = Math.round(W * 0.31);
-  const right = Math.round(W * 0.955);
-  const top = 59;
-  const panelHeight = H - top - 58;
-  const background = ctx.createLinearGradient(0, top, 0, top + panelHeight);
-  background.addColorStop(0, "#251719");
-  background.addColorStop(1, "#101a20");
-  ctx.fillStyle = background;
-  rr(left, top, right - left, panelHeight, 12); ctx.fill();
-  ctx.strokeStyle = "#ad7040"; ctx.lineWidth = 2; ctx.stroke();
-  uiSnow(left + 4, top + 4, right - left - 8, panelHeight - 8, 0.3);
-
   if (!hubPageArt) {
     hubPageArt = new Image();
-    hubPageArt.src = "img/ui/base-cartoes-natal.png";
+    hubPageArt.src = "img/ui/base-cartoes-neve.png";
   }
-  const gap = 22;
-  const size = Math.min(246, Math.floor((right - left - gap - 40) / 2));
-  const start = Math.round((left + right - size * 2 - gap) / 2);
-  const y = top + Math.round((panelHeight - size) / 2);
-  const cards = ["Mercado Negro Pix", "Clã"];
-  cards.forEach((name, index) => {
-    const x = start + index * (size + gap);
+  const width = 195, height = 138, gap = 13;
+  const start = 311, y = 66;
+  ["Mercado Pix", "Clã"].forEach((name, index) => {
+    const x = start + index * (width + gap);
     if (hubPageArt.complete && hubPageArt.naturalWidth) {
       const tileWidth = hubPageArt.naturalWidth / 2;
-      ctx.drawImage(hubPageArt, index * tileWidth, 0, tileWidth, hubPageArt.naturalHeight, x, y, size, size);
+      ctx.drawImage(hubPageArt, index * tileWidth, 0, tileWidth, hubPageArt.naturalHeight, x, y, width, height);
     } else {
-      ctx.fillStyle = "#371d1c";
-      rr(x, y, size, size, 8); ctx.fill();
-      ctx.strokeStyle = "#d0a368"; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = "#e9e6df"; ctx.lineWidth = 2;
+      rr(x, y, width, height, 8); ctx.stroke();
     }
-    const yLabel = y + Math.round(size * 0.85);
-    ctx.fillStyle = "rgba(36, 8, 8, 0.78)";
-    rr(x + 13, yLabel - 20, size - 26, 40, 6); ctx.fill();
-    shadowTxt(name, x + size / 2, yLabel + 7, 22, "#fff0d7", "center", true, size - 34);
-    if (index === 1) {
-      shadowTxt("Indisponível", x + size / 2, y + size + 22, 12, "#dfc2a4", "center", true);
-      return;
+    shadowTxt(name, x + width / 2, y + 110, 20, "#fff0d7", "center", true, width - 20);
+    if (mouse.x >= x && mouse.x <= x + width && mouse.y >= y && mouse.y <= y + height) {
+      ctx.strokeStyle = "#ffe29c"; ctx.lineWidth = 2;
+      rr(x + 2, y + 2, width - 4, height - 4, 7); ctx.stroke();
     }
-    if (mouse.x >= x && mouse.x <= x + size && mouse.y >= y && mouse.y <= y + size) {
-      ctx.strokeStyle = "#ffe29c"; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
-    }
-    regClick(x, y, size, size, () => {
-      if (!window.fmOpenMarketPix?.()) toast("Mercado Negro Pix indisponível.");
+    regClick(x, y, width, height, () => {
+      const open = index === 0 ? window.fmOpenMarketPix : window.fmOpenClanRanking;
+      if (!open?.()) toast(name + " indisponível.");
     });
   });
-  drawHubPageArrow();
 }
 function drawHub() {
-  if (game.hubSecondPage) { drawHubServicesPage(); return; }
   if (hubNatalReady()) { drawHubNatal(); return; }
   const h = game.inside;
   ctx.fillStyle = "#0b0c0a"; ctx.fillRect(0, 0, W, H);
@@ -386,12 +371,13 @@ function drawHub() {
   btn(W - 300, 6, 158, 26, "Mercado Negro", openMarket);
 
   // planta da base
-  if (!drawHubArt()) {
+  if (game.hubSecondPage) drawHubServicesPage();
+  else if (!drawHubArt()) {
     ctx.fillStyle = "rgba(0,0,0,0.5)"; ctx.fillRect(290, 82, 552, 412);
     ctx.strokeStyle = "#3d3a33"; ctx.lineWidth = 3; ctx.strokeRect(290, 82, 552, 412);
     for (const r of HUB_ROOMS) drawHubRoom(r);
   }
-  txt("Clique numa sala para usar · Esc ou E volta para a rua", 566, 520, 12, "#8a8672", "center");
+  if (!game.hubSecondPage) txt("Clique numa sala para usar · Esc ou E volta para a rua", 566, 520, 12, "#8a8672", "center");
   if (inSafe() && player.hp < player.maxHp) txt("Descansando na base: a vida volta aos poucos", 566, 540, 12, "#6fd06a", "center");
 
   drawHubPanel(false);
@@ -521,6 +507,7 @@ function drawHubNatal() {
   ctx.fillStyle = "#0b0c0a"; ctx.fillRect(0, 0, W, H);
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(HUB_NATAL, 0, 0, W, H);
+  if (game.hubSecondPage) drawHubServicesSnow();
   uiSnow(268, 50, 678, 545, 0.5);                    // neve caindo sobre as salas
   shadowTxt(h.name.toUpperCase(), 421, 31, 20, "#ffe2a8", "center", true, 190);
   hubNatalButton("credit", openCreditShop);
@@ -529,7 +516,8 @@ function drawHubNatal() {
   hubNatalButton("market", openMarket);
   ctx.fillStyle = "#131910"; rr(845, 10, 90, 29, 7); ctx.fill();
   btn(845, 10, 90, 29, "Ranking", () => openChampionshipWindow());
-  drawHubNatalRooms();
+  if (game.hubSecondPage) drawHubServicesPage();
+  else drawHubNatalRooms();
   if (inSafe() && player.hp < player.maxHp) shadowTxt("Descansando na base: a vida volta aos poucos", 590, 538, 12, "#8bed92", "center", true);
   drawHubPanel(true);
   uiSnow(14, 50, 248, 545, 0.35);                    // neve leve também na frente do painel
