@@ -22,246 +22,62 @@ body{background:#111b18}.clan-backdrop{position:fixed;inset:0;width:100%;height:
 </style>
 <img class="clan-backdrop" alt="" src="/img/ui/clan-natal-fundo.png"><style id="clan-profile-style">
 #clan-profile{color:inherit;background:#20281e;border:1px solid #b89a61;border-radius:8px;width:min(92vw,640px);padding:14px}#clan-profile::backdrop{background:#090b09bd}.crest-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}.crest-picker button{padding:4px;min-width:0}.crest-picker button[aria-pressed=true]{outline:2px solid #ffd582;background:#724b2a}.clan-crest{display:inline-block;vertical-align:middle;width:clamp(24px,7vw,64px);aspect-ratio:1;background:var(--clan-crests,none) no-repeat;background-size:500% 200%;background-position:var(--crest-x,0%) var(--crest-y,0%)}#clan-heading .clan-crest{width:42px;margin-right:8px}.crest-picker small{display:block;font-size:clamp(.48rem,1.5vw,.8rem)}
-</style><style>.clan-crest{position:relative;overflow:hidden;background:none}.clan-crest img{position:absolute;display:block;width:500%;height:200%;max-width:none;pointer-events:none}</style><style>.vault-history{height:112px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:5px}.vault-history:focus-visible{outline:2px solid #e6c28c;outline-offset:2px}.vault-history p{margin:0;padding:4px 0;border-bottom:1px solid #454939}</style><main>
-<header><button id="clan-close" type="button">← Voltar à base</button><button id="clan-live" type="button">Criação e ranking do jogo</button><h1 id="clan-heading">Clã</h1><button id="clan-profile-trigger" type="button">Escolher nome e brasão</button><p>Modo demonstração · Cargos, baú e doações usam dados de exemplo.</p></header>
-<div class="row"><label for="actor">Simular jogador</label><select id="actor"></select><strong id="balance"></strong></div>
-<nav aria-label="Seções do clã" id="tabs"></nav>
+</style><style>.clan-crest{position:relative;overflow:hidden;background:none}.clan-crest img{position:absolute;display:block;width:500%;height:200%;max-width:none;pointer-events:none}</style><main>
+<header><button id="clan-close" type="button">← Voltar à base</button><h1 id="clan-heading">Clã</h1></header>
+
 <div id="status" role="status"></div>
 <section id="content"></section>
 </main><dialog id="clan-profile" aria-label="Nome e brasão do clã"></dialog><dialog id="vault-dialog" aria-label="Baú do clã"></dialog>
-<script>
-"use strict";
-const permissions = { deposit:"Depositar itens", withdraw:"Retirar itens", donate:"Doar dinheiro", build:"Melhorar construções" };
-const roles = [{id:1,name:"Guardião",description:"Cuida do baú",rights:["deposit","withdraw","donate"]},{id:2,name:"Recruta",description:"Apoia o refúgio",rights:["deposit","donate"]}];
-const members = [{name:"Líder",role:0,clanXp:3200000,money:15000,items:{"Kit médico":2}},{name:"Sentinela",role:1,clanXp:1800000,money:9000,items:{"Kit médico":3}},{name:"Batedor",role:2,clanXp:1100000,money:7000,items:{"Sucata":4}}];
-const maxBuildingLevel = 20; const buildings = [{name:"Oficina",stat:"Chance de saque",initialTenths:2,maxTenths:100,level:1},{name:"Enfermaria",stat:"Vida máxima",initialTenths:5,maxTenths:100,level:1},{name:"Campo de Tiro",stat:"Dano",initialTenths:2,maxTenths:60,level:1}];
-const rivals = [{name:"Pacto da Névoa",points:7900},{name:"Corvos da Madrugada",points:5500}];
-const stash = {"Kit médico":5,"Sucata":12};
-const log = [];
-let treasury=750000, player=0, page="Visão geral";
-const tabs=["Visão geral","Membros","Cargos","Baú","Doações","Construções","Ranking"];
-const actor=document.querySelector("#actor"), root=document.querySelector("#content"), status=document.querySelector("#status"); let content=root;
-const fmt=n=>n.toLocaleString("pt-BR");
-const cash=n=>"$"+fmt(n);
-const can=right=>player===0||!!roles.find(r=>r.id===members[player].role)?.rights.includes(right);
-function el(tag,text,parent){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(parent)parent.append(node);return node;}
-function field(parent,tag,options){return Object.assign(el(tag,undefined,parent),options);}
-function option(select,value,text){el("option",text,select).value=value;}
-function button(parent,text,fn,disabled=false){const node=el("button",text,parent);node.type="button";node.disabled=disabled;node.onclick=fn;return node;}
-function result(message){status.textContent=message;render();}
-function form(parent,text,submit){const node=el("form",undefined,parent);node.onsubmit=e=>{e.preventDefault();submit();};return [node,()=>el("button",text,node)];}
-function rolesPage(){
- el("h2",page==="Membros"?"Membros":"Cargos e membros",content);
- for(const member of members){
-  const row=el("div",undefined,content);row.className="row";
-  el("strong",member.name,row);
-  if(member.role===0){el("span","Criador do clã",row);continue;}
-  const select=el("select",undefined,row);select.setAttribute("aria-label","Cargo de "+member.name);
-  roles.forEach(r=>option(select,r.id,r.name));select.value=member.role;select.disabled=player!==0;
-  select.onchange=()=>{if(player!==0)return;member.role=Number(select.value);result("Cargo atualizado.");};
+<script>const app=document.querySelector("#content");
+const status=document.querySelector("#status");
+const fmt=new Intl.NumberFormat("pt-BR");
+const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
+document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
+window.renderClanOverview=(clan, fetchRanking)=>{
+ const heading=document.querySelector("#clan-heading");
+ heading.textContent=clan.nome;
+ const crest=add(heading,"span","","clan-crest");
+ const i=clan.brasao-1;
+ crest.style.cssText="width:54px;height:54px;margin:0 0 0 10px;background:url(/img/ui/clan-crests.png) no-repeat;background-size:500% 200%;background-position:"+((i%5)*25)+"% "+(Math.floor(i/5)*100)+"%";
+ app.classList.add("overview");
+ const panel=(title,kind)=>{const p=add(app,"article","","panel "+kind);add(p,"h2",title);return p;};
+ const members=panel("Cargos e membros","roles");
+ add(members,"p",fmt.format(clan.membros)+" "+(clan.membros===1?"membro":"membros"));
+ add(members,"small","Cargos e convites ainda indisponíveis.");
+ const stash=panel("Baú do Clã","stash");
+ const tile=add(stash,"button","","vault-tile");
+ tile.type="button";
+ const art=add(tile,"img","","vault-mark has-art");art.src="/img/ui/clan-bau.png";art.alt="";
+ add(tile,"span","Ver baú de 40 slots");
+ const vault=document.querySelector("#vault-dialog");
+ tile.onclick=()=>{
+  vault.replaceChildren();
+  const header=add(vault,"div","","vault-header");add(header,"h2","❄ Baú do Clã ❄");
+  const close=add(header,"button","Fechar");close.onclick=()=>vault.close();
+  add(vault,"p","Transferências ainda indisponíveis.");
+  const grid=add(vault,"div","","vault-slots");
+  for(let index=0;index<40;index++)add(grid,"div","","vault-slot empty");
+  vault.showModal();
+ };
+ const bank=panel("Cofre e doações","donations");add(bank,"p","Doações ainda indisponíveis.");
+ const buildings=panel("Construções","buildings");add(buildings,"p","Enfermaria · Oficina · Campo de Tiro");add(buildings,"small","Melhorias ainda indisponíveis.");
+ const rank=panel("Ranking de Clãs","ranking"); const nav=add(rank,"nav"), list=add(rank,"ol");
+ let generation=0;
+ for(const [category,label] of [["xp","XP"],["loot","Loot"],["zumbis","Abates"]]){
+  const button=add(nav,"button",label);
+  button.onclick=async()=>{
+   const current=++generation;list.replaceChildren();status.textContent="";
+   for(const b of nav.children)b.setAttribute("aria-selected",String(b===button));
+   try{
+    const rows=await fetchRanking(category);
+    if(current!==generation)return;
+    for(const row of rows)add(list,"li",row.nome+" · "+fmt.format(row.pontos));
+    if(!rows.length)add(list,"li","Nenhum clã neste ranking.");
+   }catch{if(current===generation)status.textContent="Ranking indisponível.";}
+  };
  }
- if(page==="Membros")return; const editor=el("div",undefined,content);
- function edit(role){
-  editor.replaceChildren();
-  const [node,submit]=form(editor,"Salvar cargo",()=>{
-   if(player!==0||!name.value.trim())return;
-   const values={name:name.value.trim(),description:description.value.trim(),rights:checks.filter(c=>c.checked).map(c=>c.value)};
-   if(role)Object.assign(role,values);else roles.push({id:Math.max(0,...roles.map(r=>r.id))+1,...values});
-   result("Cargo salvo.");
-  });
-  const name=field(node,"input",{placeholder:"Nome do cargo",required:true,maxLength:32,value:role?.name||""});
-  const description=field(node,"input",{placeholder:"Descrição do cargo",maxLength:120,value:role?.description||""});
-  const permissionsBox=el("fieldset",undefined,node);el("legend","Permissões",permissionsBox);
-  const checks=Object.entries(permissions).map(([key,label])=>{const wrapper=el("label",undefined,permissionsBox);const c=field(wrapper,"input",{type:"checkbox",value:key,checked:role?.rights.includes(key)||false});wrapper.append(" "+label);return c;});
-  submit();name.focus();
- }
- for(const role of roles){
-  const row=el("div",undefined,content);row.className="row";
-  el("strong",role.name,row);el("span",role.description,row);el("small",role.rights.map(key=>permissions[key]).join(" · ")||"Sem permissões",row);
-  if(player===0)button(row,"Editar",()=>edit(role));
- }
- if(player===0)button(content,"Criar cargo",()=>edit(null));else el("p","O criador do clã edita cargos e permissões.",content);
-}
-const vaultDialog=document.querySelector("#vault-dialog");
-const clanVaultSlots=40, previewBackpackSlots=40; let vaultSide="withdraw", selectedVaultItem=null, vaultMessage="";
-function transferVaultItem(side,item){
- const withdraw=side==="withdraw", right=withdraw?"withdraw":"deposit", member=members[player];
- const [from,to]=withdraw?[stash,member.items]:[member.items,stash];
- if(!can(right)||!(from[item]>0))return;
- if(withdraw===false&&!(to[item]>0)&&Object.values(to).filter(q=>q>0).length>=clanVaultSlots){vaultMessage="O baú está cheio.";vaultView();return;}
- from[item]--;to[item]=(to[item]||0)+1;
- log.unshift(member.name+(withdraw?" retirou ":" depositou ")+"1 × "+item+" · "+new Date().toLocaleTimeString("pt-BR"));
- vaultMessage=withdraw?"Item retirado.":"Item depositado.";
- if(!from[item])selectedVaultItem=null;
- render();vaultView();
-}
-function vaultView(){
- vaultDialog.replaceChildren();
- const header=el("div",undefined,vaultDialog);header.className="vault-header";
- el("h2","❄ Baú do Clã ❄",header);button(header,"Fechar",()=>vaultDialog.close());
- const actionRow=el("div",undefined,vaultDialog);actionRow.className="vault-controls";
- for(const [key,label] of [["withdraw","Armazenamento"],["deposit","Sua mochila"]]){
-  const tab=button(actionRow,label,()=>{vaultSide=key;selectedVaultItem=null;vaultMessage="";vaultView();});
-  tab.setAttribute("aria-selected",String(vaultSide===key));
-  tab.ondragover=e=>e.preventDefault();
-  tab.ondrop=e=>{e.preventDefault();const item=e.dataTransfer.getData("text/plain");if(key!==vaultSide&&item)transferVaultItem(vaultSide,item);};
- }
- const inventory=vaultSide==="withdraw"?stash:members[player].items;
- const items=Object.entries(inventory).filter(([,qty])=>qty>0);
- const slots=vaultSide==="withdraw"?clanVaultSlots:previewBackpackSlots; el("span","Ocupação "+items.length+"/"+slots,actionRow).className="vault-count";
- const grid=el("div",undefined,vaultDialog);grid.className="vault-slots";
- for(let index=0;index<slots;index++){
-  const entry=items[index];
-  if(!entry){el("div",undefined,grid).className="vault-slot empty";continue;}
-  const [item,qty]=entry;
-  const slot=button(grid,"",()=>{selectedVaultItem=item;vaultMessage="";vaultView();});
-  slot.className="vault-slot";slot.setAttribute("aria-pressed",String(selectedVaultItem===item));
-  slot.draggable=true;slot.ondragstart=e=>e.dataTransfer.setData("text/plain",item);
-  el("span",item==="Kit médico"?"✚":"⚙",slot).className=item==="Kit médico"?"vault-item-art med":"vault-item-art scrap";
-  el("span",item,slot).className="vault-item-name";el("strong","×"+qty,slot).className="vault-qty";
- }
- const footer=el("div",undefined,vaultDialog);footer.className="vault-controls";
- const transferLabel=vaultSide==="withdraw"?"Retirar 1":"Depositar 1";
- button(footer,transferLabel,()=>transferVaultItem(vaultSide,selectedVaultItem),!selectedVaultItem||!can(vaultSide));
- const note=el("span",vaultMessage||(!can(vaultSide)?"Seu cargo não tem permissão para esta ação.":"Selecione um item ou arraste para a outra aba."),footer);
- note.setAttribute("role","status");
-}
-function openVault(side="withdraw"){
- vaultSide=side;selectedVaultItem=null;vaultMessage="";
- vaultView();if(!vaultDialog.open)vaultDialog.showModal();
-}
-function stashPage(){
- el("h2","Baú do Clã",content);
- const tile=button(content,"",()=>openVault());tile.className="vault-tile";
- field(tile,"img",{className:"vault-mark has-art",src:"/img/ui/clan-bau.png",alt:""});el("span","Abrir baú do clã",tile);
- const actions=el("div",undefined,content);actions.className="row stash-actions";
- button(actions,"Depositar",()=>openVault("deposit"));
- button(actions,"Retirar",()=>openVault("withdraw")).className="withdraw";
- if(!can("withdraw"))el("small","A retirada depende da permissão do cargo.",content);
- el("h3","Histórico do baú",content);
- const history=el("div",undefined,content);
- history.className="vault-history";
- history.tabIndex=0;
- history.setAttribute("role","region");
- history.setAttribute("aria-label","Movimentações do baú do clã");
- if(!log.length)el("p","Ainda não houve movimentações.",history);
- for(const event of log)el("p",event,history);
-}
-function donationPage(){
- el("h2","Cofre e doações",content); el("p",cash(treasury),content).className="balance-large";
- const member=members[player];el("p","Dinheiro do jogo disponível: "+cash(member.money),content);
- if(!can("donate")){el("p","Seu cargo não tem permissão para doar.",content);return;}
- const [node,submit]=form(content,"Doar",()=>{
-  const n=Number(value.value);
-  if(!can("donate")||!Number.isSafeInteger(n)||n<1||n>member.money){result("Informe um valor dentro do seu saldo.");return;}
-  member.money-=n;treasury+=n;result("Doação de "+cash(n)+" registrada.");
- });
- const value=field(node,"input",{type:"number",min:1,max:member.money,required:true,placeholder:"Valor da doação"});value.setAttribute("aria-label","Valor da doação");submit();
-}
-function buildingBonus(b){return Math.round(b.initialTenths+(b.maxTenths-b.initialTenths)*(b.level-1)/(maxBuildingLevel-1))/10;}
-function buildingUpgradeCost(level){return 250000*2**(level-1);}
-function buildingsPage(){
- el("h2","Construções",content); el("small","A primeira melhoria custa "+cash(buildingUpgradeCost(1))+" e o valor dobra a cada nível até o nível "+maxBuildingLevel+".",content);
- for(const b of buildings){
-  const cost=buildingUpgradeCost(b.level);
-  const row=el("div",undefined,content);row.className="row";
-  el("strong",b.name+" · Nível "+b.level+"/"+maxBuildingLevel,row);el("span","+"+fmt(buildingBonus(b))+"% "+b.stat+" · Máx. +"+fmt(b.maxTenths/10)+"%",row);
-  button(row,b.level>=maxBuildingLevel?"Nível máximo":"Melhorar por "+cash(cost),()=>{
-   if(!can("build")||treasury<cost||b.level>=maxBuildingLevel)return;treasury-=cost;b.level++;result(b.name+" melhorada.");
-  },!can("build")||treasury<cost||b.level>=maxBuildingLevel);
- }
- if(!can("build"))el("p","Seu cargo não pode gastar dinheiro do clã em construções.",content);
-}
-const clanIdentityKey="fronteira-morta-clan-preview-identity";
-function loadClanIdentity(){
- try{
-  const saved=JSON.parse(localStorage.getItem(clanIdentityKey));
-  if(typeof saved?.name==="string"&&saved.name.trim()&&Number.isInteger(saved.crest)&&saved.crest>=0&&saved.crest<10)return saved;
- }catch{}
- return {name:"",crest:null};
-}
-const initialClanIdentity=loadClanIdentity();
-let clanName=initialClanIdentity.name, clanCrest=initialClanIdentity.crest;
-const crestNames=["Águia","Lobo","Corvo","Leão","Cervo","Dragão","Sol","Lua","Fortaleza","Carvalho"];
-const clanProfile=document.querySelector("#clan-profile");
-const crestAtlas="/img/ui/clan-crests.png";
-function paintCrest(node,index){
- node.classList.add("clan-crest");
- const art=field(node,"img",{src:crestAtlas,alt:"",draggable:false});
- art.style.left=-(index%5)*100+"%";
- art.style.top=-Math.floor(index/5)*100+"%";
-}
-function editClanProfile(){
- if(player!==0||clanName)return;
- clanProfile.replaceChildren();el("h2","Nome e brasão do clã",clanProfile);
- let chosen=clanCrest;
- const [fields,save]=form(clanProfile,"Salvar identidade",()=>{
-  if(player!==0||clanName||!name.value.trim()||chosen===null)return;
-  clanName=name.value.trim();clanCrest=chosen;try{localStorage.setItem(clanIdentityKey,JSON.stringify({name:clanName,crest:clanCrest}));}catch{} clanProfile.close();result("Clã criado com nome e brasão definitivos na prévia.");
- });
- const name=field(fields,"input",{placeholder:"Nome escolhido pelo jogador",required:true,maxLength:32,value:clanName});name.setAttribute("aria-label","Nome do clã");
- const picker=el("div",undefined,fields);picker.className="crest-picker";
- const options=crestNames.map((label,index)=>{
-  const choice=button(picker,"",()=>{
-   chosen=index;options.forEach((option,i)=>option.setAttribute("aria-pressed",String(i===chosen)));saveButton.disabled=false;
-  });
-  choice.setAttribute("aria-label","Brasão "+label);choice.setAttribute("aria-pressed",String(index===chosen));
-  paintCrest(el("span",undefined,choice),index);el("small",label,choice);return choice;
- });
- save();const saveButton=fields.lastElementChild;saveButton.disabled=chosen===null;
- button(fields,"Cancelar",()=>clanProfile.close());clanProfile.showModal();name.focus();
-}
-const pointsFor=member=>Math.floor(member.clanXp/1000);
-function rankPage(){
- el("h2","Competição de clãs",content);
- const total=members.reduce((sum,m)=>sum+pointsFor(m),0);
- const teams=clanName?[...rivals,{name:clanName,points:total}]:rivals;
- [...teams].sort((a,b)=>b.points-a.points).forEach((c,i)=>el("p",(i+1)+". "+c.name+" · "+fmt(c.points)+" pontos",content));
- el("small","1 ponto a cada 1.000 XP ganhos como membro do clã.",content);
- el("h3","Pontos dos membros",content);members.forEach(m=>el("p",m.name+" · "+fmt(pointsFor(m))+" pontos",content));
- el("strong","Total do clã: "+fmt(total)+" pontos",content);
- const row=el("div",undefined,content);row.className="row";
- button(row,"Simular +1.000 XP",()=>{members[player].clanXp+=1000;result("Mais 1 ponto para o clã.");});
-}
-function render(){
- const heading=document.querySelector("#clan-heading");heading.replaceChildren();
- if(clanCrest!==null)paintCrest(el("span",undefined,heading),clanCrest);
- heading.append(clanName||"Clã");
- const profileButton=document.querySelector("#clan-profile-trigger");
- profileButton.hidden=Boolean(clanName);profileButton.disabled=player!==0||Boolean(clanName);profileButton.onclick=editClanProfile;
- profileButton.textContent="Escolher nome e brasão";
-
- document.querySelector("#balance").textContent="Caixa do clã: "+cash(treasury);
- const menu=document.querySelector("#tabs");menu.replaceChildren();
- tabs.forEach(tab=>{const b=button(menu,tab,()=>{page=tab;status.textContent="";render();});b.setAttribute("aria-selected",String(tab===page));});
- root.replaceChildren();
- root.classList.toggle("overview",page==="Visão geral");
- const pages={Membros:rolesPage,Cargos:rolesPage,Baú:stashPage,Doações:donationPage,Construções:buildingsPage,Ranking:rankPage};
- if(page==="Visão geral"){
-  for(const [section,kind] of [["Cargos","roles"],["Baú","stash"],["Doações","donations"],["Construções","buildings"],["Ranking","ranking"]]){
-   content=el("div",undefined,root);content.className="panel "+kind;pages[section]();
-  }
-  content=root;
- }else{content=root;pages[page]();}
-}
-members.forEach((m,i)=>option(actor,i,m.name));
-actor.onchange=()=>{player=Number(actor.value);status.textContent="";render();};
-render();
-const previewMain=document.querySelector("main");
-function fitClanPreview(){
- const scale=Math.min(1,innerWidth/(previewMain.offsetWidth+8),innerHeight/(previewMain.scrollHeight+8));
- document.documentElement.style.setProperty("--clan-scale",String(scale));
-}
-new ResizeObserver(fitClanPreview).observe(previewMain);
-window.addEventListener("resize",fitClanPreview);
-fitClanPreview();
-function sendToGame(type){
- if (parent !== window) parent.postMessage({type},location.origin);
- else if(type==="fm-clan-close") location.replace("/");
-}
-document.querySelector("#clan-close").onclick=()=>sendToGame("fm-clan-close");
-document.querySelector("#clan-live").onclick=()=>sendToGame("fm-clan-live");
-document.querySelector("#clan-live").hidden=parent===window;
-</script>
-</html>
-
+ nav.firstElementChild.click();
+ const main=document.querySelector("main");
+ const fit=()=>document.documentElement.style.setProperty("--clan-scale",String(Math.min(1,innerWidth/(main.offsetWidth+8),innerHeight/(main.scrollHeight+8))));
+ new ResizeObserver(fit).observe(main);fit();
+};</script></html>
