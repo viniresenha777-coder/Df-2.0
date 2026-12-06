@@ -336,8 +336,8 @@ function drawHubServicesPage() {
     if (hubPageArt.complete && hubPageArt.naturalWidth) {
       const tileWidth = hubPageArt.naturalWidth / 2;
       const tileHeight = hubPageArt.naturalHeight;
-      const cropHeight = Math.min(tileHeight * 0.65, tileWidth * 82 / 183);
-      ctx.drawImage(hubPageArt, index * tileWidth + tileWidth * 0.03, tileHeight * 0.16, tileWidth * 0.94, cropHeight, x + 6, y + 10, width - 12, 82);
+      const cropHeight = Math.min(tileHeight * 0.51, tileWidth * 82 / 183);
+      ctx.drawImage(hubPageArt, index * tileWidth + tileWidth * 0.03, tileHeight * 0.29, tileWidth * 0.94, cropHeight, x + 6, y + 10, width - 12, 82);
     } else {
       ctx.strokeStyle = "#e9e6df"; ctx.lineWidth = 2;
       rr(x, y, width, height, 8); ctx.stroke();
@@ -404,7 +404,6 @@ function drawHub() {
 
   drawBuyCreditsBtn(cbx + cbw + 8, 5, 150, 28);   // Compre Créditos (Pix ou cartão), ao lado da Loja de Créditos
   btn(W - 473, 6, 165, 26, "Passe de Sobrevivência", openSurvivalPass, true);
-  btn(W - 300, 6, 158, 26, "Mercado Negro", openMarket);
 
   // planta da base
   if (game.hubSecondPage) drawHubServicesPage();
@@ -549,7 +548,8 @@ function drawHubNatal() {
   hubNatalButton("credit", openCreditShop);
   drawBuyCreditsBtn(168, 10, 150, 29);
   btn(524, 10, 165, 29, "Passe de Sobrevivência", openSurvivalPass, true);
-  hubNatalButton("market", openMarket);
+  ctx.fillStyle = "#131910";
+  rr(691, 8, 136, 32, 6); ctx.fill();
   ctx.fillStyle = "#131910"; rr(845, 10, 90, 29, 7); ctx.fill();
   btn(845, 10, 90, 29, "Ranking", () => openChampionshipWindow());
   if (game.hubSecondPage) drawHubServicesPage();

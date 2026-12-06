@@ -132,7 +132,18 @@
     frame.title = "Clã · Visão geral natalina";
     frame.src = "/cla-visao-geral.html?v=historico-com-rolagem";
     frame.style.cssText = "display:block;width:100%;height:100%;border:0";
-    overview.append(frame);
+    const saveStatus = document.createElement("div");
+    saveStatus.setAttribute("role", "status");
+    saveStatus.style.cssText = "position:absolute;bottom:10px;left:10px;z-index:1;padding:5px 9px;border:1px solid currentColor;border-radius:4px;background:#10130f;color:#ffe9bd;font:12px sans-serif;pointer-events:none";
+    const syncSaveStatus = () => {
+      const status = document.getElementById("fm-save-status");
+      const message = status?.textContent || "";
+      if (message !== saveStatus.textContent) saveStatus.textContent = message;
+      saveStatus.hidden = !message;
+      if (status?.style.color) saveStatus.style.color = status.style.color;
+    };
+    const saveObserver = new MutationObserver(syncSaveStatus);
+    overview.append(frame, saveStatus);
     document.body.append(overview);
     const dialog = overview;
     const receive = event => {
@@ -145,9 +156,12 @@
     window.addEventListener("message", receive);
     dialog.addEventListener("close", () => {
       window.removeEventListener("message", receive);
+      saveObserver.disconnect();
       dialog.remove();
     }, {once:true});
     dialog.showModal();
+    saveObserver.observe(document.body, {childList:true,subtree:true,characterData:true});
+    syncSaveStatus();
     return true;
   }
   window.fmOpenClanRanking = openClanOverview;

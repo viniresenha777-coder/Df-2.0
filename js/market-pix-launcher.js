@@ -1,13 +1,5 @@
 (() => {
   "use strict";
-  const stage = document.querySelector("main.wrap");
-  if (!stage) return;
-
-  const button = document.createElement("button");
-  button.type = "button";
-  button.textContent = "Mercado Negro Pix";
-  stage.prepend(button);
-
   const dialog = document.createElement("dialog");
   dialog.setAttribute("aria-label", "Mercado Negro Pix");
   Object.assign(dialog.style, {
@@ -34,7 +26,6 @@
     return true;
   }
   window.fmOpenMarketPix = openMarketPix;
-  button.addEventListener("click", openMarketPix);
   dialog.addEventListener("close", () => frame.removeAttribute("src"));
   window.addEventListener("message", event => {
     if (event.origin === location.origin && event.source === frame.contentWindow &&
