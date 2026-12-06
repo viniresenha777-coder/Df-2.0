@@ -2097,7 +2097,22 @@ function hudT(s, x, y, size, color, align, bold, maxW) {
   ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.95)"; ctx.shadowBlur = 3; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1;
   txt(s, x, y, size, color, align, bold, maxW); ctx.restore();
 }
+const HUD_STATUS_ICONS = ["vida", "fome", "sede", "mochila"];
+let hudStatusSprite;
 function hudIcon(kind, x, y, col) {
+  const iconIndex = HUD_STATUS_ICONS.indexOf(kind);
+  if (iconIndex !== -1) {
+    if (!hudStatusSprite) {
+      hudStatusSprite = new Image();
+      hudStatusSprite.src = "img/hud/status-icons.png";
+    }
+    if (hudStatusSprite.complete && hudStatusSprite.naturalWidth) {
+      const width = hudStatusSprite.naturalWidth / 2;
+      const height = hudStatusSprite.naturalHeight / 2;
+      ctx.drawImage(hudStatusSprite, (iconIndex % 2) * width, Math.floor(iconIndex / 2) * height, width, height, x - 17, y - 17, 34, 34);
+      return;
+    }
+  }
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = "rgba(0,0,0,0.55)"; circle(0, 0, 13);
   ctx.strokeStyle = shade(col, -0.3); ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.stroke();
@@ -2112,9 +2127,10 @@ function hudIcon(kind, x, y, col) {
 function hudStat(i, kind, label, v, max, col) {
   const x = 10 + i * 128, y = 8, pct = Math.round((100 * v) / max);
   hudIcon(kind, x + 13, y + 15, col);
-  hudT(label, x + 32, y + 10, 11, col, "left", true);
+  const accent = HUD_STATUS_ICONS.includes(kind) ? "#e5b866" : col;
+  hudT(label, x + 32, y + 10, 11, accent, "left", true);
   ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(x + 32, y + 14, 88, 5);
-  ctx.fillStyle = col; ctx.fillRect(x + 32, y + 14, 88 * clamp(v / max, 0, 1), 5);
+  ctx.fillStyle = accent; ctx.fillRect(x + 32, y + 14, 88 * clamp(v / max, 0, 1), 5);
   hudT(`${Math.ceil(v)} / ${max} (${pct}%)`, x + 32, y + 31, 10, "#c9c4ad", "left");
 }
 function hudLevel(p, lo, mid, words) { return p > mid ? [words[0], "#6fd06a"] : p > lo ? [words[1], "#e0c341"] : [words[2], "#e05a4a"]; }
@@ -2222,7 +2238,7 @@ function drawHUD() {
     if (inf >= 100) { hudT("INFECÇÃO TERMINAL: VOCÊ PERDE VIDA · ANTIBIÓTICO (I)", 12, ny, 10, "#ff3b2f", "left", true); ny += 14; }
 
   }
-  game.hudBonusY = ny + 36;
+  game.hudBonusY = Math.max(ny + 36, Math.round(H / 2));
 
   // ---- topo direito: nome da área, minimapa e hora ----
   const pp = game.inside ? game.exitPos : player;
