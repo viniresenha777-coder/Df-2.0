@@ -279,7 +279,7 @@ function drawHubNatalLights() {
 let hubPageArt;
 function drawHubPageArrow() {
   const secondPage = !!game.hubSecondPage;
-  btn(secondPage ? 6 : W - 48, Math.round(H / 2) - 25, 42, 50, secondPage ? "◀" : "▶", () => {
+  btn(secondPage ? 256 : W - 48, Math.round(H / 2) - (secondPage ? 38 : 25), 42, 50, secondPage ? "◀" : "▶", () => {
     game.hubSecondPage = !secondPage;
     game.clicks = [];
     mouse.down = false;
