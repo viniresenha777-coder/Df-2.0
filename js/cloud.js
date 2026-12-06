@@ -363,6 +363,23 @@ const fmCloud = (() => {
     pending = operation.catch(() => {});
     return operation;
   }
+  const clanDonation = async (amount,operation,apply) => {
+  const playerId=user?.id;
+  const task=pending.then(async()=>{
+    if(!playerId||user?.id!==playerId||!revision)throw new Error("Salve a partida antes de doar.");
+    const {data,error}=await requireClient().rpc("fm_cla_doar",{p_valor:amount,p_revisao:revision,p_operacao:operation});
+    if(error)throw new Error(error.message);
+    if(user?.id!==playerId||data?.revisao!==operation||!Number.isSafeInteger(data.banco))throw new Error("Abra o jogo novamente para sincronizar o saldo.");
+    revision=data.revisao;
+    const state=JSON.parse(snapshot);
+    state.bank=data.banco;
+    snapshot=JSON.stringify(state);
+    apply(data.banco);
+    return data;
+  });
+  pending=task.catch(()=>{});
+  return task;
+};
   function marketAction(args) {
     const userId = user?.id;
     const operation = pending.then(async () => {
@@ -537,7 +554,7 @@ const fmCloud = (() => {
   }
   return { lastConfirmedAt: () => confirmedTime, resume, login, logout, resend, ping, protectedGameScript,
     sendPasswordRecovery, observeAuth, recoverySession, changeRecoveredPassword,
-    write, saleMail, marketAction, renameCharacter, passOperation, redeemCreditPurchase, read: () => snapshot, isActive: () => !!user, isAdmin: () => !!user && userIsAdmin, hasOnlineSave: () => revision !== null,
+    write, saleMail, marketAction, clanDonation, renameCharacter, passOperation, redeemCreditPurchase, read: () => snapshot, isActive: () => !!user, isAdmin: () => !!user && userIsAdmin, hasOnlineSave: () => revision !== null,
     userId: () => user ? user.id : null, socialClient: () => client,
     // administrador: o servidor confere a permissão em cada chamada
     ban: (uid, dias, motivo) => rpc("fm_banir", { alvo: uid, dias: dias || null, motivo: motivo || "" }),

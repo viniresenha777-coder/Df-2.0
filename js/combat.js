@@ -382,7 +382,7 @@ function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = nul
       ? z.energyResistance ?? (z.boss ? BOSSES[z.bossId]?.energyResistance : ZTYPES[z.type]?.energyResistance) ?? 0
       : 0,
   }, ang, fx, {
-    firepower: player.fx.firepower, adminDamage: adm.dmg, trindade: trindadeActive(),
+    firepower: player.fx.firepower, adminDamage: adm.dmg * (1 + clanBonus("campo_tiro", 6)), trindade: trindadeActive(),
     rage: player.fx.rage, hp: player.hp, maxHp: player.maxHp,
     critAttribute: !fx?.alwaysCrit && fx?.shotCrit == null && !fx?.noCrit ? A("crit") : 0,
     critBonus: player.fx.crit, critDamage: player.fx.critDmg,

@@ -141,6 +141,31 @@ function characterMaxHp(endurance, vigor, vest, extraHp = 0) {
   const vestBonus = Math.max(0, Math.min(25, vest?.hp || 0));
   return Math.max(1, Math.min(PLAYER_HP_CAP, base + implantBonus + vestBonus + extraHp));
 }
+let clanBonuses = {};
+let clanBonusPlayer = null, clanBonusRefreshAt = 0, clanBonusRequest = 0;
+function clanBonus(type, cap) {
+  if (typeof fmCloud === "undefined" || fmCloud.userId() !== clanBonusPlayer) return 0;
+  return Math.min(cap, Math.max(0, Number(clanBonuses[type]) || 0)) / 100;
+}
+function refreshClanBonuses(force = false) {
+  if (typeof fmCloud === "undefined") return;
+  const account = fmCloud.userId();
+  if (account !== clanBonusPlayer) {
+    clanBonusPlayer = account;
+    clanBonuses = {};
+    clanBonusRefreshAt = 0;
+  }
+  const client = fmCloud.socialClient();
+  if (!account || !client || (!force && Date.now() < clanBonusRefreshAt)) return;
+  clanBonusRefreshAt = Date.now() + 60000;
+  const request = ++clanBonusRequest;
+  client.rpc("fm_cla_estado_cofre").then(({data,error}) => {
+    if (error || request !== clanBonusRequest || fmCloud.userId() !== account) return;
+    clanBonuses = Object.fromEntries((data?.construcoes || []).map(row => [row.tipo,row.bonus]));
+    if (player) recalcImplants();
+  }).catch(() => {});
+}
+window.fmRefreshClanBonuses = () => refreshClanBonuses(true);
 function recalcImplants() {
   fmNormalizeInstalledImplants();
   const all = {}, safe = {}, flags = {};
@@ -169,7 +194,7 @@ function recalcImplants() {
   const vest = save.vest >= 0 ? vestDefinition(save.vest) : null;
   // Endurance vale a mesma quantidade em HP. Colete e implantes acrescentam
   // pontos de vida até o limite absoluto de 200, sem bônus automático por nível.
-  player.maxHp = characterMaxHp(A("endurance"), all.vigor, vest, mask?.hpPoints);
+  player.maxHp = Math.round(characterMaxHp(A("endurance"), all.vigor, vest, mask?.hpPoints) * (1 + clanBonus("enfermaria", 10)));
   player.hp = Math.min(player.hp, player.maxHp);
   lastStandTick();
 }

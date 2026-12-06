@@ -366,6 +366,7 @@ function drawHubServicesPage() {
   });
 }
 function drawHub() {
+  refreshClanBonuses();
   if (hubNatalReady()) { drawHubNatal(); return; }
   const h = game.inside;
   ctx.fillStyle = "#0b0c0a"; ctx.fillRect(0, 0, W, H);

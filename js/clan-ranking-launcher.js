@@ -143,13 +143,20 @@
             const r=await client.rpc(routes[action],args);
             if(r.error)throw new Error();
             return r.data;
+          },async (action,args)=>{
+            if(action==="doar")return window.fmDonateClanBank(args.value,args.id);
+            const r=action==="estado"?await client.rpc("fm_cla_estado_cofre"):
+              await client.rpc("fm_cla_melhorar_construcao",args);
+            if(r.error)throw new Error(r.error.message);
+            if(action==="melhorar"&&r.data)window.fmRefreshClanBonuses?.();
+            return r.data;
           });
         };
         const listener=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==="fm-clan-close")windowDialog.close();};
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=ranking-automatico";
+        frame.src="/cla-visao-geral.html?v=cofre-construcoes";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";

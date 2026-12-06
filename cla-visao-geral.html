@@ -33,7 +33,7 @@ const status=document.querySelector("#status");
 const fmt=new Intl.NumberFormat("pt-BR");
 const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
 document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
-window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles)=>{
+window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy)=>{
  const heading=document.querySelector("#clan-heading");
  heading.textContent=clan.nome;
  const crest=add(heading,"span","","clan-crest");
@@ -126,8 +126,40 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles)=>{
   for(let index=0;index<40;index++)add(grid,"div","","vault-slot empty");
   vault.showModal();
  };
- const bank=panel("Cofre e doações","donations");add(bank,"p","Doações ainda indisponíveis.");
- const buildings=panel("Construções","buildings");add(buildings,"p","Enfermaria · Oficina · Campo de Tiro");add(buildings,"small","Melhorias ainda indisponíveis.");
+ const bank=panel("Cofre e doações","donations");
+ const buildings=panel("Construções","buildings");
+ const cofre=add(bank,"div"), levels=add(buildings,"div");
+ let pendingDonation;
+ async function economyView(){
+  const data=await economy("estado");
+  cofre.replaceChildren();levels.replaceChildren();
+  add(cofre,"p","Saldo do clã: $"+fmt.format(data.saldo));
+  if(data.podeDoar){
+   const form=add(cofre,"form");
+   const amount=add(form,"input");amount.type="number";amount.min="1";amount.max="9007199254740991";amount.required=true;amount.setAttribute("aria-label","Valor da doação");
+   const submit=add(form,"button","Doar do banco");
+   form.onsubmit=async e=>{
+    e.preventDefault();const value=Number(amount.value);if(!Number.isSafeInteger(value)||value<1)return;
+    if(pendingDonation?.value!==value)pendingDonation={value,id:crypto.randomUUID()};
+    submit.disabled=true;amount.disabled=true;
+    try{await economy("doar",pendingDonation);pendingDonation=null;status.textContent="Doação registrada.";await economyView();}
+    catch(err){status.textContent=err.message||"Falha na doação.";}
+    finally{submit.disabled=false;amount.disabled=false;}
+   };
+  }
+  const names={oficina:["Oficina","chance de saque"],enfermaria:["Enfermaria","vida máxima"],campo_tiro:["Campo de Tiro","dano"]};
+  for(const item of data.construcoes){
+   const row=add(levels,"div","","row");
+   const [name,bonus]=names[item.tipo];
+   add(row,"strong",name+" · Nível "+item.nivel+"/20");
+   add(row,"span","+"+fmt.format(item.bonus)+"% "+bonus);
+   if(item.preco===null)continue;
+   const upgrade=add(row,"button","Melhorar por $"+fmt.format(item.preco));
+   upgrade.disabled=!data.podeMelhorar||data.saldo<item.preco;
+   upgrade.onclick=async()=>{upgrade.disabled=true;try{if(!await economy("melhorar",{p_tipo:item.tipo,p_nivel_atual:item.nivel}))throw new Error();status.textContent="Melhoria concluída.";await economyView();}catch{status.textContent="Não foi possível melhorar.";upgrade.disabled=false;}};
+  }
+ }
+ economyView().catch(()=>add(cofre,"p","Cofre indisponível."));
  const rank=panel("Ranking de Clãs","ranking"); const nav=add(rank,"nav"), list=add(rank,"ol");
  let generation=0, activeCategory=null, loading=false;
  async function refreshRanking(clear=false){

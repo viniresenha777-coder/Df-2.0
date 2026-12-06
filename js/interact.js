@@ -229,7 +229,8 @@ function rollLoot(table, zone, interior) {
     return regularLootResult(candidates.length ? pick(candidates) : null, false);
   }
   const ec = EMPTY_CHANCE[table] != null ? EMPTY_CHANCE[table] : EMPTY_CHANCE.furniture;
-  const emptyChance = ec * (game.inside && game.inside.landmark ? 0.45 : 1) * Math.max(0, 1 - player.fx.lootSpots / 100);
+  const emptyBase = ec * (game.inside && game.inside.landmark ? 0.45 : 1) * Math.max(0, 1 - player.fx.lootSpots / 100);
+  const emptyChance = Math.max(0, 1 - (1 - emptyBase) * (1 + clanBonus("oficina", 10)));
   if (Math.random() < emptyChance) return [];
   return rollRegularLoot(zone, 1 - emptyChance, interior?.type);
 }
