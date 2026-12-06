@@ -122,5 +122,33 @@
     nav.firstElementChild.click();
     return true;
   }
-  window.fmOpenClanRanking = openClanRanking;
+  let overview;
+  function openClanOverview() {
+    if (overview?.open) return true;
+    overview = document.createElement("dialog");
+    overview.setAttribute("aria-label", "Visão geral do Clã");
+    overview.style.cssText = "box-sizing:border-box;width:min(98vw,1440px);height:94dvh;max-height:none;max-width:none;padding:0;border:1px solid #b79859;border-radius:12px;background:#151f18;overflow:hidden";
+    const frame = document.createElement("iframe");
+    frame.title = "Clã · Visão geral natalina";
+    frame.src = "/cla-visao-geral.html";
+    frame.style.cssText = "display:block;width:100%;height:100%;border:0";
+    overview.append(frame);
+    document.body.append(overview);
+    const dialog = overview;
+    const receive = event => {
+      if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
+      if (event.data?.type === "fm-clan-close") dialog.close();
+      if (event.data?.type === "fm-clan-live") {
+        if (!openClanRanking()) frame.contentWindow.document.querySelector("#status").textContent = "Entre no jogo para abrir o ranking.";
+      }
+    };
+    window.addEventListener("message", receive);
+    dialog.addEventListener("close", () => {
+      window.removeEventListener("message", receive);
+      dialog.remove();
+    }, {once:true});
+    dialog.showModal();
+    return true;
+  }
+  window.fmOpenClanRanking = openClanOverview;
 })();
