@@ -533,7 +533,7 @@ function drawFound() {
   if (!game.found || !game.found.length) return;
   const e = game.found[0];
   const scrap = foundScrapValue(e);
-  const w = 287, h = scrap > 0 ? 224 : 210;
+  const w = 287, h = 210;
   const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
   const wd = e.type === "weapon" ? WDEF[e.inst.id] : null;
   // Apenas bloqueia cliques atrás da janela; não pinta o cenário.
@@ -548,6 +548,7 @@ function drawFound() {
   // Item central sem placa/fundo escuro: cenário visível através do painel.
   const pulse = 1 + Math.sin(performance.now() / 300) * 0.018;
   const cx = x + w / 2, cy = y + 107;
+  if (scrap > 0) foundText("Ferro-Velho · " + bankMoney(scrap), cx, y + 77, 10, "#e5b866", w - 20);
   if (wd) drawWeaponSide(wd, cx, cy, 0.81 * pulse);
   else drawEntryIcon(e, cx, cy, 0.77 * pulse);
 
@@ -565,7 +566,6 @@ function drawFound() {
   if (wd && !canUse(wd))
     foundText("Exige: " + reqText(wd), cx, y + 161, 9, "#ff9478", w - 20);
 
-  if (scrap > 0) foundText("Ferro-Velho · " + bankMoney(scrap), cx, y + 174, 10, "#e5b866", w - 20);
   const by = y + h - 44;
   if (usable) {
     foundButton(x + 13, by, 56, 28, "PEGAR", acceptFound);
