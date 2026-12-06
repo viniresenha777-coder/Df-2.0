@@ -2203,7 +2203,7 @@ function drawHUD() {
   hudT(`DINHEIRO NA MOCHILA · ${bankMoney(game.money)}`, 12, ny, 11, "#aad279", "left", true); ny += 15;
   const holidayLabel = typeof fmBugActive === "function" && fmBugActive() && typeof fmHolidayLabel === "function" ? fmHolidayLabel() : "";
   game.holidayLabelRect = null;
-  if (holidayLabel) {
+  if (holidayLabel && !/\bnatal\b/i.test(holidayLabel)) {
     hudT(holidayLabel, 12, ny, 11, "#ffdb78", "left", true, 340);
     if (typeof fmBugActive === "function" && fmBugActive() && !game.menu && !game.found && !game.paused && !game.over) {
       game.holidayLabelRect = { x: 10, y: ny - 12, w: 342, h: 16 };
@@ -2222,7 +2222,7 @@ function drawHUD() {
     if (inf >= 100) { hudT("INFECÇÃO TERMINAL: VOCÊ PERDE VIDA · ANTIBIÓTICO (I)", 12, ny, 10, "#ff3b2f", "left", true); ny += 14; }
 
   }
-  game.hudBonusY = ny + 14;
+  game.hudBonusY = ny + 36;
 
   // ---- topo direito: nome da área, minimapa e hora ----
   const pp = game.inside ? game.exitPos : player;
