@@ -30,7 +30,15 @@ header nav{display:contents}
 #offerPages{display:flex;align-items:center;gap:.35em}
 #offerPages button{padding:.1em .45em}
 #offers{display:grid;align-items:center;min-height:0;overflow-y:auto;overscroll-behavior:contain}
-#newListing{top:42%;height:16.1%}
+#newListing{top:42%;height:16.1%;overflow:hidden;padding:clamp(3px,.7vw,10px);font-size:clamp(8px,1.2vw,13px);line-height:1.15}
+#newListing h2{font-size:1.05em}
+#newListing .form{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) auto;gap:.3em .45em;margin-top:.3em;align-items:end}
+#newListing #sellerPixKey{grid-template-columns:minmax(0,.85fr) minmax(0,1.65fr) auto}
+#newListing label{gap:.15em;min-width:0}
+#newListing :is(input,select,button){min-width:0;max-width:100%;padding:.17em .36em;line-height:1.15}
+#newListing :is(input,select){width:100%}
+#newListing button{white-space:nowrap}
+#newListing p{margin-top:.3em;font-size:.87em;line-height:1.15}
 #account{top:60.6%;height:11.7%}
 #status{position:absolute;left:5%;right:5%;top:75%;height:11%;overflow:auto;margin:0}
 .offer{padding:clamp(4px,.8vw,12px) 0}.heading,.offer,.form{gap:7px}.form{margin-top:7px}.form>*{width:auto}h2{font-size:1.12em}button,input,select{padding:.35em .55em}
@@ -711,6 +719,18 @@ async function switchMarketRole(next){
 }
 $("buyer").onclick=()=>switchMarketRole("buyer");
 $("seller").onclick=()=>switchMarketRole("seller");
+let savedSellerKey=null;
+function showSavedSellerKey(form, chooseType){
+  if(chooseType&&savedSellerKey)form.elements.tipo.value=savedSellerKey.tipo;
+  form.elements.chave.placeholder=savedSellerKey?.tipo===form.elements.tipo.value
+    ?"Salva "+savedSellerKey.mascara:"Digite a chave";
+}
+async function loadSavedSellerKey(chooseType){
+  const form=$("sellerPixKey");
+  savedSellerKey=await branchRequest("/rest/v1/rpc/fm_pix_minha_chave",{});
+  showSavedSellerKey(form,chooseType&&!form.elements.chave.value);
+}
+$("sellerPixKey").elements.tipo.onchange=()=>showSavedSellerKey($("sellerPixKey"),false);
 $("sellerPixKey").onsubmit=async event=>{
   event.preventDefault();
   const form=event.currentTarget;
@@ -718,7 +738,12 @@ $("sellerPixKey").onsubmit=async event=>{
   fields.chave=fields.chave.trim();
   if(fields.tipo==="CPF"||fields.tipo==="CNPJ")fields.chave=fields.chave.replace(/[.\s/-]/g,"");
   if(fields.tipo==="EVP")fields.chave=fields.chave.toLowerCase();
-  try{await branchRequest("/rest/v1/rpc/fm_pix_cadastrar_chave",fields);form.reset();status("Chave Pix salva.");}
+  try{
+    await branchRequest("/rest/v1/rpc/fm_pix_cadastrar_chave",fields);
+    form.elements.chave.value="";
+    status("Chave Pix salva.");
+    await loadSavedSellerKey(true).catch(()=>{form.elements.chave.placeholder="Chave salva";});
+  }
   catch(error){status(error.message);}
 };
 $("listForm").onsubmit=async event=>{
@@ -762,6 +787,7 @@ marketConfig.then(async ({ready,mercadoPago:useMp,asaas:useAsaas,items})=>{
     if(official)$("checkoutTitle").textContent="Pagamento Pix";
     efiReady=true;
     $("sellerPixKey").hidden=false;
+    loadSavedSellerKey(true).catch(()=>{ $("sellerPixKey").elements.chave.placeholder="Digite a chave"; });
     const loadOffers=async()=>{
       const offers=await branchRequest("/rest/v1/rpc/fm_pix_listar",{});
       const assets=await branchRequest("/rest/v1/rpc/fm_pix_inventario_para_anuncio",{});
