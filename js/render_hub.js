@@ -302,6 +302,28 @@ function drawHubServicesSnow() {
   }
 }
 
+let hubServiceBadges;
+function drawHubServiceBadge(index, x, y) {
+  if (!hubServiceBadges) {
+    hubServiceBadges = new Image();
+    hubServiceBadges.src = "img/ui/base-emblemas-servicos.png";
+  }
+  if (hubServiceBadges.complete && hubServiceBadges.naturalWidth) {
+    const half = hubServiceBadges.naturalWidth / 2;
+    ctx.drawImage(hubServiceBadges, index * half, 0, half, hubServiceBadges.naturalHeight, x, y, 50, 47);
+  }
+}
+function drawHubServiceBow() {
+  const silhouette = [[46.3,8.4],[46.5,6.5],[47.4,6.3],[48.3,7.4],[48.9,7.6],[49.9,7.2],[50.7,6.1],[51.4,6.4],[51.9,7.6],[51.7,9.4],[52.3,12.4],[51.3,12.1],[50.8,13.1],[49.5,10.8],[48.9,9.8],[48.5,11.5],[47.6,13.1],[47.4,11.9],[46.2,12.3],[46.8,9.9]];
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(silhouette[0][0] * W / 100, silhouette[0][1] * H / 100);
+  for (const [x,y] of silhouette.slice(1)) ctx.lineTo(x * W / 100, y * H / 100);
+  ctx.closePath();
+  ctx.clip();
+  ctx.drawImage(HUB_NATAL, 0, 0, W, H);
+  ctx.restore();
+}
 function drawHubServicesPage() {
   if (!hubPageArt) {
     hubPageArt = new Image();
@@ -313,12 +335,26 @@ function drawHubServicesPage() {
     const x = start + index * (width + gap);
     if (hubPageArt.complete && hubPageArt.naturalWidth) {
       const tileWidth = hubPageArt.naturalWidth / 2;
-      ctx.drawImage(hubPageArt, index * tileWidth, 0, tileWidth, hubPageArt.naturalHeight, x, y, width, height);
+      const tileHeight = hubPageArt.naturalHeight;
+      const cropHeight = Math.min(tileHeight * 0.65, tileWidth * 82 / 183);
+      ctx.drawImage(hubPageArt, index * tileWidth + tileWidth * 0.03, tileHeight * 0.16, tileWidth * 0.94, cropHeight, x + 6, y + 10, width - 12, 82);
     } else {
       ctx.strokeStyle = "#e9e6df"; ctx.lineWidth = 2;
       rr(x, y, width, height, 8); ctx.stroke();
     }
-    shadowTxt(name, x + width / 2, y + 110, 20, "#fff0d7", "center", true, width - 20);
+    const strip = ctx.createLinearGradient(x, y + 90, x, y + 124);
+    strip.addColorStop(0, "#8a2118");
+    strip.addColorStop(1, "#3b0a08");
+    ctx.fillStyle = strip;
+    ctx.fillRect(x + 4, y + 89, width - 8, 36);
+    if (HUB_NATAL.complete && HUB_NATAL.naturalWidth) {
+      const sx = HUB_NATAL.naturalWidth / W, sy = HUB_NATAL.naturalHeight / H;
+      for (const [dx,dy,dw,dh] of [[0,0,width,13],[0,125,width,13],[0,13,5,112],[width-5,13,5,112]]) {
+        ctx.drawImage(HUB_NATAL, (x+dx)*sx, (y+dy)*sy, dw*sx, dh*sy, x+dx, y+dy, dw, dh);
+      }
+    }
+    drawHubServiceBadge(index, x + 11, y + 77);
+    shadowTxt(name, x + 119, y + 113, 22, "#fff0d7", "center", true, width - 62);
     if (mouse.x >= x && mouse.x <= x + width && mouse.y >= y && mouse.y <= y + height) {
       ctx.strokeStyle = "#ffe29c"; ctx.lineWidth = 2;
       rr(x + 2, y + 2, width - 4, height - 4, 7); ctx.stroke();
@@ -522,6 +558,7 @@ function drawHubNatal() {
   drawHubPanel(true);
   uiSnow(14, 50, 248, 545, 0.35);                    // neve leve também na frente do painel
   drawHubNatalLights();
+  if (game.hubSecondPage) drawHubServiceBow();
   drawHubPageArrow();
 }
 // =====================================================================
