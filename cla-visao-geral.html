@@ -129,21 +129,34 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles)=>{
  const bank=panel("Cofre e doações","donations");add(bank,"p","Doações ainda indisponíveis.");
  const buildings=panel("Construções","buildings");add(buildings,"p","Enfermaria · Oficina · Campo de Tiro");add(buildings,"small","Melhorias ainda indisponíveis.");
  const rank=panel("Ranking de Clãs","ranking"); const nav=add(rank,"nav"), list=add(rank,"ol");
- let generation=0;
+ let generation=0, activeCategory=null, loading=false;
+ async function refreshRanking(clear=false){
+  const current=++generation;
+  loading=true;
+  if(clear)list.replaceChildren();
+  try{
+   const rows=await fetchRanking(activeCategory);
+   if(current!==generation)return;
+   list.replaceChildren();
+   for(const row of rows)add(list,"li",row.nome+" · "+fmt.format(row.pontos));
+   if(!rows.length)add(list,"li","Nenhum clã neste ranking.");
+  }catch{
+   if(current===generation&&!list.children.length)add(list,"li","Ranking indisponível.");
+  }finally{if(current===generation)loading=false;}
+ }
  for(const [category,label] of [["xp","XP"],["loot","Loot"],["zumbis","Abates"]]){
   const button=add(nav,"button",label);
-  button.onclick=async()=>{
-   const current=++generation;list.replaceChildren();status.textContent="";
+  button.onclick=()=>{
+   activeCategory=category;
    for(const b of nav.children)b.setAttribute("aria-selected",String(b===button));
-   try{
-    const rows=await fetchRanking(category);
-    if(current!==generation)return;
-    for(const row of rows)add(list,"li",row.nome+" · "+fmt.format(row.pontos));
-    if(!rows.length)add(list,"li","Nenhum clã neste ranking.");
-   }catch{if(current===generation)status.textContent="Ranking indisponível.";}
+   refreshRanking(true);
   };
  }
  nav.firstElementChild.click();
+ const tick=()=>{if(!document.hidden&&!loading)refreshRanking();};
+ const timer=setInterval(tick,60000);
+ document.addEventListener("visibilitychange",tick);
+ window.addEventListener("pagehide",()=>{clearInterval(timer);document.removeEventListener("visibilitychange",tick);},{once:true});
  const main=document.querySelector("main");
  const fit=()=>document.documentElement.style.setProperty("--clan-scale",String(Math.min(1,innerWidth/(main.offsetWidth+8),innerHeight/(main.scrollHeight+8))));
  new ResizeObserver(fit).observe(main);fit();

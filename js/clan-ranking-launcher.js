@@ -149,7 +149,7 @@
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=cargos";
+        frame.src="/cla-visao-geral.html?v=ranking-automatico";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";
