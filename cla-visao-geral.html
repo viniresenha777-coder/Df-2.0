@@ -22,7 +22,7 @@ body{background:#111b18}.clan-backdrop{position:fixed;inset:0;width:100%;height:
 </style>
 <img class="clan-backdrop" alt="" src="/img/ui/clan-natal-fundo.png"><style id="clan-profile-style">
 #clan-profile{color:inherit;background:#20281e;border:1px solid #b89a61;border-radius:8px;width:min(92vw,640px);padding:14px}#clan-profile::backdrop{background:#090b09bd}.crest-picker{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%}.crest-picker button{padding:4px;min-width:0}.crest-picker button[aria-pressed=true]{outline:2px solid #ffd582;background:#724b2a}.clan-crest{display:inline-block;vertical-align:middle;width:clamp(24px,7vw,64px);aspect-ratio:1;background:var(--clan-crests,none) no-repeat;background-size:500% 200%;background-position:var(--crest-x,0%) var(--crest-y,0%)}#clan-heading .clan-crest{width:42px;margin-right:8px}.crest-picker small{display:block;font-size:clamp(.48rem,1.5vw,.8rem)}
-</style><style>.clan-crest{position:relative;overflow:hidden;background:none}.clan-crest img{position:absolute;display:block;width:500%;height:200%;max-width:none;pointer-events:none}</style><main>
+</style><style>.clan-crest{position:relative;overflow:hidden;background:none}.clan-crest img{position:absolute;display:block;width:500%;height:200%;max-width:none;pointer-events:none}</style><style>.vault-history{height:112px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding-right:5px}.vault-history:focus-visible{outline:2px solid #e6c28c;outline-offset:2px}.vault-history p{margin:0;padding:4px 0;border-bottom:1px solid #454939}</style><main>
 <header><button id="clan-close" type="button">← Voltar à base</button><button id="clan-live" type="button">Criação e ranking do jogo</button><h1 id="clan-heading">Clã</h1><button id="clan-profile-trigger" type="button">Escolher nome e brasão</button><p>Modo demonstração · Cargos, baú e doações usam dados de exemplo.</p></header>
 <div class="row"><label for="actor">Simular jogador</label><select id="actor"></select><strong id="balance"></strong></div>
 <nav aria-label="Seções do clã" id="tabs"></nav>
@@ -139,8 +139,13 @@ function stashPage(){
  button(actions,"Retirar",()=>openVault("withdraw")).className="withdraw";
  if(!can("withdraw"))el("small","A retirada depende da permissão do cargo.",content);
  el("h3","Histórico do baú",content);
- if(!log.length)el("p","Ainda não houve movimentações.",content);
- for(const event of log)el("p",event,content);
+ const history=el("div",undefined,content);
+ history.className="vault-history";
+ history.tabIndex=0;
+ history.setAttribute("role","region");
+ history.setAttribute("aria-label","Movimentações do baú do clã");
+ if(!log.length)el("p","Ainda não houve movimentações.",history);
+ for(const event of log)el("p",event,history);
 }
 function donationPage(){
  el("h2","Cofre e doações",content); el("p",cash(treasury),content).className="balance-large";

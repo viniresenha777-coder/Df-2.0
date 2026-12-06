@@ -130,7 +130,7 @@
     overview.style.cssText = "box-sizing:border-box;width:min(98vw,1440px);height:94dvh;max-height:none;max-width:none;padding:0;border:1px solid #b79859;border-radius:12px;background:#151f18;overflow:hidden";
     const frame = document.createElement("iframe");
     frame.title = "Clã · Visão geral natalina";
-    frame.src = "/cla-visao-geral.html";
+    frame.src = "/cla-visao-geral.html?v=historico-com-rolagem";
     frame.style.cssText = "display:block;width:100%;height:100%;border:0";
     overview.append(frame);
     document.body.append(overview);
