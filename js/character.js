@@ -35,6 +35,8 @@ function allocUsed(im) { let n = 0; for (const k in im.alloc || {}) n += im.allo
 function cleanImplant(im) {
   if (!im || !IMP[im.id]) return null;
   const d = IMP[im.id], out = newImplant(im.id);
+  // Preserva a referência do exemplar emitida pelo servidor durante o carregamento.
+  if (typeof im.pixAssetId === "string" && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(im.pixAssetId)) out.pixAssetId = im.pixAssetId;
   if (im.id === "implante_28" && typeof im.betaGiftId === "string") {
     out.betaGiftId = im.betaGiftId;
     out.semTroca = true;
