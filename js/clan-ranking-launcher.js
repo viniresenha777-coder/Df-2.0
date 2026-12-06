@@ -4,9 +4,15 @@
     if (!client) return false;
     const dialog = document.createElement("dialog");
     dialog.setAttribute("aria-label", "Ranking de Clãs");
-    dialog.style.cssText = "width:min(92vw,680px);background:#172019;color:#ffe9bd;border:1px solid #af8856;border-radius:10px;padding:20px";
+    dialog.className = "fm-clan-screen";
+    if (!document.getElementById("fm-clan-theme")) {
+      const style = document.createElement("style");
+      style.id = "fm-clan-theme";
+      style.textContent = ".fm-clan-screen{box-sizing:border-box;width:min(96vw,1280px);height:min(92dvh,860px);max-width:none;max-height:none;padding:clamp(18px,4vw,52px);color:#ffecd0;border:2px solid #baa06a;border-radius:14px;background:#111b18 url(img/ui/clan-natal-fundo.png) center/cover no-repeat;font:16px system-ui;box-shadow:0 0 32px #000, inset 0 0 20px #17120c;overflow:auto}\n.fm-clan-screen::backdrop{background:#030505bc}.fm-clan-screen [data-clan-header]{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #b29057;padding:4px 0 14px;margin-bottom:18px}.fm-clan-screen h2,.fm-clan-screen h3{font-family:Georgia,serif;color:#ffe6b4;margin:0}.fm-clan-screen h2{font-size:clamp(23px,4vw,42px)}.fm-clan-screen [data-clan-panels]{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}.fm-clan-screen article{border:1px solid #94774d;border-top:3px solid #e1dbcc;border-radius:10px;background:#141c17ed;padding:clamp(12px,2vw,22px);min-width:0}.fm-clan-screen nav{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.fm-clan-screen button,.fm-clan-screen select,.fm-clan-screen input{font:inherit;color:#fff0d1;background:#263326;border:1px solid #9f845b;border-radius:6px;padding:8px 12px}.fm-clan-screen button{cursor:pointer;background:linear-gradient(#4d603c,#263925)}.fm-clan-screen button[aria-pressed=true],.fm-clan-screen button:hover{background:linear-gradient(#8a6734,#50391e);border-color:#efd28f}.fm-clan-screen input{min-width:0;max-width:100%}.fm-clan-screen ol{padding-left:1.65em;max-height:42vh;overflow:auto}.fm-clan-screen li{padding:8px 6px;border-bottom:1px solid #5b5336}.fm-clan-screen [role=status]{min-height:1.2em;color:#f4d598}.fm-clan-screen form{align-items:center}.fm-clan-screen [data-clan-created]{color:#ffda91}\n@media(max-width:680px){.fm-clan-screen [data-clan-panels]{grid-template-columns:1fr}.fm-clan-screen ol{max-height:28vh}}";
+      document.head.append(style);
+    }
     const title = document.createElement("h2");
-    title.textContent = "Ranking de Clãs";
+    title.textContent = "❄ Clãs do Fronteira Morta";
     const nav = document.createElement("nav");
     const status = document.createElement("p");
     status.setAttribute("role", "status");
@@ -53,6 +59,10 @@
           return;
         }
         create.remove();
+        const confirmation = document.createElement("p");
+        confirmation.dataset.clanCreated = "";
+        confirmation.textContent = "Clã criado: " + name.value.trim();
+        identity.append(confirmation);
         nav.firstElementChild.click();
       } catch {
         status.textContent = "Não foi possível criar o clã. Tente novamente.";
@@ -60,7 +70,23 @@
         submit.disabled = false;
       }
     };
-    dialog.append(title, nav, status, results, create, close);
+    const header = document.createElement("header");
+    header.dataset.clanHeader = "";
+    header.append(title, close);
+    const panels = document.createElement("div");
+    panels.dataset.clanPanels = "";
+    const rank = document.createElement("article");
+    const rankTitle = document.createElement("h3");
+    rankTitle.textContent = "Ranking de Clãs";
+    rank.append(rankTitle, nav, status, results);
+    const identity = document.createElement("article");
+    const identityTitle = document.createElement("h3");
+    identityTitle.textContent = "Criar clã";
+    const instructions = document.createElement("p");
+    instructions.textContent = "Escolha o nome e o brasão definitivos.";
+    identity.append(identityTitle, instructions, create);
+    panels.append(rank, identity);
+    dialog.append(header, panels);
     document.body.append(dialog);
     dialog.addEventListener("close", () => dialog.remove(), { once: true });
     let request = 0;
