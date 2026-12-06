@@ -276,7 +276,75 @@ function drawHubNatalLights() {
   ctx.restore();
 }
 
+let hubPageArt;
+function drawHubPageArrow() {
+  const secondPage = !!game.hubSecondPage;
+  btn(6, Math.round(H / 2) - 25, 42, 50, secondPage ? "◀" : "▶", () => {
+    game.hubSecondPage = !secondPage;
+    game.clicks = [];
+    mouse.down = false;
+  }, true);
+}
+
+function drawHubServicesPage() {
+  ctx.fillStyle = "#0b0c0a";
+  ctx.fillRect(0, 0, W, H);
+  if (HUB_NATAL.complete && HUB_NATAL.naturalWidth) ctx.drawImage(HUB_NATAL, 0, 0, W, H);
+
+  ctx.fillStyle = "#401611";
+  rr(14, 8, W - 28, 34, 6); ctx.fill();
+  shadowTxt("Base", W / 2, 33, 19, "#fff0d7", "center", true);
+
+  const left = Math.round(W * 0.31);
+  const right = Math.round(W * 0.955);
+  const top = 59;
+  const panelHeight = H - top - 58;
+  const background = ctx.createLinearGradient(0, top, 0, top + panelHeight);
+  background.addColorStop(0, "#251719");
+  background.addColorStop(1, "#101a20");
+  ctx.fillStyle = background;
+  rr(left, top, right - left, panelHeight, 12); ctx.fill();
+  ctx.strokeStyle = "#ad7040"; ctx.lineWidth = 2; ctx.stroke();
+  uiSnow(left + 4, top + 4, right - left - 8, panelHeight - 8, 0.3);
+
+  if (!hubPageArt) {
+    hubPageArt = new Image();
+    hubPageArt.src = "img/ui/base-cartoes-natal.png";
+  }
+  const gap = 22;
+  const size = Math.min(246, Math.floor((right - left - gap - 40) / 2));
+  const start = Math.round((left + right - size * 2 - gap) / 2);
+  const y = top + Math.round((panelHeight - size) / 2);
+  const cards = ["Mercado Negro Pix", "Clã"];
+  cards.forEach((name, index) => {
+    const x = start + index * (size + gap);
+    if (hubPageArt.complete && hubPageArt.naturalWidth) {
+      const tileWidth = hubPageArt.naturalWidth / 2;
+      ctx.drawImage(hubPageArt, index * tileWidth, 0, tileWidth, hubPageArt.naturalHeight, x, y, size, size);
+    } else {
+      ctx.fillStyle = "#371d1c";
+      rr(x, y, size, size, 8); ctx.fill();
+      ctx.strokeStyle = "#d0a368"; ctx.lineWidth = 2; ctx.stroke();
+    }
+    const yLabel = y + Math.round(size * 0.85);
+    ctx.fillStyle = "rgba(36, 8, 8, 0.78)";
+    rr(x + 13, yLabel - 20, size - 26, 40, 6); ctx.fill();
+    shadowTxt(name, x + size / 2, yLabel + 7, 22, "#fff0d7", "center", true, size - 34);
+    if (index === 1) {
+      shadowTxt("Indisponível", x + size / 2, y + size + 22, 12, "#dfc2a4", "center", true);
+      return;
+    }
+    if (mouse.x >= x && mouse.x <= x + size && mouse.y >= y && mouse.y <= y + size) {
+      ctx.strokeStyle = "#ffe29c"; ctx.lineWidth = 2; ctx.strokeRect(x + 2, y + 2, size - 4, size - 4);
+    }
+    regClick(x, y, size, size, () => {
+      if (!window.fmOpenMarketPix?.()) toast("Mercado Negro Pix indisponível.");
+    });
+  });
+  drawHubPageArrow();
+}
 function drawHub() {
+  if (game.hubSecondPage) { drawHubServicesPage(); return; }
   if (hubNatalReady()) { drawHubNatal(); return; }
   const h = game.inside;
   ctx.fillStyle = "#0b0c0a"; ctx.fillRect(0, 0, W, H);
@@ -327,6 +395,7 @@ function drawHub() {
   if (inSafe() && player.hp < player.maxHp) txt("Descansando na base: a vida volta aos poucos", 566, 540, 12, "#6fd06a", "center");
 
   drawHubPanel(false);
+  drawHubPageArrow();
 }
 
 // painel do personagem (esquerda): links, retrato, estado, bônus e armas
@@ -465,6 +534,7 @@ function drawHubNatal() {
   drawHubPanel(true);
   uiSnow(14, 50, 248, 545, 0.35);                    // neve leve também na frente do painel
   drawHubNatalLights();
+  drawHubPageArrow();
 }
 // =====================================================================
 //  Mapa do setor (tecla M): a área onde você está, ou o prédio + a área

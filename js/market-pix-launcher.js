@@ -26,11 +26,15 @@
 
   // fmCloud é uma constante global do bundle de conta, não uma propriedade de window.
   window.fmMarketPixClient = () => typeof fmCloud === "undefined" ? null : fmCloud.socialClient();
-  button.addEventListener("click", () => {
-    if (!window.fmMarketPixClient()) return;
+  function openMarketPix() {
+    if (dialog.open) return true;
+    if (!window.fmMarketPixClient()) return false;
     frame.src = new URL("mercado-negro-pix.html", location.href).href;
     dialog.showModal();
-  });
+    return true;
+  }
+  window.fmOpenMarketPix = openMarketPix;
+  button.addEventListener("click", openMarketPix);
   dialog.addEventListener("close", () => frame.removeAttribute("src"));
   window.addEventListener("message", event => {
     if (event.origin === location.origin && event.source === frame.contentWindow &&
