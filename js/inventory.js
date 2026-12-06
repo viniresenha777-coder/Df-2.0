@@ -511,10 +511,29 @@ function foundBackpack(x, y, size) {
 // ao canvas real para preservar SIM, NÃO e mochila após o redimensionamento.
 // Janela de saque compacta: desenhada na resolução final (sem ctx.scale).
 // O texto e as hitboxes dos botões permanecem nítidos e alinhados.
+function foundScrapValue(entry) {
+  const { type } = entry;
+  const item = entry.inst ?? entry.im ?? { id: entry.ammo ?? entry.id ?? entry.q ?? "comum" };
+  if (item.tokenBound || item.validadeDias || itemSaleLocked(item, type)) return 0;
+
+  switch (type) {
+    case "weapon": return weaponSellPrice(item);
+    case "implant": return IMP[item.id] ? implantSellPrice(item) : 0;
+    case "vest": return VESTS[entry.idx] ? vestSellPrice(entry.idx, 100, { armor: entry.mcArmor || 0 }) : 0;
+    case "mat": return entry.id !== "reset_stats" && MATS[entry.id] ? Math.round(matSellPrice(entry.id) * entry.amt) : 0;
+    case "ammo": return AMMO[entry.ammo] && entry.amt > 0 ? Math.max(1, Math.round(ammoSellPrice(entry.ammo) * entry.amt)) : 0;
+    case "food": return (JUNK_CONS[entry.q || "comum"] || 0) * entry.amt;
+    case "water":
+    case "med":
+    case "anti": return JUNK_CONS[type] * entry.amt;
+    default: return 0;
+  }
+}
 function drawFound() {
   if (!game.found || !game.found.length) return;
   const e = game.found[0];
-  const w = 287, h = 210;
+  const scrap = foundScrapValue(e);
+  const w = 287, h = scrap > 0 ? 224 : 210;
   const x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
   const wd = e.type === "weapon" ? WDEF[e.inst.id] : null;
   // Apenas bloqueia cliques atrás da janela; não pinta o cenário.
@@ -546,7 +565,8 @@ function drawFound() {
   if (wd && !canUse(wd))
     foundText("Exige: " + reqText(wd), cx, y + 161, 9, "#ff9478", w - 20);
 
-  const by = y + 166;
+  if (scrap > 0) foundText("Ferro-Velho · " + bankMoney(scrap), cx, y + 174, 10, "#e5b866", w - 20);
+  const by = y + h - 44;
   if (usable) {
     foundButton(x + 13, by, 56, 28, "PEGAR", acceptFound);
     foundButton(x + 74, by, 54, 28, "NÃO", declineFound);
