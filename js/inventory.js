@@ -1314,7 +1314,7 @@ function fmStashIcon(z, x, y, w, h) {
     return;
   }
   if (z.type === "food") {
-    invIcon({ type: "supply", item: { id: "food", n: z.item.qty } }, x + 3, y + 3, w - 6, h - 6);
+    invIcon({ type: "supply", item: { id: "food", q: z.item.id, n: z.item.qty } }, x + 3, y + 3, w - 6, h - 6);
     return;
   }
   if (z.type === "supply") {
@@ -1328,7 +1328,7 @@ function fmStashStoredEntry(it) {
   if (it.kind === "ammo") return { type: "ammo", item: { t: it.id, n: it.qty } };
   if (it.kind === "vest") return { area: "vault", type: "vest", item: { ...it, i: it.id } };
   if (it.kind === "clothing") return { type: "clothing", item: it.passInstance ? { ...CLOTHING_BY_ID[it.id], passInstance: it.passInstance } : CLOTHING_BY_ID[it.id] };
-  if (["food", "water", "med", "anti"].includes(it.kind)) return { type: "supply", item: { id: it.kind, n: it.qty } };
+  if (["food", "water", "med", "anti"].includes(it.kind)) return { type: "supply", item: { id: it.kind, q: it.kind === "food" ? it.id : undefined, n: it.qty } };
 }
 function fmStashCellAt(x, y) {
   return game.fmStashCells?.find(cell => (cell.side === 0 || cell.page === game.vpage) &&

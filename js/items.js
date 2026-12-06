@@ -849,7 +849,40 @@ function drawEquipmentSprite(id, x, y, size) {
   ctx.restore();
   return true;
 }
+const SUPPLY_ICON_TILES = ["comum", "podre", "fresca", "med", "anti", "water", "eletronicos", "bateria_implante", "nucleo"];
+let supplyIconAtlas, cashIconArt;
+function drawSupplySprite(id, x, y, size) {
+  const tile = SUPPLY_ICON_TILES.indexOf(id);
+  if (tile < 0 && id !== "cash") return false;
+  if (id === "cash" && !cashIconArt) {
+    cashIconArt = new Image();
+    cashIconArt.src = "img/store/cash-icon.png";
+  }
+  if (tile >= 0 && !supplyIconAtlas) {
+    supplyIconAtlas = new Image();
+    supplyIconAtlas.src = "img/store/supply-icons.png";
+  }
+  const art = id === "cash" ? cashIconArt : supplyIconAtlas;
+  if (!art.complete || !art.naturalWidth) return false;
+  const grid = tile < 0 ? 1 : 3;
+  const col = tile < 0 ? 0 : tile % grid, row = tile < 0 ? 0 : Math.floor(tile / grid);
+  const sx = Math.round(col * art.naturalWidth / grid), sy = Math.round(row * art.naturalHeight / grid);
+  const sw = Math.round((col + 1) * art.naturalWidth / grid) - sx;
+  const sh = Math.round((row + 1) * art.naturalHeight / grid) - sy;
+  const scale = size / Math.max(sw, sh);
+  ctx.save();
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(art, sx, sy, sw, sh, x - sw * scale / 2, y - sh * scale / 2, sw * scale, sh * scale);
+  ctx.restore();
+  return true;
+}
+function supplyIconId(entry) {
+  const type = entry.type || entry.kind;
+  if (type === "food") return entry.q || "comum";
+  return type === "pills" ? "anti" : type;
+}
 function drawMatIcon(id, cx, cy, s) {
+  if (drawSupplySprite(id, cx, cy, 64 * s)) return;
   if (drawEquipmentSprite(id, cx, cy, 64 * s)) return;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
   if (MATS[id]?.blueprint) {
@@ -1081,7 +1114,8 @@ const IMP_ART = {};
 for (const id of IMP_IDS) if (IMP[id].art) { const im = new Image(); im.src = IMP[id].art; IMP_ART[id] = im; }
 // ícone de qualquer coisa encontrada ou guardada
 function drawEntryIcon(e, cx, cy, s) {
-  if ((e.type || e.kind) === "ammo" && drawEquipmentSprite(e.ammo, cx, cy - 5 * s, 59 * s)) {
+  if (drawSupplySprite(supplyIconId(e), cx, cy, 68 * s)) return;
+  if ((e.type || e.kind) === "ammo" && drawEquipmentSprite(e.ammo || "cartucho", cx, cy - 5 * s, 59 * s)) {
     txt(e.ammo, cx, cy + 26 * s, Math.max(10, 11 * s), "#e0d8a0", "center", true);
     return;
   }

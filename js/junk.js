@@ -280,7 +280,7 @@ function drawJunkItemIcon(e, x, y, scale) {
   else if (e.kind === "vest") drawVestIcon(e.idx, x, y, scale);
   else if (e.kind === "implant") drawEntryIcon({ type: "implant", im: e.im }, x, y, scale);
   else if (e.kind === "ammo") drawEntryIcon({ type: "ammo", ammo: e.t }, x, y, scale);
-  else drawEntryIcon({ type: e.kind, spr: e.kind === "food" ? "beans" : e.kind === "water" ? "soda" : e.kind === "anti" ? "pills" : "medkit" }, x, y, scale);
+  else drawEntryIcon({ type: e.kind, q: e.q, spr: e.kind === "food" ? "beans" : e.kind === "water" ? "soda" : e.kind === "anti" ? "pills" : "medkit" }, x, y, scale);
 }
 function drawLegendarySale(pending) {
   const e = pending.entry;

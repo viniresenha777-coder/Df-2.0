@@ -659,7 +659,8 @@ function invAmmoCell(st, x, y, w, h) {
   ctx.fillStyle = "#1e1d16"; rr(x, y, w, h, 5); ctx.fill();
   ctx.strokeStyle = "#5a4a2a"; ctx.lineWidth = 1; ctx.stroke();
   const compact = w < 63;
-  if (!compact) drawEntryIcon({ type: "ammo", ammo: "" }, x + 22, y + h / 2 + 2, 0.42);
+  if (!compact && !drawEquipmentSprite(st.t, x + 22, y + h / 2 + 2, 28))
+    drawEntryIcon({ type: "ammo", ammo: st.t }, x + 22, y + h / 2 + 2, 0.42);
   const textX = compact ? x + w / 2 : x + w - 6;
   const align = compact ? "center" : "right";
   txt(st.t, textX, y + 12, 9, "#e0d8a0", align, true, compact ? w - 6 : w - 40);
@@ -689,7 +690,7 @@ function invIcon(z, x, y, w, h) {
     return;
   }
   if (z.type === "supply") {
-    drawEntryIcon(SUPPLY[z.item.id].icon, x + w / 2, y + h / 2 + 1, Math.min(w, h) / 64);
+    drawEntryIcon({ ...SUPPLY[z.item.id].icon, q: z.item.q }, x + w / 2, y + h / 2 + 1, Math.min(w, h) / 64);
     txt(String(z.item.n), x + w - 4, y + 11, 10, "#ffd96a", "right", true);
     return;
   }
