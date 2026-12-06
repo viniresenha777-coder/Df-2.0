@@ -514,7 +514,7 @@ async function sendPayout(listing){
 }
 function share(price){
   if(asaas){
-    const commission=Math.max(200,Math.round(price/10));
+    const commission=Math.floor((price*12+50)/100);
     return {commission,seller:price,providerFee:99,total:price+commission+99};
   }
   const commission=Math.round(price/10);
@@ -728,7 +728,7 @@ $("listForm").onsubmit=async event=>{
   const [whole,decimal=""]=value.split(/[,.]/);
   const price=Number(whole)*100+Number(decimal.padEnd(2,"0"));
   if(asaas){
-    if(price<399){status("O preço mínimo do anúncio é R$ 3,99. Com o acréscimo, o Pix totaliza R$ 6,98.");return;}
+    if(price<399){status("O preço mínimo do anúncio é R$ 3,99. Com o acréscimo, o Pix totaliza R$ 5,46.");return;}
     const row=sellerAssets[Number($("asset").value)];if(!row||$("asset").disabled)return;
     const units=row.origem==="cash"?Number(prompt("Quanto do dinheiro na mão deseja anunciar?")):1;
     if(!Number.isSafeInteger(units)||units<1||(row.origem==="cash"&&units>row.item.qty))return;
