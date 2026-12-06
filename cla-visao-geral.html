@@ -33,7 +33,7 @@ const status=document.querySelector("#status");
 const fmt=new Intl.NumberFormat("pt-BR");
 const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
 document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
-window.renderClanOverview=(clan, fetchRanking, invitePlayer)=>{
+window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles)=>{
  const heading=document.querySelector("#clan-heading");
  heading.textContent=clan.nome;
  const crest=add(heading,"span","","clan-crest");
@@ -57,7 +57,60 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer)=>{
   }catch{status.textContent="Falha ao enviar o convite.";}
   finally{send.disabled=false;}
  };
- add(members,"small","O líder pode convidar pelo apelido.");
+ const management=add(members,"div");
+ async function renderRoles(){
+  management.replaceChildren();
+  try{
+   const info=await manageRoles("listar");
+   if(!info)return;
+   for(const member of info.membros){
+    const row=add(management,"div","","row");
+    add(row,"strong",member.nome+(member.lider?" · Líder":""));
+    if(member.lider)continue;
+    if(!info.lider){
+     add(row,"span",info.cargos.find(role=>role.id===member.cargo)?.nome||"Sem cargo");
+     continue;
+    }
+    const select=add(row,"select");select.setAttribute("aria-label","Cargo de "+member.nome);
+    const none=add(select,"option","Sem cargo");none.value="";
+    for(const role of info.cargos){const option=add(select,"option",role.nome);option.value=role.id;}
+    select.value=member.cargo??"";
+    select.onchange=async()=>{
+     select.disabled=true;
+     try{
+      if(!await manageRoles("atribuir",{p_membro:member.id,p_cargo:select.value?Number(select.value):null}))throw new Error();
+      status.textContent="Cargo atribuído.";
+     }catch{status.textContent="Não foi possível atribuir o cargo.";await renderRoles();}
+     finally{select.disabled=false;}
+    };
+   }
+   if(!info.lider)return;
+   const editor=add(management,"form");
+   editor.addEventListener("submit",async e=>{
+    e.preventDefault(); save.disabled=true;
+    try{
+     if(!await manageRoles("salvar",{p_id:version.value?Number(version.value):null,p_nome:roleName.value.trim(),p_descricao:description.value.trim(),p_permissoes:checks.filter(c=>c.checked).map(c=>c.value)}))throw new Error();
+     status.textContent="Cargo salvo.";await renderRoles();
+    }catch{status.textContent="Não foi possível salvar. Confira o nome do cargo.";}
+    finally{save.disabled=false;}
+   });
+   const version=add(editor,"select");version.setAttribute("aria-label","Escolher cargo para editar");
+   add(version,"option","Novo cargo").value="";
+   for(const role of info.cargos)add(version,"option",role.nome).value=role.id;
+   const roleName=add(editor,"input");roleName.required=true;roleName.maxLength=32;roleName.placeholder="Nome do cargo";
+   const description=add(editor,"input");description.maxLength=120;description.placeholder="Descrição";
+   const checks=[["convidar","Convidar"],["depositar","Depositar"],["retirar","Retirar"],["doar","Doar"],["melhorar","Melhorar construções"]].map(([value,label])=>{
+    const box=add(editor,"label");const input=add(box,"input");input.type="checkbox";input.value=value;box.append(" "+label);return input;
+   });
+   const save=add(editor,"button","Salvar cargo");
+   version.onchange=()=>{
+    const role=info.cargos.find(c=>String(c.id)===version.value);
+    roleName.value=role?.nome||"";description.value=role?.descricao||"";
+    checks.forEach(c=>c.checked=role?.permissoes.includes(c.value)||false);
+   };
+  }catch{add(management,"p","Não foi possível carregar os cargos.");}
+ }
+ renderRoles();
  const stash=panel("Baú do Clã","stash");
  const tile=add(stash,"button","","vault-tile");
  tile.type="button";

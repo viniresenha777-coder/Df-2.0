@@ -138,13 +138,18 @@
             const r=await client.rpc("fm_cla_convidar",{p_nome:name});
             if(r.error)throw new Error();
             return r.data;
+          },async (action,args)=>{
+            const routes={listar:"fm_cla_membros_e_cargos",salvar:"fm_cla_salvar_cargo",atribuir:"fm_cla_atribuir_cargo"};
+            const r=await client.rpc(routes[action],args);
+            if(r.error)throw new Error();
+            return r.data;
           });
         };
         const listener=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==="fm-clan-close")windowDialog.close();};
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=convites";
+        frame.src="/cla-visao-geral.html?v=cargos";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";
