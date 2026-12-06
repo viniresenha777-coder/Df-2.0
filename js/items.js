@@ -825,7 +825,32 @@ for (const id of ["sucata", "pecas"]) { const im = new Image(); im.src = `img/ma
 // personagem, deixa a Loja da base de graça por 1 dia.
 const TOKEN_LOJA_CHANCE = 1 / 100000, TOKEN_LOJA_MS = 24 * 3600 * 1000;
 function shopFree() { return (Number(save.shopFreeUntil) || 0) > fmWorld.nowMs(); }
+const EQUIPMENT_ICON_TILES = ["9mm", ".45", ".50", "5.56", "7.62", "cartucho", "10 Gauge", "combustível", "virote", "granada", "Célula de Energia", "12.7mm Rifle", "martelo_campo", "cofre10k", "cofre100k", "cofre500k"];
+let equipmentIconAtlas;
+function drawEquipmentSprite(id, x, y, size) {
+  const tile = EQUIPMENT_ICON_TILES.indexOf(id === "cofre1m" ? "cofre500k" : id);
+  if (tile < 0) return false;
+  if (!equipmentIconAtlas) {
+    equipmentIconAtlas = new Image();
+    equipmentIconAtlas.src = "img/store/equipment-icons.png";
+  }
+  if (!equipmentIconAtlas.complete || !equipmentIconAtlas.naturalWidth) return false;
+  const col = tile % 4, row = Math.floor(tile / 4);
+  const cellWidth = equipmentIconAtlas.naturalWidth / 4;
+  const cellHeight = equipmentIconAtlas.naturalHeight / 4;
+  const sx = Math.round(col * cellWidth), sy = Math.round(row * cellHeight);
+  const sw = Math.round((col + 1) * cellWidth) - sx;
+  const sh = Math.round((row + 1) * cellHeight) - sy;
+  const scale = size / Math.max(sw, sh);
+  ctx.save();
+  ctx.imageSmoothingQuality = "high";
+  if (id === "cofre1m") ctx.filter = "hue-rotate(30deg) saturate(1.5) brightness(1.15)";
+  ctx.drawImage(equipmentIconAtlas, sx, sy, sw, sh, x - sw * scale / 2, y - sh * scale / 2, sw * scale, sh * scale);
+  ctx.restore();
+  return true;
+}
 function drawMatIcon(id, cx, cy, s) {
+  if (drawEquipmentSprite(id, cx, cy, 64 * s)) return;
   ctx.save(); ctx.translate(cx, cy); ctx.scale(s, s);
   if (MATS[id]?.blueprint) {
     const im = MAT_ART[id];
@@ -1056,6 +1081,10 @@ const IMP_ART = {};
 for (const id of IMP_IDS) if (IMP[id].art) { const im = new Image(); im.src = IMP[id].art; IMP_ART[id] = im; }
 // ícone de qualquer coisa encontrada ou guardada
 function drawEntryIcon(e, cx, cy, s) {
+  if ((e.type || e.kind) === "ammo" && drawEquipmentSprite(e.ammo, cx, cy - 5 * s, 59 * s)) {
+    txt(e.ammo, cx, cy + 26 * s, Math.max(10, 11 * s), "#e0d8a0", "center", true);
+    return;
+  }
   if ((e.type || e.kind) === "implant" && e.im?.id === FM_MIMIC_ID && FM_MIMIC_ART.complete && FM_MIMIC_ART.naturalWidth) {
     const size = 76 * s;
     ctx.drawImage(FM_MIMIC_ART, cx - size / 2, cy - size / 2, size, size);
