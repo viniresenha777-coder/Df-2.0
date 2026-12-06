@@ -278,6 +278,7 @@ async function runEfi(fn){
   finally {pending=false;render();}
 }
 async function startPayment(listing){
+  if(asaas&&listing.price<399){status("Este anúncio está abaixo do mínimo de R$ 3,99. O vendedor precisa cancelar e anunciar novamente.");return;}
   if(pending||!begin(listing)){status("Conclua o pagamento em andamento.");return;}
   status("");
   if(!$("checkout").open)$("checkout").showModal();
@@ -530,6 +531,7 @@ $("listForm").onsubmit=async event=>{
   const [whole,decimal=""]=value.split(/[,.]/);
   const price=Number(whole)*100+Number(decimal.padEnd(2,"0"));
   if(asaas){
+    if(price<399){status("O preço mínimo do anúncio é R$ 3,99. Com o acréscimo, o Pix totaliza R$ 6,98.");return;}
     const row=sellerAssets[Number($("asset").value)];if(!row)return;
     const units=row.origem==="cash"?Number(prompt("Quanto do dinheiro na mão deseja anunciar?")):1;
     if(!Number.isSafeInteger(units)||units<1||(row.origem==="cash"&&units>row.item.qty))return;
