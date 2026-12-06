@@ -1,0 +1,598 @@
+<!doctype html>
+<html lang="pt-BR" data-environment="production">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mercado Negro Pix · Fronteira Morta</title>
+<style>
+:root{color-scheme:dark;--gold:#ebc37a;--line:#554631;--muted:#c2b49e;--panel:#211e18;--paper:#f8efdf}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 48% 0,#392c1c,#161510 49%);color:var(--paper);font:16px system-ui,sans-serif;min-height:100vh}main{max-width:1000px;margin:auto;padding:32px 20px 52px}header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;border-bottom:1px solid var(--line);padding-bottom:20px;margin-bottom:20px}h1,h2,p{margin:0}h1{font:700 clamp(28px,5vw,46px) Georgia,serif}h2{font-size:20px}header p,.muted{color:var(--muted)}header p{margin-top:8px}nav{display:flex;gap:8px;flex-wrap:wrap}button,input,select{font:inherit;border:1px solid var(--line);border-radius:5px;padding:9px 12px;color:var(--paper);background:#171610}button{cursor:pointer;font-weight:650}button:hover,button:focus-visible{border-color:var(--gold)}button[aria-pressed=true],button.primary{background:#ebc37a;color:#21190f;border-color:var(--gold)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:20px;margin-top:14px}.heading,.offer,.form{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}.offer{padding:14px 0;border-bottom:1px solid #453a2b}.offer:last-child{border-bottom:0}.offer p{margin-top:4px}.receipt{display:flex;gap:16px;flex-wrap:wrap;color:var(--gold);margin:12px 0}.form{justify-content:flex-start;margin-top:14px}label{display:grid;gap:4px;color:var(--muted)}#status{min-height:24px;margin-top:12px;color:#efc982}#assets{margin-top:10px;line-height:1.55}[hidden]{display:none!important}@media(max-width:620px){header{align-items:flex-start;flex-direction:column}.form>*{width:100%}}
+main{position:relative;width:100%;max-width:1305px;aspect-ratio:1305/1205;min-height:620px;padding:0;background:#15110b url("/mercado-pix-natal.png") center/100% 100% no-repeat;font-size:clamp(11px,1.6vw,18px)}
+header{display:contents}
+main::before,main::after{content:"";position:absolute;inset:0;pointer-events:none}
+main::before{background:#090a08;clip-path:inset(7% 42% 79.4% 2.2%)}
+main::after{background:url("/mercado-pix-natal.png") center/100% 100% no-repeat;clip-path:inset(7% 42% 79.4% 2.2%);transform:translateY(-1.25%);mask-image:linear-gradient(transparent 7%,#000 8.4%,#000 19.5%,transparent 20.6%)}
+.market-filters{position:absolute;z-index:2;left:2%;right:2%;top:18.6%;display:flex;align-items:center;gap:.65em;font-size:.86em;color:#f8efdf}
+.market-sort{display:flex;align-items:center;gap:.4em;min-width:0}
+.market-sort select{border-color:#9e7137;color:#fff0cf;background:#17140e;max-width:48vw}
+@media(max-width:430px){.market-sort select{max-width:33vw}.market-filters{gap:.35em}}
+header h1,header p,#market h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+header nav{display:contents}
+.art-control{position:absolute;z-index:1;border:0;border-radius:10px;padding:0;background:transparent!important;color:transparent!important}
+.art-control:hover,.art-control:focus-visible{outline:2px solid #ffe49a;outline-offset:2px;background:#fff3b324!important}
+.art-control[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fff0a8,0 0 12px #ffc84299}
+#buyer[aria-pressed],#seller[aria-pressed]{font-size:clamp(10px,1.8vw,22px);color:#f8efdf!important;background:linear-gradient(#252015,#100e0a)!important;border:1px solid #a26616}
+#buyer[aria-pressed=true],#seller[aria-pressed=true]{color:#211306!important;background:linear-gradient(#ffc324,#ffa700)!important;border-color:#ffdf75}
+#buyer{left:68%;top:13.9%;width:14%;height:5.5%}
+#seller{left:83.3%;top:13.9%;width:13.4%;height:5.5%}
+#artClose{left:88.7%;top:2%;width:9.2%;height:3.8%}
+.panel{position:absolute;left:4.1%;right:3.7%;margin:0;padding:clamp(6px,1.2vw,16px);border:0;background:transparent;overflow:auto}
+#market{top:24.7%;height:14.7%;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr);row-gap:.2em}
+#market>.heading{justify-content:flex-end;min-height:1.65em}
+#offerPages{display:flex;align-items:center;gap:.35em}
+#offerPages button{padding:.1em .45em}
+#offers{display:grid;align-items:center;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+#newListing{top:42%;height:16.1%}
+#account{top:60.6%;height:11.7%}
+#status{position:absolute;left:5%;right:5%;top:75%;height:11%;overflow:auto;margin:0}
+.offer{padding:clamp(4px,.8vw,12px) 0}.heading,.offer,.form{gap:7px}.form{margin-top:7px}.form>*{width:auto}h2{font-size:1.12em}button,input,select{padding:.35em .55em}
+#order img{width:clamp(64px,12vw,160px);height:auto;float:left;margin-right:10px} #order input{max-width:100%}
+.offer{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6em}
+.offer-item{display:flex;align-items:center;gap:.7em;min-width:0}
+.offer-thumb{flex:none;display:grid;place-items:center;width:clamp(44px,10vw,112px);height:clamp(32px,6vw,60px);border:1px solid #655033;border-radius:7px;background:#171710;color:#e0ceac;text-align:center;font-size:.7em}
+.offer-thumb img{width:100%;height:100%;object-fit:contain;padding:3px}
+.offer-thumb.legendary{border-color:#ffd35d;box-shadow:inset 0 0 10px #8a5f24}
+.offer-thumb.special{border-color:#ee7860;box-shadow:inset 0 0 10px #713120}
+.offer-thumb{position:relative;overflow:hidden;background:radial-gradient(ellipse,#3b372a55,#101211)}
+.offer-thumb.legendary{background:radial-gradient(ellipse,#69532166,#121311);box-shadow:inset 0 0 0 1px #cf9538,inset 0 0 10px #cf953855,0 0 5px #ffbd5555}
+.offer-thumb.special{background:radial-gradient(ellipse,#53312377,#121211)}
+.offer-thumb.epic{border-color:#dd58ef;background:radial-gradient(ellipse,#49234e77,#121211)}
+.offer-thumb img,.offer-thumb canvas{display:block;width:92%;height:92%;object-fit:contain}
+.offer-thumb .rarity-animation{position:absolute;inset:0;object-fit:fill;mix-blend-mode:screen;opacity:.38;pointer-events:none}
+.offer-thumb img,.offer-thumb canvas:not(.rarity-animation){position:relative}
+.offer-copy{min-width:0}.offer-copy p{font-size:.84em}.offer-actions{display:flex;align-items:center;justify-content:flex-end;gap:.6em;white-space:nowrap}
+@media(max-width:510px){.offer-actions{flex-direction:column;align-items:flex-end;gap:.3em}}
+.four-weapon-display #market{top:22.6%;height:64.3%;padding:0 .7%;display:block;overflow:hidden}
+.four-weapon-display #market>.heading{position:absolute;z-index:1;top:2px;right:2%;max-width:70%;justify-content:flex-end}
+body:has(.four-weapon-display){overflow:hidden}
+main.four-weapon-display{width:min(100%,108.29dvh);min-height:0;font-size:clamp(10px,1.6dvh,16px)}
+.four-weapon-display .offer-thumb{width:clamp(48px,14.5dvh,136px);height:clamp(28px,7.5dvh,66px)}
+.four-weapon-display #offers{height:100%;display:grid;grid-template-rows:26.3% 26.3% 20% 20%;row-gap:2.4%;align-items:stretch;overflow:hidden;min-height:0}
+.four-weapon-display .offer{align-content:center;border:0;padding:4px 1.5%;min-height:0}
+.four-weapon-display .offer:first-child{padding-top:clamp(10px,3.5dvh,26px)}
+.four-weapon-display .offer-thumb img{padding:2px}
+#checkout{width:min(620px,94vw);max-height:88dvh;padding:clamp(14px,3vw,24px);overflow:auto;border:1px solid #e9b34d;border-radius:12px;background:#1b160e;color:#fff0cf;box-shadow:0 12px 60px #000c}
+#checkout::backdrop{background:#000a}
+#checkout .receipt{gap:.6em 1em;margin:14px 0 10px}
+#checkout #order img{width:clamp(110px,26vw,190px);height:auto;float:none;margin:0 0 10px}
+#checkout #order input{width:100%;min-width:0}
+#checkoutStatus{margin-top:10px;color:#efc982}
+#resumePix{margin-left:auto}
+.four-weapon-display #buyer[aria-pressed],.four-weapon-display #seller[aria-pressed]{font-size:clamp(9px,2.2dvh,16px)}
+.four-weapon-display #status{top:88%;height:3%}
+.four-weapon-display.has-purchases #market{height:48%}
+.four-weapon-display #account{top:75%;height:11%}
+</style>
+<style>
+main,main::after{background-image:url("mercado-negro-pix-natal.jpg")}
+</style>
+<main>
+<header><div><h1>Mercado Negro Pix</h1><p>Fronteira Morta · Prévia · Homologação Efí</p></div><nav aria-label="Conta de teste"><button class="art-control" id="buyer" aria-pressed="true">Comprador</button><button class="art-control" id="seller" aria-pressed="false">Vendedor</button></nav><button class="art-control" id="artClose" type="button">Fechar</button></header>
+<div class="market-filters">
+  <label class="market-sort">Tipo de item<select id="offerKind"><option value="">Todos</option><option value="Implante">Implantes</option><option value="Arma">Armas</option><option value="Colete">Armaduras e coletes</option><option value="Dinheiro do jogo">Moeda $</option><option value="Blueprint">Blueprints</option><option value="Mochila">Mochilas</option></select></label>
+  <label class="market-sort">Classificar<select id="offerSort"><option value="original">Ordem dos anúncios</option><option value="name">Nome (A–Z)</option><option value="low">Menor preço</option><option value="high">Maior preço</option></select></label>
+</div>
+<section class="panel" id="market" aria-label="Anúncios"><div class="heading"><h2>Anúncios</h2><span class="muted">Preço em reais</span><button id="resumePix" type="button" hidden>Ver pagamento</button></div><div id="offers"></div></section>
+<section class="panel" id="newListing" hidden><h2>Anunciar</h2><form id="listForm" class="form">
+<label>Item do inventário<select id="asset" required></select></label>
+<label>Preço em reais<input id="price" type="text" inputmode="decimal" value="10,00" required></label>
+<button class="primary">Anunciar</button></form>
+<form id="sellerPixKey" class="form" hidden>
+<label>Tipo de chave <select name="tipo"><option value="EMAIL">E-mail</option><option value="CPF">CPF</option><option value="CNPJ">CNPJ</option><option value="PHONE">Telefone</option><option value="EVP">Chave aleatória</option></select></label>
+<label>Chave Pix do vendedor <input name="chave" maxlength="77" autocomplete="off" required></label>
+<button>Salvar chave Pix</button></form>
+<p>O repasse ao vendedor é manual e pode levar até 24 horas após a confirmação da compra.</p>
+</section>
+<dialog id="checkout" aria-labelledby="checkoutTitle"><div class="heading"><h2 id="checkoutTitle">Pagamento Pix de teste</h2><strong id="due"></strong><button id="closeCheckout" type="button">Fechar</button></div><div id="order"></div><p id="checkoutStatus" role="status"></p></dialog>
+<section class="panel" id="account" hidden><h2 id="accountTitle">Conta de teste</h2><div id="assets"></div></section><div id="status" role="status"></div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const displaySize=Number(new URLSearchParams(location.search).get("vitrine"));
+const weaponDisplay=[4,7].includes(displaySize);
+const official=document.documentElement.dataset.environment==="production";
+const sessionPreview=document.documentElement.dataset.sessionPreview==="readonly";
+const weaponAssetBase=official?"img/weapons/":location.protocol==="file:"?"../work/natal-ajuste-publicacao/img/weapons/":"/img/weapons/";
+const inspectAssetBase=official?"img/inspecao/":location.protocol==="file:"?"../work/natal-ajuste-publicacao/img/inspecao/":"/img/inspecao/";
+$("closeCheckout").onclick=()=> $("checkout").close();
+$("resumePix").onclick=()=>{if(!$("checkout").open)$("checkout").showModal();};
+$("artClose").onclick=()=>window.parent.postMessage({type:"close-market-pix"},location.origin);
+const money=cents=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(cents/100);
+const inventory=[{id:"brasa",name:"Brasa-Fantasma",kind:"Arma",rarity:"legendary",image:weaponAssetBase+"w_fm_brasa_fantasma.png",effect:"1.080 disparos/min · 50 por carregador · Sem crítico"},{id:"municao",name:"1.200 × munição 9mm",kind:"Munição"},{id:"dinheiro",name:"$500.000 do jogo",kind:"Dinheiro do jogo"}];
+const listings=[];
+const delivered=[];
+let offlineDelivered=[];
+const previewItems=new Map(inventory.map(item=>[item.id,item]));
+const artImages=new Map();
+const activeWeaponArt=new Set();
+const reduceMotion=matchMedia("(prefers-reduced-motion: reduce)");
+let animationFrame=0,natalLightLayers;
+function iconImage(url){
+  if(!artImages.has(url)){const image=new Image();image.src=url;artImages.set(url,image);}
+  return artImages.get(url);
+}
+function natalLights(image){
+  return natalLightLayers??=["gold","red"].map(color=>{
+    const layer=document.createElement("canvas");
+    layer.width=662;layer.height=354;
+    const ctx=layer.getContext("2d",{willReadFrequently:true});
+    ctx.drawImage(image,58,42,662,354,0,0,662,354);
+    const data=ctx.getImageData(0,0,662,354);
+    const p=data.data;
+    for(let i=0;i<p.length;i+=4){
+      const [r,g,b]=[p[i],p[i+1],p[i+2]];
+      const weight=color==="gold"?Math.min((g-b-12)/48,(g-63)/90,(r-b-22)/75):Math.min((r-g-23)/95,(r-b-23)/95);
+      p[i+3]*=Math.max(0,Math.min(1,weight));
+      p[i]=255;p[i+1]=color==="gold"?183:68;p[i+2]=color==="gold"?69:80;
+    }
+    ctx.putImageData(data,0,0);
+    return layer;
+  });
+}
+function drawWeaponThumbs(now){
+  animationFrame=0;
+  for(const art of activeWeaponArt){
+    if(!art.canvas.isConnected){activeWeaponArt.delete(art);continue;}
+    if(!art.image.naturalWidth)continue;
+    const g=art.canvas.getContext("2d");
+    g.clearRect(0,0,384,192);
+    const t=reduceMotion.matches?0:now;
+    g.save();
+    if(art.id==="rarity"){
+      const width=art.image.naturalWidth/4,height=art.image.naturalHeight/4;
+      const frame=Math.floor(t/92)%16;
+      g.drawImage(art.image,(frame%4)*width,Math.floor(frame/4)*height,width,height,-69,-144,522,480);
+    }else if(art.emission){
+      g.drawImage(art.image,0,0,384,192);
+      if(art.emission.naturalWidth){
+        const frame=Math.floor(t*.012)%16;
+        g.globalCompositeOperation="lighter";
+        g.drawImage(art.emission,(frame%4)*384,Math.floor(frame/4)*192,384,192,0,0,384,192);
+      }
+    }else{
+      g.drawImage(art.image,58,42,662,354,24,6,336,180);
+      g.globalCompositeOperation="screen";
+      for(const [i,layer] of natalLights(art.image).entries()){
+        g.globalAlpha=i===0?.26+.13*Math.sin(t/380):.19+.06*Math.sin(t/520);
+        g.drawImage(layer,24,6,336,180);
+      }
+    }
+    g.restore();
+  }
+  if(activeWeaponArt.size)animationFrame=requestAnimationFrame(drawWeaponThumbs);
+}
+function animatedWeaponThumb(thumb,item){
+  const canvas=element("canvas");
+  canvas.width=384;canvas.height=192;
+  const image=iconImage(item.image);
+  activeWeaponArt.add({canvas,image,id:item.id,emission:item.id==="natalino"?null:iconImage(weaponAssetBase+item.id+"_emission.webp")});
+  thumb.append(canvas);
+  if(!animationFrame)animationFrame=requestAnimationFrame(drawWeaponThumbs);
+}
+function addRarityAnimation(thumb,rarity){
+  const effect={legendary:"lendario",special:"especial",epic:"epico"}[rarity];
+  if(!effect)return;
+  const canvas=element("canvas","","rarity-animation");
+  canvas.setAttribute("aria-hidden","true");
+  canvas.width=384;canvas.height=192;
+  thumb.prepend(canvas);
+  activeWeaponArt.add({canvas,id:"rarity",image:iconImage(inspectAssetBase+"raridade-"+effect+".png")});
+  if(!animationFrame)animationFrame=requestAnimationFrame(drawWeaponThumbs);
+}
+async function loadOfflineDelivery(){
+  const response=await fetch("/efi-teste/entregas");
+  if(!response.ok)throw Error("Não foi possível consultar o inventário de teste.");
+  const entries=await response.json();
+  offlineDelivered=[...new Map(entries.map(entry=>[entry.payment_id,{...previewItems.get(entry.item_id),paymentId:entry.payment_id}])).values()].filter(item=>item.name);
+  for(const item of offlineDelivered){
+    const listing=listings.find(entry=>entry.item.id===item.id&&entry.state!=="cancelled");
+    if(listing)listing.state="sold";
+    const stockIndex=inventory.findIndex(entry=>entry.id===item.id);
+    if(stockIndex!==-1)inventory.splice(stockIndex,1);
+  }
+}
+let role="buyer", sequence=0, activeOrder=null, developer=0, sellerPaid=0;
+let firstOffer=0, lastWheelStep=0, offerCount=0;
+const offerNameOrder=new Intl.Collator("pt-BR",{sensitivity:"base",numeric:true});
+$("offerSort").onchange=$("offerKind").onchange=()=>{firstOffer=0;$("offers").scrollTop=0;render();};
+function sortOffers(rows,sort){
+  if(sort==="name")return rows.sort((a,b)=>offerNameOrder.compare(a.item.name,b.item.name)||a.price-b.price);
+  if(sort==="low")return rows.sort((a,b)=>a.price-b.price);
+  if(sort==="high")return rows.sort((a,b)=>b.price-a.price);
+  return rows;
+}
+const visibleOffers=4;
+function stepOffers(delta){
+  const next=Math.max(0,Math.min(firstOffer+delta,offerCount-visibleOffers));
+  if(next!==firstOffer){firstOffer=next;render();}
+}
+$("offers").tabIndex=0;
+$("offers").addEventListener("wheel",event=>{
+  if(role!=="buyer"||!event.deltaY||offerCount<=visibleOffers)return;
+  event.preventDefault();
+  const now=performance.now();
+  if(now-lastWheelStep<140)return;
+  lastWheelStep=now;
+  stepOffers(Math.sign(event.deltaY));
+},{passive:false});
+$("offers").addEventListener("keydown",event=>{
+  if(role!=="buyer"||!["ArrowDown","ArrowUp"].includes(event.key))return;
+  event.preventDefault();
+  stepOffers(event.key==="ArrowDown"?1:-1);
+});
+let efiReady=false, pending=false, mercadoPago=false, asaas=false;
+let sellerAssets=[],refreshMarket;
+const itemCategories={weapon:"Arma",implant:"Implante",backpack:"Mochila",mat:"Blueprint",vest:"Colete",money:"Dinheiro do jogo"};
+const weaponImages={"brasa_fantasma":"w_fm_brasa_fantasma","ak47":"w_ak","ak_ouro":"w_fm_ak_ouro","m4":"w_m4","baioneta":"w_m4","fal":"w_fal","scar":"w_scar","uzi":"w_uzi","vector":"w_vector","m249":"w_m249","mp5":"w_vector","p90":"w_vector","minigun":"w_minigun","minigun_inf":"w_fm_minigun_inf_hd","minigun_inf_oficina":"w_fm_minigun_inf_hd","canoduplo":"w_canoduplo","choque":"w_fm_mks50","trovao":"w_fm_trovao_hd","pistolalamina":"w_fm_presa","escopeta":"w_fm_escopeta","incendiaria":"w_fm_incendiaria_hd","spas":"w_spas","aa12":"w_aa12","caca":"w_caca","sniper":"w_sniper","vingador":"w_fm_vingador","barrett":"w_barrett","empaladora_rr10":"w_fm_empaladora_rr10","dominadora_x10":"w_fm_dominadora_x10","pistola":"w_fm_pistola","glock":"w_fm_glock","silenciada":"w_fm_vp9","colt":"w_fm_colt","deagle":"w_deagle","revolver":"w_peacemaker","revolver_orn":"w_peacemaker","katana":"w_katana","katana_dragao":"w_fm_katana_dragao","lamina":"w_fm_lamina","espada":"w_espada","espadafogo":"w_glory","marreta":"w_marreta","machado":"w_machado","faca":"w_utility","facao":"w_ps1_machete","serra":"w_serra","lancachamas":"w_flamer","pistola_natal":"w_fm_pistola_natal","dose":"w_fm_dose"};
+const branchUrl="https://qheesluxwyunkqwppmhg.supabase.co";
+const branchKey="sb_publishable_THJUU5wC8AATU4AVBgjLCw_xUbPfV03";
+async function branchRequest(path,body){
+  if(sessionPreview&&!["/rest/v1/rpc/fm_pix_listar","/rest/v1/rpc/fm_pix_inventario_para_anuncio"].includes(path)){
+    throw Error("Esta prévia permite apenas consultar o mercado.");
+  }
+  const client=window.parent!==window
+    ? (official?window.parent.fmMarketPixClient?.():window.parent.fmCloud?.socialClient())
+    : null;
+  const token=client?(await client.auth.getSession()).data.session?.access_token:null;
+  if(official&&(!token||new URL(client.supabaseUrl).hostname!=="udoxuzyvyuxrqektdrxf.supabase.co")){
+    throw Error("Abra o Mercado Negro Pix pela sua sessão no jogo oficial.");
+  }
+  const url=token?client.supabaseUrl+path:"/efi-teste/mercado";
+  const headers={"Content-Type":"application/json"};
+  if(token){headers.apikey=client.supabaseKey;headers.Authorization="Bearer "+token;}
+  const res=await fetch(url,{method:"POST",headers,body:JSON.stringify(token?body:{path,body,role})});
+  const bodyText=await res.text();
+  const data=bodyText?JSON.parse(bodyText):null;
+  if(!res.ok)throw Error(data.error||"Falha ao consultar o mercado da prévia.");
+  return data;
+}
+async function efi(action,data){
+  const response=await fetch("/efi-teste/"+action,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(data)});
+  const result=await response.json();
+  if(!response.ok)throw new Error(result.error);
+  return result;
+}
+async function runEfi(fn){
+  if(pending)return;
+  pending=true;render();
+  try { await fn(); } catch(error){status(error.message);}
+  finally {pending=false;render();}
+}
+async function startPayment(listing){
+  if(pending||!begin(listing)){status("Conclua o pagamento em andamento.");return;}
+  status("");
+  if(!$("checkout").open)$("checkout").showModal();
+  if(!efiReady){status("Simulação local. A conta Efí de homologação ainda precisa ser configurada.");return;}
+  await runEfi(async()=>{
+    try{
+      if(asaas){
+        const path="/functions/v1/fm-asaas-mercado-checkout";
+        let payment=await branchRequest(path,{anuncio:listing.id});
+        if(payment.cadastroNecessario){
+          const nome=prompt("Primeira compra: informe seu nome completo para o cadastro de pagador no Asaas.");
+          const documento=nome&&prompt("CPF ou CNPJ do pagador. Ao confirmar, esses dados serão enviados ao Asaas para emitir o Pix.");
+          if(!documento)throw Error("Cadastro cancelado.");
+          payment=await branchRequest(path,{anuncio:listing.id,pagador:{nome,documento}});
+        }
+        if(!payment.code||!payment.image)throw Error("Confira os dados do pagador.");
+        listing.efi=payment;
+      }else listing.efi=await efi("cobrar",{price:listing.price,itemId:listing.item.id});
+      status(asaas ? (official?"QR Code gerado.":"QR Code gerado no Asaas Sandbox.") : mercadoPago ? "Checkout de teste pronto. Abra o Mercado Pago para pagar." : "QR Code gerado na homologação da Efí.");
+    }catch(error){release(listing);$("checkout").close();throw error;}
+  });
+}
+async function verifyPayment(listing,simulate=false){
+  await runEfi(async()=>{
+    if(asaas){
+      const result=await branchRequest("/functions/v1/fm-asaas-mercado-checkout",{anuncio:listing.id,consultar:true});
+      if(result.estado==="entregue"){listing.state="sold";listing.payout="manual";status("Item entregue. O vendedor pode receber o Pix em até 24 horas.");}
+      return;
+    }
+    const result=await efi(simulate?"simular":"confirmar",{txid:listing.efi.txid});
+    if(asaas&&result.paid){
+      confirmPayment(listing);
+      if(result.payout==="DONE")confirmPayout(listing);
+      else if(["FAILED","CANCELLED","INSUFFICIENT_NET"].includes(result.payout)) listing.payout="failed";
+      status(result.payout==="DONE"?"Repasse Pix confirmado. Líquido do jogo: "+money(result.gameNet):"Item entregue. Status do repasse: "+result.payout);
+      return;
+    }
+    if(result.paid){
+      confirmPayment(listing);
+      status(mercadoPago ? "Pagamento confirmado pelo Mercado Pago. Item entregue na prévia." : "Pagamento confirmado pela Efí. Item entregue na prévia.");
+    }else status(mercadoPago ? "Aguardando confirmação do Mercado Pago." : "Aguardando confirmação da Efí.");
+  });
+}
+async function sendPayout(listing){
+  await runEfi(async()=>{
+    const result=await efi("repassar",{txid:listing.efi.txid});
+    if(result.state==="REALIZADO"&&result.amount===share(listing.price).seller){
+      confirmPayout(listing);
+      status("Repasse de "+money(result.amount)+" confirmado pela Efí.");
+    }else status("Status do repasse na Efí: "+result.state+".");
+  });
+}
+function share(price){
+  if(asaas)return {commission:200,seller:price,providerFee:99,total:price+299};
+  const commission=Math.round(price/10);
+  return {commission,seller:price-commission};
+}
+function status(text){$("status").textContent=text;$("checkoutStatus").textContent=text;}
+function addListing(id,price){
+  const item=inventory.find(entry=>entry.id===id);
+  if(!item||(asaas&&!previewItems.get(id)?.canList)||!Number.isSafeInteger(price)||price<10) return false;
+  inventory.splice(inventory.indexOf(item),1);
+  listings.push({id:++sequence,item,price,state:"available",payout:null});
+  return true;
+}
+function begin(listing){
+  if(activeOrder?.state==="awaiting"||listing.state!=="available")return false;
+  listing.state="awaiting";activeOrder=listing;return true;
+}
+function release(listing){
+  if(listing.state!=="awaiting")return false;
+  listing.state="available"; activeOrder=null;return true;
+}
+function confirmPayment(listing){
+  if(listing.state!=="awaiting")return false;
+  listing.state="sold";
+  listing.payout=mercadoPago ? "split" : "pending";
+  delivered.push(asaas ? {...listing.item,paymentId:listing.efi.paymentId} : listing.item);
+  const split=share(listing.price);
+  developer+=split.commission;
+  return true;
+}
+function confirmPayout(listing){
+  if(listing.payout!=="pending")return false;
+  listing.payout="paid";
+  sellerPaid+=share(listing.price).seller;
+  return true;
+}
+function cancelListing(listing){
+  if(listing.state!=="available")return false;
+  listing.state="cancelled";inventory.push(listing.item);return true;
+}
+function element(tag,text,cls){
+  const node=document.createElement(tag);
+  if(text)node.textContent=text;
+  if(cls)node.className=cls;
+  return node;
+}
+function action(label,fn,primary=false){
+  const button=element("button",label,primary?"primary":"");
+  button.type="button";
+  button.disabled=pending;
+  button.onclick=()=>{fn();render();};
+  return button;
+}
+let previewSession = "mercado-pix-preview-v1";
+function savePreview(){
+  if(pending||weaponDisplay)return;
+  try{
+    localStorage.setItem(previewSession,JSON.stringify({inventory,listings,delivered,role,sequence,activeId:activeOrder?.id,developer,sellerPaid}));
+  }catch{}
+}
+function restorePreview(){
+  try{
+    const data=JSON.parse(localStorage.getItem(previewSession));
+    if(!data||!Array.isArray(data.listings)||!Array.isArray(data.inventory)||!Array.isArray(data.delivered))return false;
+    inventory.splice(0,inventory.length,...data.inventory);
+    listings.push(...data.listings);
+    delivered.push(...data.delivered);
+    role=data.role;sequence=data.sequence;developer=data.developer;sellerPaid=data.sellerPaid;
+    activeOrder=listings.find(listing=>listing.id===data.activeId)||null;
+    return true;
+  }catch{return false;}
+}
+function render(){
+  const showFour=role==="buyer";
+  document.querySelector("main").classList.toggle("four-weapon-display",showFour);
+  savePreview();
+  $("buyer").setAttribute("aria-pressed",role==="buyer");
+  $("seller").setAttribute("aria-pressed",role==="seller");
+  $("newListing").hidden=role!=="seller";
+  $("resumePix").hidden=role!=="buyer"||!activeOrder;
+  $("asset").replaceChildren(...inventory.filter(item=>!asaas||previewItems.get(item.id)?.canList).map(item=>{
+    const option=element("option",item.name);option.value=item.id;return option;
+  }));
+  const selectedKind=$("offerKind").value;
+  if(asaas)$("asset").replaceChildren(...sellerAssets.map((row,index)=>{
+    const name=row.item.kind==="money"?"Dinheiro na mão · $ "+Number(row.item.qty).toLocaleString("pt-BR")
+      :row.item.id==="brasa_fantasma"?"Brasa-Fantasma":String(row.item.id);
+    const option=element("option",row.confirmado===false?name+" · aguardando validação":name);
+    option.value=String(index);option.disabled=row.confirmado===false;return option;
+  }));
+  const rows=listings.filter(listing=>{
+    if(selectedKind&&(previewItems.get(listing.item.id)?.kind??listing.item.kind)!==selectedKind)return false;
+    if(asaas&&listing.mine!==(role==="seller"))return false;
+    if(role==="seller")return listing.state!=="cancelled";
+    return listing.state==="available"&&(official||weaponDisplay||!asaas||previewItems.get(listing.item.id)?.canList);
+  });
+  const statusLabel={available:"Disponível",awaiting:"Aguardando Pix",sold:"Vendido"};
+  const scrollTop=$("offers").scrollTop;
+  offerCount=rows.length;
+  sortOffers(rows,$("offerSort").value);
+  firstOffer=Math.min(firstOffer,Math.max(0,offerCount-visibleOffers));
+  $("offers").replaceChildren(...(showFour?rows.slice(firstOffer,firstOffer+visibleOffers):rows).map(listing=>{
+    const item={...listing.item,...previewItems.get(listing.item.id)};
+    const div=element("div","","offer"), title=element("div","","offer-item"), copy=element("div","","offer-copy"), controls=element("div","","offer-actions");
+    const thumb=element("div","","offer-thumb "+(item.rarity??""));
+    if(item.image&&["brasa","trovao","natalino","incendiaria","minigun_inf"].includes(item.id)){
+      animatedWeaponThumb(thumb,item);
+    }else if(item.image){
+      const img=element("img");img.src=item.image;img.alt="";
+      img.addEventListener("error",()=>thumb.replaceChildren(item.kind),{once:true});
+      thumb.append(img);
+    }else thumb.textContent=item.kind;
+    addRarityAnimation(thumb,item.rarity);
+    copy.append(element("strong",item.name),element("p",item.effect??item.kind,"muted"));
+    if(role==="seller")copy.append(element("p",statusLabel[listing.state],"muted"));
+    title.append(thumb,copy);
+    controls.append(element("strong",money(role==="buyer"&&asaas?share(listing.price).total:listing.price)));
+    if(role==="buyer")controls.append(action(mercadoPago?"Comprar com Mercado Pago":"Comprar por Pix",()=>{
+      startPayment(listing);
+    },true));
+    if(role==="seller"&&listing.state==="available")controls.append(action("Cancelar anúncio",async()=>{
+      if(asaas){try{await branchRequest("/rest/v1/rpc/fm_pix_cancelar",{id_anuncio:listing.id});await refreshMarket();status("Item devolvido ao inventário.");}catch(e){status(e.message);}return;}
+      if(cancelListing(listing))status("Anúncio cancelado. Item devolvido ao inventário.");
+    }));
+    if(role==="seller"&&listing.payout==="pending"&&asaas)controls.append(element("span","Repasse em processamento","muted"));
+    if(role==="seller"&&listing.payout==="failed")controls.append(element("span","Repasse requer verificação","muted"));
+    if(role==="seller"&&listing.payout==="pending"&&!asaas)controls.append(action(listing.efi?"Testar repasse de 90%":"Simular repasse",()=>{
+      if(listing.efi)return sendPayout(listing);
+      if(confirmPayout(listing))status("Repasse simulado confirmado.");
+    },true));
+    if(role==="seller"&&listing.payout==="paid")controls.append(element("span","Repasse confirmado","muted"));
+    if(role==="seller"&&listing.payout==="split")controls.append(element("span","Venda com divisão pelo Mercado Pago","muted"));
+    div.append(title,controls);return div;
+  }));
+  $("offers").scrollTop=scrollTop;
+  if(activeOrder){
+    const listing=activeOrder,split=share(listing.price),details=element("div","","receipt");
+    $("due").textContent=money(split.total??listing.price);
+    details.append(element("span",listing.item.name),element("span","Vendedor "+money(split.seller)),element("span","Comissão "+money(split.commission)));
+    if(asaas)details.append(element("span","Tarifa Asaas "+money(split.providerFee)));
+    $("order").replaceChildren(details);
+    if(listing.state==="awaiting"){
+      const controls=element("div","","form");
+      if(listing.efi?.checkout){
+        const link=element("a","Pagar no Mercado Pago","primary");
+        link.href=listing.efi.checkout;
+        link.target="_blank";
+        link.rel="noopener noreferrer";
+        controls.append(link,action("Consultar pagamento",()=>verifyPayment(listing)));
+      }else if(listing.efi){
+        const qr=element("img");qr.src=listing.efi.image;qr.alt="QR Code Pix de homologação";qr.width=160;qr.height=160;
+        const label=element("label","Pix Copia e Cola");
+        const code=element("input");code.readOnly=true;code.value=listing.efi.code;
+        label.append(code);
+        $("order").append(qr,label);
+        controls.append(action("Copiar código",async()=>{
+          try{await navigator.clipboard.writeText(code.value);status("Código copiado.");}
+          catch{code.select();status("Selecione o código e copie com Ctrl+C.");}
+        }),action("Consultar pagamento",()=>verifyPayment(listing),true));
+      }else if(!efiReady) controls.append(action("Simular Pix confirmado",()=>{
+        if(confirmPayment(listing))status("Pagamento confirmado. Item entregue ao comprador. Repasse pendente.");
+      },true),action("Simular expiração",()=>{
+        if(release(listing))status("Pix expirado. Anúncio disponível novamente.");
+      }));
+      $("order").append(controls);
+    } else $("order").append(element("p","Pagamento confirmado · item entregue","muted"));
+  }
+  const purchases=[...delivered.filter(item=>!item.paymentId||!offlineDelivered.some(entry=>entry.paymentId===item.paymentId)),...offlineDelivered];
+  document.querySelector("main").classList.toggle("has-purchases",purchases.length>0);
+  $("account").hidden=role==="buyer"&&purchases.length===0;
+  $("accountTitle").textContent=role==="seller"?"Inventário e repasses do vendedor":"Inventário do comprador";
+  $("assets").textContent=role==="buyer"
+    ? purchases.map(item=>item.name).join(" · ")
+    : "Inventário: "+(inventory.map(item=>item.name).join(" · ")||"vazio")+
+      (mercadoPago ? " | Comissão prevista nas vendas confirmadas: "+money(developer)
+        : " | Repasses confirmados: "+money(sellerPaid)+" | Comissão registrada: "+money(developer));
+}
+async function switchMarketRole(next){
+  role=next;firstOffer=0;status("");render();
+  if(refreshMarket){try{await refreshMarket();}catch(e){status(e.message);}}
+}
+$("buyer").onclick=()=>switchMarketRole("buyer");
+$("seller").onclick=()=>switchMarketRole("seller");
+$("sellerPixKey").onsubmit=async event=>{
+  event.preventDefault();
+  const form=event.currentTarget;
+  const fields=Object.fromEntries(new FormData(form));
+  try{await branchRequest("/rest/v1/rpc/fm_pix_cadastrar_chave",fields);form.reset();status("Chave Pix salva.");}
+  catch(error){status(error.message);}
+};
+$("listForm").onsubmit=async event=>{
+  event.preventDefault();
+  const value=$("price").value.trim();
+  if(!/^\d{1,6}([,.]\d{1,2})?$/.test(value)){status("Informe um valor em reais, como 10,00.");return;}
+  const [whole,decimal=""]=value.split(/[,.]/);
+  const price=Number(whole)*100+Number(decimal.padEnd(2,"0"));
+  if(asaas){
+    const row=sellerAssets[Number($("asset").value)];if(!row)return;
+    const units=row.origem==="cash"?Number(prompt("Quanto do dinheiro na mão deseja anunciar?")):1;
+    if(!Number.isSafeInteger(units)||units<1||(row.origem==="cash"&&units>row.item.qty))return;
+    try{await branchRequest("/rest/v1/rpc/fm_pix_reservar",{origem:row.origem,posicao:row.posicao,unidades:units,preco:price,versao:row.versao,equipamento:row.equipamento});await refreshMarket();status("Item reservado.");}catch(e){status(e.message);}return;
+  }
+  if(addListing($("asset").value,price))status("Anúncio publicado. Item reservado.");
+  else status("Selecione um item e informe um valor a partir de R$ 0,10.");
+  render();
+};
+window.setInterval(() => {
+  if (!efiReady || pending) return;
+  const order=listings.find(listing=>listing.efi&&(listing.state==="awaiting"||(asaas&&listing.payout==="pending")));
+  if(order)verifyPayment(order);
+}, 5000);
+const marketConfig=official?Promise.resolve({ready:true,asaas:true}):fetch("/efi-teste/config").then(r=>r.json());
+marketConfig.then(async ({ready,mercadoPago:useMp,asaas:useAsaas,items})=>{
+  asaas=useAsaas===true;
+  if(asaas){
+    for(const item of items??[])previewItems.set(item.id,item);
+    inventory.splice(0,inventory.length,...(items??[]));
+    previewSession="mercado-pix-asaas-preview-v1";
+    $("market").querySelector(".heading .muted").hidden=true;
+    document.querySelector("header p").textContent=official?"Fronteira Morta":"Fronteira Morta · Prévia · Asaas Sandbox";
+    if(official)$("checkoutTitle").textContent="Pagamento Pix";
+    efiReady=true;
+    $("sellerPixKey").hidden=false;
+    const loadOffers=async()=>{
+      const offers=await branchRequest("/rest/v1/rpc/fm_pix_listar",{});
+      sellerAssets=await branchRequest("/rest/v1/rpc/fm_pix_inventario_para_anuncio",{});
+      listings.length=0;
+      for(const offer of offers){
+        const item=previewItems.get(offer.item.id==="brasa_fantasma"?"brasa":offer.item.id);
+        const fallback={id:offer.item.id,kind:itemCategories[offer.item.kind]??offer.item.kind,
+          name:offer.item.kind==="money"?"$ "+Number(offer.item.qty).toLocaleString("pt-BR"):String(offer.item.id)};
+        if(offer.item.kind==="weapon"&&weaponImages[offer.item.id])fallback.image=weaponAssetBase+weaponImages[offer.item.id]+".png";
+        listings.push({id:offer.id,item:item??fallback,mine:offer.meu,price:offer.preco,state:"available",payout:null});
+      }
+      render();
+    };
+    refreshMarket=loadOffers;
+    try{await loadOffers();}catch(error){status(error.message);}
+    return;
+  }
+  if(weaponDisplay){
+    const examples=[
+      [previewItems.get("brasa"),1000],
+      [previewItems.get("natalino"),2000],
+      [previewItems.get("trovao"),3000],
+      [previewItems.get("vingador"),4000],
+      [previewItems.get("incendiaria"),5000],
+      [previewItems.get("minigun_inf"),6000],
+      [previewItems.get("dose"),7000]
+    ];
+    for(const [item,price] of examples.slice(0,displaySize))if(item)addListing(item.id,price);
+  }else if(!restorePreview())addListing("brasa",1000);
+  if(asaas){
+    for(const item of previewItems.values()){
+      if(!inventory.some(entry=>entry.id===item.id)&&!listings.some(entry=>entry.item.id===item.id&&entry.state!=="cancelled"))inventory.push(item);
+    }
+  }
+  mercadoPago=useMp===true;
+  efiReady=ready;
+  if(mercadoPago){
+    $("market").querySelector(".heading .muted").textContent="Checkout Pro de teste";
+    document.querySelector("header p").textContent="Fronteira Morta · Prévia · Mercado Pago";
+    $("checkout").querySelector("h2").textContent="Pagamento de teste";
+  }
+  if(!ready)status("Efí de homologação ainda sem credenciais. Simulação local disponível.");
+  if(asaas&&!weaponDisplay){
+    try{await loadOfflineDelivery();}catch(error){status(error.message);}
+  }
+  render();
+}).catch(()=>{
+  status("Não foi possível conectar ao mercado.");
+  render();
+});
+</script>
+</html>
+
