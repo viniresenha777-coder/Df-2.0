@@ -1,4 +1,49 @@
 (() => {
+  window.fmOpenClanMail = () => {
+    const client = typeof fmCloud === "undefined" ? null : fmCloud.socialClient();
+    if (!client) return false;
+    const mail = document.createElement("dialog");
+    mail.setAttribute("aria-label","Convites de Clã");
+    mail.style.cssText="width:min(90vw,540px);color:#ffe7bb;background:#1b261b;border:1px solid #967347;border-radius:10px;padding:20px";
+    const title=document.createElement("h2");title.textContent="Correio · Convites de Clã";
+    const close=document.createElement("button");close.textContent="Fechar";close.onclick=()=>mail.close();
+    const status=document.createElement("p");status.setAttribute("role","status");
+    const list=document.createElement("div");
+    mail.append(title,list,status,close);
+    document.body.append(mail);
+    mail.addEventListener("close",()=>mail.remove(),{once:true});
+    mail.showModal();
+    async function refresh(){
+      status.textContent="Carregando convites…";
+      try{
+        const r=await client.rpc("fm_cla_listar_convites");
+        if(r.error)throw new Error();
+        list.replaceChildren();
+        status.textContent=r.data.length?"":"Nenhum convite pendente.";
+        for(const invite of r.data){
+          const row=document.createElement("p");
+          row.textContent=invite.nome+" convidou você para o clã. ";
+          const buttons=[];
+          for(const [label,accept] of [["Aceitar",true],["Recusar",false]]){
+            const b=document.createElement("button");b.textContent=label;buttons.push(b);row.append(b);
+            b.onclick=async()=>{
+              buttons.forEach(button=>button.disabled=true);
+              try{
+                const reply=await client.rpc("fm_cla_responder_convite",{p_cla:invite.cla,p_aceitar:accept});
+                if(reply.error||!reply.data){status.textContent="Não foi possível responder ao convite.";return;}
+                if(accept){mail.close();if(dialog?.open)dialog.close();window.fmOpenClanRanking();return;}
+                await refresh();
+              }catch{status.textContent="Não foi possível responder ao convite.";}
+              finally{buttons.forEach(button=>button.disabled=false);}
+            };
+          }
+          list.append(row);
+        }
+      }catch{status.textContent="Não foi possível carregar os convites.";}
+    }
+    refresh();
+    return true;
+  };
   let dialog;
   window.fmOpenClanRanking = () => {
     const client = typeof fmCloud === "undefined" ? null : fmCloud.socialClient();
@@ -74,7 +119,10 @@
         if(!response.data){
           const title=document.createElement("h2");
           title.textContent="Criar clã";
-          windowDialog.replaceChildren(close,title,create,status);
+          const invites=document.createElement("button");
+          invites.textContent="Ver convites no Correio";
+          invites.onclick=()=>window.fmOpenClanMail();
+          windowDialog.replaceChildren(close,title,create,invites,status);
           status.textContent="";
           return;
         }
@@ -86,13 +134,17 @@
             const r=category==="xp"?await client.rpc("fm_cla_ranking"):await client.rpc("fm_cla_ranking_categoria",{p_categoria:category});
             if(r.error)throw new Error();
             return r.data;
+          },async name=>{
+            const r=await client.rpc("fm_cla_convidar",{p_nome:name});
+            if(r.error)throw new Error();
+            return r.data;
           });
         };
         const listener=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==="fm-clan-close")windowDialog.close();};
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=conta-real";
+        frame.src="/cla-visao-geral.html?v=convites";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";

@@ -33,7 +33,7 @@ const status=document.querySelector("#status");
 const fmt=new Intl.NumberFormat("pt-BR");
 const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
 document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
-window.renderClanOverview=(clan, fetchRanking)=>{
+window.renderClanOverview=(clan, fetchRanking, invitePlayer)=>{
  const heading=document.querySelector("#clan-heading");
  heading.textContent=clan.nome;
  const crest=add(heading,"span","","clan-crest");
@@ -43,7 +43,21 @@ window.renderClanOverview=(clan, fetchRanking)=>{
  const panel=(title,kind)=>{const p=add(app,"article","","panel "+kind);add(p,"h2",title);return p;};
  const members=panel("Cargos e membros","roles");
  add(members,"p",fmt.format(clan.membros)+" "+(clan.membros===1?"membro":"membros"));
- add(members,"small","Cargos e convites ainda indisponíveis.");
+ const invite=add(members,"form");
+ const name=add(invite,"input");name.placeholder="Apelido do jogador";name.setAttribute("aria-label","Apelido do jogador");
+ name.required=true;name.maxLength=16;
+ const send=add(invite,"button","Convidar");
+ invite.onsubmit=async e=>{
+  e.preventDefault();if(!name.value.trim())return;
+  send.disabled=true;
+  try{
+   const sent=await invitePlayer(name.value.trim());
+   status.textContent=sent?"Convite enviado ao Correio do jogador.":"Convite não enviado. Confira o apelido e se você lidera o clã.";
+   if(sent)name.value="";
+  }catch{status.textContent="Falha ao enviar o convite.";}
+  finally{send.disabled=false;}
+ };
+ add(members,"small","O líder pode convidar pelo apelido.");
  const stash=panel("Baú do Clã","stash");
  const tile=add(stash,"button","","vault-tile");
  tile.type="button";

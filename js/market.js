@@ -449,7 +449,10 @@ function saleMailEmpty() {
 }
 function drawSaleMail() {
   pollSaleMail();
-  menuFrame("Caixa de correio", "Avisos de venda do Mercado Negro");
+  menuFrame("Caixa de correio", "Vendas e convites de Clã");
+  btn(W - 350, 74, 174, 32, "Convites de Clã", () => {
+    if (!window.fmOpenClanMail?.()) toast("Correio do Clã indisponível.");
+  });
   btn(W - 158, 74, 100, 32, "Voltar", () => { game.menu = null; });
   if (!saleMailState.rows.length) txt(saleMailEmpty(), W / 2, 225, 16, "#c9c4ad", "center");
   saleMailState.rows.forEach((row, i) => {
