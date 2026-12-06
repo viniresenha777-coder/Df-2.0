@@ -513,7 +513,10 @@ async function sendPayout(listing){
   });
 }
 function share(price){
-  if(asaas)return {commission:200,seller:price,providerFee:99,total:price+299};
+  if(asaas){
+    const commission=Math.max(200,Math.round(price/10));
+    return {commission,seller:price,providerFee:99,total:price+commission+99};
+  }
   const commission=Math.round(price/10);
   return {commission,seller:price-commission};
 }
@@ -658,6 +661,10 @@ function render(){
   $("offers").scrollTop=scrollTop;
   if(activeOrder){
     const listing=activeOrder,split=share(listing.price),details=element("div","","receipt");
+    if(asaas&&Number.isSafeInteger(listing.efi?.total)&&listing.efi.total>=listing.price+99){
+      split.total=listing.efi.total;
+      split.commission=split.total-listing.price-split.providerFee;
+    }
     $("due").textContent=money(split.total??listing.price);
     details.append(element("span",listing.item.name),element("span","Vendedor "+money(split.seller)),element("span","Comissão "+money(split.commission)));
     if(asaas)details.append(element("span","Tarifa Asaas "+money(split.providerFee)));
