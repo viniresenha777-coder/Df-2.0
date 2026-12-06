@@ -405,6 +405,7 @@ function drawHub() {
 
   drawBuyCreditsBtn(cbx + cbw + 8, 5, 150, 28);   // Compre Créditos (Pix ou cartão), ao lado da Loja de Créditos
   btn(W - 473, 6, 165, 26, "Passe de Sobrevivência", openSurvivalPass, true);
+  btn(W - 300, 6, 158, 26, "Mercado Negro", openMarket);
 
   // planta da base
   if (game.hubSecondPage) drawHubServicesPage();
@@ -549,8 +550,7 @@ function drawHubNatal() {
   hubNatalButton("credit", openCreditShop);
   drawBuyCreditsBtn(168, 10, 150, 29);
   btn(524, 10, 165, 29, "Passe de Sobrevivência", openSurvivalPass, true);
-  ctx.fillStyle = "#131910";
-  rr(691, 8, 136, 32, 6); ctx.fill();
+  hubNatalButton("market", openMarket);
   ctx.fillStyle = "#131910"; rr(845, 10, 90, 29, 7); ctx.fill();
   btn(845, 10, 90, 29, "Ranking", () => openChampionshipWindow());
   if (game.hubSecondPage) drawHubServicesPage();
