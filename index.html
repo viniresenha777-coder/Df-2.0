@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="css/auth.css?v=20261128-manutencao">
   <!-- Rebuild GitHub Pages default address; no custom domain configured. -->
   <!-- Re-publicação da versão 2.2.2 em 2026-11-16: sem alteração de mecânicas ou saves. -->
+  <link rel="stylesheet" href="css/game-updates.css?v=1">
 </head>
 <body>
   <section id="maintenance" class="fm-auth" hidden aria-labelledby="maintenance-title">
@@ -119,14 +120,19 @@
       <p role="status" id="passe-abates-confirmados">Consulte seus abates confirmados.</p>
       <a href="passe.html" target="_blank" rel="noopener noreferrer">Ver recompensas do Passe</a>
     </details>
+    <details id="game-updates" hidden>
+      <summary>Atualizações do jogo</summary>
+      <div id="game-updates-list"></div>
+    </details>
   </main>
   <template id="game-scripts">
-    <script src="js/jogo.min.js?v=minigun-vulcao-gemeo-oficina"></script>
+    <script src="js/jogo.min.js?v=minigun-vulcao-gemeo-receita"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/conta.min.js?v=bau-quantidade"></script>
   <script src="passe/abates-jogo.js" defer></script>
   <script src="js/market-pix-launcher.js?v=so-cartao" defer></script>
   <script src="js/clan-ranking-launcher.js?v=bau-quantidade" defer></script>
+  <script src="js/game-updates.js?v=1" defer></script>
 </body>
 </html>
