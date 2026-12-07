@@ -22,7 +22,7 @@ const FONT = "'Trebuchet MS', 'Segoe UI', sans-serif";
 const AREA_EDGE = 196, BLOCK_W = 620, BLOCK_H = 640, ST_W = 280;   // ruas laterais (borda) 40% mais largas
 const REAPER_REACH = 155, REAPER_SWING_MS = 1050;
 const ZOMBIE_ATTACK_RATE = 0.55;
-const WORLD_W = 2 * AREA_EDGE + 2 * BLOCK_W + ST_W;   // 1912
+let WORLD_W = 2 * AREA_EDGE + 2 * BLOCK_W + ST_W;   // 1912
 const WORLD_H = 2 * AREA_EDGE + 2 * BLOCK_H + ST_W;   // 1952
 const SIDEWALK = 26;
 const MID_X = AREA_EDGE + BLOCK_W + ST_W / 2, MID_Y = AREA_EDGE + BLOCK_H + ST_W / 2;
@@ -457,8 +457,8 @@ const IMP = {
 const IMP_IDS = Object.keys(IMP);
 const IMP_COLOR = ["#d4af37", "#e07b5a", "#c58bff"];     // comum · com penalidade · especial
 
-// ---------- Personagem: nível (1 a 200) e atributos ----------
-const MAX_LEVEL = 200, ATTR_MAX = 100, PLAYER_HP_CAP = 200;
+// ---------- Personagem: nível (1 a 250) e atributos ----------
+const MAX_LEVEL = 250, ATTR_MAX = 100, PLAYER_HP_CAP = 200;
 // Limites de distribuição: stats gerais até 100, Força até 100,
 // e as cinco proficiências de armas até 120 cada, em reserva separada da Força.
 const WEAPON_SKILL_IDS = ["melee", "pistols", "rifles", "shotguns", "machinegun"];
@@ -475,8 +475,9 @@ function legacyWeaponPointsAtLevel(level) {
   return Math.max(0, Math.min(l, 50) - 1) * 4 + Math.max(0, l - 50) * 3;
 }
 function proportionalPointsAtLevel(level, total) {
-  const l = Math.min(MAX_LEVEL, Math.max(1, Math.floor(level)));
-  return Math.floor((l - 1) * total / (MAX_LEVEL - 1));
+  const oldCap = 200;
+  const l = Math.min(oldCap, Math.max(1, Math.floor(level)));
+  return Math.floor((l - 1) * total / (oldCap - 1));
 }
 function weaponPointsAtLevel(level) {
   return legacyWeaponPointsAtLevel(level) - proportionalPointsAtLevel(level, WEAPON_POINTS_REALLOCATED);
@@ -561,3 +562,4 @@ const CAPES = [
 
 // ---------- Créditos e VIP ----------
 const CREDIT_PRICE = 1000, GM_COST = 1250;   // $1.000 do banco por crédito (o antitrapaça do servidor usa o mesmo valor)
+

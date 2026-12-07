@@ -267,7 +267,15 @@ function makeArea(cell) {
   world = wd;
   for (let i = 0; i < 4; i++) {
     const bx = AREA_EDGE + (i % 2) * (BLOCK_W + ST_W), by = AREA_EDGE + Math.floor(i / 2) * (BLOCK_H + ST_W);
-    genBlock(wd, { x: bx, y: by, w: BLOCK_W, h: BLOCK_H, i }, R);
+    genBlock(wd, { x: bx, y: by, w: cell.code === "BC20" && i === 1 ? 2 * BLOCK_W + ST_W : BLOCK_W, h: BLOCK_H, i }, R);
+  }
+  if (cell.expandedBlocks) {
+    for (let row = 0; row < 2; row++) {
+      if (cell.code === "BC20" && row === 0) continue;
+      const x = AREA_EDGE + 2 * (BLOCK_W + ST_W);
+      const y = AREA_EDGE + row * (BLOCK_H + ST_W);
+      genBlock(wd, {x, y, w: BLOCK_W, h: BLOCK_H, i: 4 + row}, R);
+    }
   }
   genStreets(wd, R);
   genBodies(wd, R);
@@ -359,7 +367,7 @@ function fence(wd, x, y, w, h) { const o = solid(wd, { x, y, w, h, kind: "fence"
 
 // ---------- Quadras ----------
 function genBlock(wd, blk, R) {
-  const zone = wd.zone;
+  const zone = wd.cell.layoutZone ?? wd.zone;
   Object.assign(blk, { r: zone, kind: "res", ground: "grass" });
   wd.blocks.push(blk);
   const inner = { x: blk.x + SIDEWALK, y: blk.y + SIDEWALK, w: blk.w - SIDEWALK * 2, h: blk.h - SIDEWALK * 2 };
@@ -496,6 +504,10 @@ function genLandmark(wd, blk, inner, type, R) {
                              : { x: inner.x + 56, y: inner.y + 60, w: inner.w - 112, h: inner.h - 250 };
   // bunker 3D (modelo novo): mesma frente e mesmo centro; o prédio invisível ocupa o miolo, com a porta na frente
   const bk = type === "bunker" && typeof estrutOk === "function" && estrutOk("bunker") ? ESTRUT_DATA.bunker : null;
+  if (wd.cell.code === "BC20" && type === "prisao") {
+    const w = Math.min(720, inner.w - 160), h = 385;
+    fx = {x: inner.x + (inner.w - w) / 2, y: inner.y + 84, w, h};
+  }
   let bkPos = null;
   if (bk) {
     const k = 360 / bk.fw, w = bk.fw * k, h = bk.fd * k, gx0 = fx.x + fx.w / 2, y0 = fx.y + fx.h - h;
@@ -921,3 +933,4 @@ function locationName(x, y) {
   const kinds = { res: "bairro residencial", com: "comércio", park: "praça", parking: "estacionamento", special: "centro", outpost: "posto seguro" };
   return `${c.code} · ${c.name} · ${b ? kinds[b.kind] : "rua"}`;
 }
+

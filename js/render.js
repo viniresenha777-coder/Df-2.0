@@ -328,7 +328,7 @@ function drawBlockGround(b) {
   ctx.strokeRect(b.x+1,b.y+1,b.w-2,b.h-2);
   ctx.strokeStyle = "rgba(182,185,160,.50)";ctx.lineWidth=1.5;
   ctx.strokeRect(b.x+3,b.y+3,b.w-6,b.h-6);
-  ctx.fillStyle = PAT[b.ground]; ctx.fillRect(b.x + SIDEWALK, b.y + SIDEWALK, b.w - 2 * SIDEWALK, b.h - 2 * SIDEWALK);
+  ctx.fillStyle = isSerralumeScenery() ? serralumeGroundPattern(b.ground) : PAT[b.ground]; ctx.fillRect(b.x + SIDEWALK, b.y + SIDEWALK, b.w - 2 * SIDEWALK, b.h - 2 * SIDEWALK);
   ctx.strokeStyle = "rgba(0,0,0,0.34)"; ctx.lineWidth = 2;
   ctx.strokeRect(b.x + SIDEWALK, b.y + SIDEWALK, b.w - 2 * SIDEWALK, b.h - 2 * SIDEWALK);
 }
@@ -562,7 +562,7 @@ function houseRoofPattern() {
 }
 function drawPitched(b) {
   const horiz = b.w >= b.h, L = horiz ? b.w : b.h, S = horiz ? b.h : b.w;
-  const rc = typeof roofColor === "function" ? roofColor(b) : b.color;
+  const rc = isSerralumeScenery() && b.type === "casa" ? "#404959" : typeof roofColor === "function" ? roofColor(b) : b.color;
   ctx.save();
   ctx.translate(b.x + b.w / 2, b.y + b.h / 2);
   if (!horiz) ctx.rotate(Math.PI / 2);
@@ -576,7 +576,7 @@ function drawPitched(b) {
     { p: [[-hl,-hs],[-hl+inset,0],[-hl,hs]], c: shade(rc,-0.11), a: 0.61 },
     { p: [[hl,-hs],[hl-inset,0],[hl,hs]], c: shade(rc,-0.07), a: 0.63 }
   ];
-  const pattern = houseRoofPattern();
+  const pattern = isSerralumeScenery() && b.type === "casa" ? serralumeSlatePattern() : houseRoofPattern();
   for (const facet of facets) {
     poly(facet.p, facet.c);
     if (pattern) {
@@ -2369,3 +2369,4 @@ function drawGameOver() {
   txt(`Dinheiro perdido: $${game.lost} · Protegido pelo cofre: $${game.money} · Banco: $${save.bank}`, W / 2, H / 2 + 36, 15, "#c9c4ad", "center", false, W - 60);
   txt("Armas, itens e créditos preservados. Enter para voltar ao Refúgio", W / 2, H / 2 + 76, 17, "#ffd96a", "center", true);
 }
+

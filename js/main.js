@@ -665,7 +665,7 @@ initRender();
 resetGame();
 loadSprites();
 ensureDaily();
-restoreRun(); // volta do último checkpoint, se houver
+
 fmInstallWeaponAudio();
 fmBugs.start(); // botão "Reportar bug" (F8) e entrega das recompensas
 fmPagamento.start(); // entrega dos créditos comprados (Pix/cartão)
@@ -739,3 +739,4 @@ function refreshTrindadeFooter() {
 refreshTrindadeFooter();
 setInterval(refreshTrindadeFooter, 1000);
 requestAnimationFrame(loop);
+

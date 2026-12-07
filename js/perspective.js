@@ -59,7 +59,7 @@ function drawBuildingGround(b) {
 // A geometria continua a mesma (não altera hitboxes nem portas).
 function drawWall(b, ax, ay, bx, by, h, e, tone) {
   const p0 = proj(ax, ay, 0, e), p1 = proj(bx, by, 0, e), p2 = proj(bx, by, h, e), p3 = proj(ax, ay, h, e);
-  poly([[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y], [p3.x, p3.y]], shade(b.color, tone));
+  poly([[p0.x, p0.y], [p1.x, p1.y], [p2.x, p2.y], [p3.x, p3.y]], serralumeBrickFill(b, tone));
   ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(p3.x, p3.y); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
   const house = b.type === "casa";
@@ -109,6 +109,7 @@ function drawWall(b, ax, ay, bx, by, h, e, tone) {
     for (let i = 0; i < nW; i++) {
       const t0 = (i + 0.27) / nW, t1 = (i + 0.73) / nW;
       const q0 = at(t0, h0), q1 = at(t1, h0), q2 = at(t1, h1), q3 = at(t0, h1);
+      if (house && world.cell.cx >= 30 && drawSerralumeWindow(b, f, i, q0, q1, q2, q3)) continue;
       const lit = night && bHash(b, f * 31 + i + 7) < (house ? 0.30 : 0.22);
       const pane = lit ? "rgba(251,188,92,0.92)" : night ? "rgba(21,29,39,0.94)" : "rgba(44,65,76,0.88)";
       if (house) {
@@ -1658,3 +1659,4 @@ drawPlayerSprite = function() {
   }
   return natalCapeOriginalPlayer();
 };
+

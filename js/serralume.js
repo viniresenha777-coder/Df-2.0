@@ -1,0 +1,997 @@
+const serralumeVoids = new Set(["21,0","7,2","8,2","1,4","20,5","23,10","19,14","20,14",
+  "14,17","0,18","8,18","26,18","25,22","25,23","7,25","17,29"]);
+const serralumeBases = new Map([
+  ["6,3","Posto da Vigília"], ["23,6","Torre de Rádio"], ["3,14","Oficina da Várzea"],
+  ["17,18","Laboratório do Dique"], ["26,26","Forte da Pedreira"]
+]);
+
+const serralumeTiers = [
+  ["Cinza forte", "#656b6f"], ["Aço", "#385b70"], ["Azul petróleo", "#306f76"],
+  ["Verde musgo", "#586a43"], ["Âmbar", "#9a682a"], ["Ferrugem", "#a4452c"],
+  ["Vinho", "#783144"], ["Violeta", "#673e83"], ["Magenta", "#92356e"]
+];
+function serralumeTier(x, y) {
+  if (x === 4 && y === 0) return 0;
+  const distanceFromSouth = 29 - y;
+  const spread = Math.hypot((x - 4) * .66, distanceFromSouth * 1.1);
+  const wave = Math.sin(x * .32 + distanceFromSouth * .11) * 1.10
+    + Math.cos(distanceFromSouth * .43 - x * .20) * .85;
+  return Math.min(8, Math.max(0, Math.floor((spread + wave) / 4)));
+}
+
+const originalCellAt = cellAt;
+const serralumeParts = new Map();
+const firstColumn = 30;
+const regionSize = 30;
+const firstTier = REGIONS.length;
+const gray = REGIONS[firstTier - 1];
+for (const [index, [name, color]] of serralumeTiers.entries()) {
+  REGIONS.push({...gray, name, color, diff: "Faixa " + (index + 1),
+    hp: gray.hp * (1 + index * .15), dmg: gray.dmg * (2 + index * .15)});
+  ECON.push(ECON[firstTier - 1]);
+  BOSS_ARMOR_BY_REGION.push(BOSS_ARMOR_BY_REGION[firstTier - 1]);
+  ZOMBIE_ARMOR_BY_REGION.push(ZOMBIE_ARMOR_BY_REGION[firstTier - 1]);
+}
+for (let y = 0; y < regionSize; y++) {
+  for (let x = 0; x < regionSize; x++) {
+    if (serralumeVoids.has(x + "," + y)) continue;
+    const source = originalCellAt(26 + ((x - 4 + regionSize) % 2), 14 + (y % 2));
+    const cx = firstColumn + x;
+    const code = cellCode(cx, y);
+    const initialArea = x >= 4 && x <= 5 && y <= 1;
+    const seed = initialArea ? source.seed : (source.seed ^ Math.imul(cx + 1, 73856093) ^ Math.imul(y + 1, 19349663)) >>> 0;
+    const tier = firstTier + serralumeTier(x, y);
+    const part = {...source, cx, cy: y, code, seed, tier, zone: tier * REGION_ROWS,
+      layoutZone: source.zone, regionId: "serralume", expandedBlocks: true, name: "Serralume", w: null,
+      boss: null, op: null, layout: null, landmark: code === "BC20" ? "prisao" : source.landmark, visited: false, _savedLoot: null, _savedIn: null};
+    serralumeParts.set(cx + "," + y, part);
+  }
+}
+cellAt = function (x, y) {
+  return x >= firstColumn ? serralumeParts.get(x + "," + y) ?? null : originalCellAt(x, y);
+};
+const originalNearbyAreaExit = nearbyAreaExit;
+nearbyAreaExit = function () {
+  const exit = originalNearbyAreaExit();
+  return world.cell.cx >= firstColumn && exit?.cell.cx < firstColumn ? null : exit;
+};
+
+const originalDrawMap = drawMap;
+const originalMapKey = mapKey;
+drawMap = function () {
+  if (world.cell.cx < firstColumn) return originalDrawMap();
+  menuFrame("Mapa de Serralume", "884 setores · dificuldade crescente do sul para o norte");
+  const step = Math.floor(Math.min((H - 134) / 31, (W - 265) / 31));
+  const left = 36, top = 77;
+  for (let i = 0; i < regionSize; i++) {
+    txt(cellCode(firstColumn + i, 0).slice(0,-1), left + (i + 1.5) * step, top + step - 4, 9, "#e3d9b9", "center", true);
+    txt(String(i + 1), left + step / 2, top + (i + 1.75) * step, 9, "#e3d9b9", "center", true);
+  }
+  for (let y = 0; y < regionSize; y++) for (let x = 0; x < regionSize; x++) {
+    const cell = cellAt(firstColumn + x, y);
+    const px = left + (x + 1) * step, py = top + (y + 1) * step;
+    ctx.fillStyle = cell ? REGIONS[cell.tier].color : "#080908";
+    ctx.fillRect(px + 1, py + 1, step - 2, step - 2);
+    if (!cell) continue;
+    if (cell === world.cell || (game.mapSel?.cx === cell.cx && game.mapSel?.cy === y)) {
+      ctx.strokeStyle = cell === world.cell ? "#ffe18b" : "#fff4d2";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + 1, py + 1, step - 2, step - 2);
+    }
+    const icon = cell.code === "AI1" ? "E" : cell.code === "BC20" ? "P" : serralumeBases.has(x + "," + y) ? "⌂" : "";
+    if (icon) txt(icon, px + step / 2, py + step - 3, 10, "#fff3c9", "center", true);
+    regClick(px, py, step, step, () => { game.mapSel = {cx: cell.cx, cy: y}; });
+  }
+  const selected = cellAt(game.mapSel?.cx, game.mapSel?.cy) || world.cell;
+  const region = REGIONS[selected.tier];
+  const side = left + 31 * step + 23;
+  txt(selected.code + " · " + region.name, side, top + 31, 15, "#fff0c7", "left", true);
+  for (const [index, [name, color]] of serralumeTiers.entries()) {
+    const y = top + 58 + index * 22;
+    ctx.fillStyle = color;
+    ctx.fillRect(side, y - 11, 12, 12);
+    txt(name, side + 20, y, 12, "#e3d9b9", "left");
+  }
+  txt("N ou Esc fecha", side, top + 282, 12, "#e3d9b9", "left");
+};
+mapKey = function (key) {
+  if (world.cell.cx < firstColumn) return originalMapKey(key);
+  const offsets = {arrowup:[0,-1], w:[0,-1], arrowdown:[0,1], s:[0,1],
+    arrowleft:[-1,0], a:[-1,0], arrowright:[1,0], d:[1,0]};
+  if (!offsets[key]) return;
+  const [x,y] = offsets[key];
+  const from = game.mapSel ?? world.cell;
+  const cell = cellAt(from.cx + x, from.cy + y);
+  if (cell?.cx >= firstColumn) game.mapSel = {cx:cell.cx, cy:cell.cy};
+};
+
+function installQuarantineEntrance(area) {
+  const pairs = [];
+  const originalBuildings = area.buildings.filter(building => building.x < oldEastEdge[0]);
+  for (const armory of originalBuildings) for (const bunker of originalBuildings) {
+    if (armory === bunker || armory.facing !== bunker.facing || armory.landmark || bunker.landmark) continue;
+    const verticalGap = Math.abs(doorFront(armory).y - doorFront(bunker).y);
+    const distance = Math.abs(doorFront(armory).x - doorFront(bunker).x);
+    if (verticalGap > 90 || distance < 90 || distance > 320) continue;
+    pairs.push({armory, bunker, score: distance + verticalGap + (armory.type === "armaria" ? 0 : 300)});
+  }
+  pairs.sort((a,b) => a.score - b.score);
+  const pair = pairs[0];
+  if (!pair) throw new Error("Lote do bunker não encontrado");
+  const {armory, bunker} = pair;
+  Object.assign(armory, {type:"armaria", def:BTYPES.armaria, name:"Posto de Armas", roof:BTYPES.armaria.roof, enter:true});
+  armory.door.name = armory.name;
+  if (!area.loot.query(armory.door.x, armory.door.y, armory.door.x+armory.door.w, armory.door.y+armory.door.h).includes(armory.door))
+    area.loot.add(armory.door);
+  area.loot.remove(bunker.door);
+  Object.assign(bunker, {type:"bunker", def:BTYPES.bunker, name:"Abrigo de Quarentena",
+    roof:BTYPES.bunker.roof, color:BTYPES.bunker.colors[0], enter:false, quarantine:true});
+  Object.assign(bunker.door, {kind:"quarantine", name:"Terminal de Quarentena"});
+  area.loot.add(bunker.door);
+
+  const left = bunker.x - 10, right = bunker.x + bunker.w + 10;
+  const top = bunker.y - 12, bottom = bunker.y + bunker.h + 12;
+  const thickness = 5;
+  const entrance = bunker.door.x + bunker.door.w / 2;
+  const gap = 44;
+  const front = bunker.facing === "up" ? top : bottom;
+  const back = bunker.facing === "up" ? bottom : top;
+  fence(area, left, top, thickness, bottom - top + thickness);
+  fence(area, right - thickness, top, thickness, bottom - top + thickness);
+  fence(area, left, back, right - left, thickness);
+  fence(area, left, front, entrance - gap - left, thickness);
+  fence(area, entrance + gap, front, right - entrance - gap, thickness);
+
+  // Mantém os postes iluminando o bunker sem cruzar a passagem da calçada.
+  const approach = doorFront(bunker);
+  const entranceLamps = area.lamps.filter(lamp =>
+    lamp.x >= left && lamp.x <= right && Math.abs(lamp.y - approach.y) <= 34);
+  entranceLamps.sort((a, b) => a.x - b.x);
+  for (const [index, lamp] of entranceLamps.entries()) {
+    lamp.x = lamp.x < entrance ? left + 12 : right - 12;
+    lamp.y = bunker.y + bunker.h * (index + 1) / (entranceLamps.length + 1);
+  }
+  return bunker;
+}
+const quarantineArt = new Image();
+quarantineArt.src = "img/estruturas/bunker.webp";
+const standardDoorDraw = drawDoor;
+drawDoor = function (building) {
+  if (!building.quarantine) return standardDoorDraw(building);
+};
+const prisonFenceArt = new Image();
+prisonFenceArt.src = "/serralume-art/grade-prisao.png";
+const standardLandmark = genLandmark;
+genLandmark = function (area, block, inner, type, random) {
+  const start = area.fences.length;
+  standardLandmark(area, block, inner, type, random);
+  if (area.cell.code === "BC20" && type === "prisao") {
+    for (const fence of area.fences.slice(start)) fence.prisonGrid = true;
+  }
+};
+const standardFenceDraw = drawFence;
+drawFence = function (fence) {
+  if (!fence.prisonGrid || !prisonFenceArt.naturalWidth) return standardFenceDraw(fence);
+  const horizontal = fence.w > fence.h;
+  const length = horizontal ? fence.w : fence.h;
+  const panels = Math.ceil(length / 48);
+  const width = length / panels;
+  ctx.save();
+  ctx.translate(fence.x, fence.y);
+  if (!horizontal) {
+    ctx.translate(fence.w, 0);
+    ctx.transform(0, 1, -.32, 0, 0, 0);
+  }
+  for (let i = 0; i < panels; i++) {
+    ctx.drawImage(prisonFenceArt, 69, 16, 246, 352, i * width, -42, width, 46);
+  }
+  ctx.restore();
+};
+const standardBuildingTall = drawBuildingTall;
+drawBuildingTall = function (building, eyePosition) {
+  if (world.cell.code === "BC20" && building.type === "prisao") {
+    return standardBuildingTall({...building, roof: "pitched"}, eyePosition);
+  }
+  if (!building.quarantine || !quarantineArt.naturalWidth) return standardBuildingTall(building, eyePosition);
+  // O bunker ocupa a metade esquerda da folha de texturas.
+  const cropWidth = 600, cropHeight = 626;
+  const width = building.w * 1.10, height = building.h * 1.18;
+  const up = building.facing === "up";
+  const entranceX = building.door.x + building.door.w / 2;
+  const frontageY = up ? building.y : building.y + building.h;
+  ctx.save();
+  ctx.translate(entranceX, frontageY);
+  if (up) ctx.scale(1, -1);
+  ctx.drawImage(quarantineArt, 0, 0, cropWidth, cropHeight, -width / 2, -height, width, height);
+  ctx.restore();
+};
+const normalSpotPrompt = spotPrompt;
+spotPrompt = function (spot) {
+  return spot.kind === "quarantine" ? "E · Terminal de Quarentena" : normalSpotPrompt(spot);
+};
+const normalInteract = interact;
+interact = function () {
+  if (world.cell.code === "AI1" && !game.inside && nearSpot()?.kind === "quarantine") {
+    toast("Terminal de Quarentena · ponto de missão de Serralume");
+    return;
+  }
+  return normalInteract();
+};
+
+// Entrada de Serralume pelo portão, usada na validação de publicação.
+const serralumeUsesCheckpoint = true;
+const serralumeEntry = serralumeParts.get("34,0");
+const serralumeBaseWidth = WORLD_W;
+const serralumeBaseStreets = V_STREETS.slice();
+const oldEastEdge = serralumeBaseStreets.at(-1);
+const serralumeGoto = gotoCell;
+gotoCell = function (cell, position) {
+  const expansion = cell?.regionId === "serralume";
+  WORLD_W = serralumeBaseWidth + (expansion ? BLOCK_W + ST_W : 0);
+  V_STREETS.splice(0,V_STREETS.length,...serralumeBaseStreets);
+  if (expansion) {
+    V_STREETS.pop();
+    V_STREETS.push([oldEastEdge[0],oldEastEdge[0]+ST_W],[WORLD_W-AREA_EDGE,WORLD_W]);
+  }
+  if (cell === serralumeEntry) {
+    return serralumeGoto(cell, area => {
+      if (!area.buildings.some(b => b.quarantine)) installQuarantineEntrance(area);
+      return typeof position === "function" ? position(area) : position;
+    });
+  }
+  return serralumeGoto(cell, position);
+};
+const serralumeExitNear = nearbyAreaExit;
+nearbyAreaExit = function () {
+  const exit = serralumeExitNear();
+  if (exit && (world.cell.regionId === "serralume") !== (exit.cell.regionId === "serralume")) return null;
+  return exit;
+};
+const beforeGateDraw = drawSerralumeGate;
+drawSerralumeGate = function () {
+  beforeGateDraw();
+  if (!nearSerralumeReturn()) return;
+  txt("E · Voltar pelo portão", player.x, player.y - 31, 12, "#ffcd77", "center", true);
+};
+function nearSerralumeReturn() {
+  if (game.inside || world.cell !== serralumeEntry) return false;
+  const quarantine = world.buildings.find(b => b.quarantine);
+  if (!quarantine) return false;
+  const door = doorFront(quarantine);
+  return Math.hypot(player.x - door.x, player.y - (door.y + 94)) <= 42;
+}
+const beforeGateInteract = interact;
+interact = function () {
+  if (nearbySerralumeGate()) {
+    if (!save.serralumeAccessCard) {
+      toast("Cartão de Acesso a Serralume necessário.");
+      return;
+    }
+    return startLocationLoad(() => gotoCell(serralumeEntry, area => {
+      const bunker = area.buildings.find(b => b.quarantine) || installQuarantineEntrance(area);
+      return doorFront(bunker);
+    }), "entrada em Serralume");
+  }
+  if (nearSerralumeReturn()) {
+    const gate = originalCellAt(29, 0);
+    return startLocationLoad(() => gotoCell(gate, {x:SERRALUME_GATE_X,y:SERRALUME_GATE_Y+28}), "retorno de Serralume");
+  }
+  return beforeGateInteract();
+};
+
+const shotBarrels = new WeakMap();
+const normalAttack = attack;
+attack = function () {
+  const first = bullets.length;
+  const barrel = muzzlePoint(2);
+  const result = normalAttack();
+  if (barrel) {
+    for (let i = first; i < bullets.length; i++) shotBarrels.set(bullets[i], barrel);
+  }
+  return result;
+};
+
+function renderedBarrelAngle(weapon, pose) {
+  if (weapon.dual) return dualTwist(pose).base;
+  if (WEAPON_3D[weapon.id]?.poseLayer)
+    return twistBaseAngle(pose, player.sRow | 0, spriteFrame());
+  return player.gunAngle ?? player.angle;
+}
+
+function drawSerralumeTracer(bullet) {
+  let x = bullet.px - bullet.vx * .6, y = bullet.py - bullet.vy * .6;
+  const barrel = shotBarrels.get(bullet);
+  if (barrel) {
+    const speedSquared = bullet.vx ** 2 + bullet.vy ** 2;
+    const tip = ((bullet.x - barrel.x) * bullet.vx + (bullet.y - barrel.y) * bullet.vy);
+    if (tip <= 0 || speedSquared === 0) return;
+    const trail = ((x - barrel.x) * bullet.vx + (y - barrel.y) * bullet.vy);
+    if (trail < 0) {
+      x -= bullet.vx * trail / speedSquared;
+      y -= bullet.vy * trail / speedSquared;
+    }
+  }
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(bullet.x, bullet.y);
+  ctx.stroke();
+}
+
+function serralumeBlockedMuzzle(barrel) {
+  const chest = chestPoint();
+  const steps = Math.max(1, Math.ceil(Math.hypot(barrel.x - chest.x, barrel.y - chest.y)));
+  for (let i = 1; i <= steps; i++) {
+    const x = chest.x + (barrel.x - chest.x) * i / steps;
+    const y = chest.y + (barrel.y - chest.y) * i / steps;
+    if (hitObstacle(x, y)) {
+      sparks(x, y);
+      return;
+    }
+  }
+}
+
+function serralumeWallShotOrigin(chest, muzzle, angle) {
+  if (muzzlePathClear(chest.x, chest.y, muzzle.x, muzzle.y)) return muzzle;
+  const feet = {x: player.x, y: player.y};
+  if (muzzlePathClear(feet.x, feet.y, muzzle.x, muzzle.y)) return muzzle;
+
+  // Um ajuste lateral curto mantém o projétil do lado do jogador quando o cano
+  // apenas raspa um obstáculo. A direção do disparo e a colisão continuam iguais.
+  const dx = Math.cos(angle), dy = Math.sin(angle);
+  for (let distance = 2; distance <= 12; distance += 2) {
+    for (const sign of [-1, 1]) {
+      const x = muzzle.x - dy * distance * sign;
+      const y = muzzle.y + dx * distance * sign;
+      if (muzzlePathClear(feet.x, feet.y, x, y) &&
+          muzzlePathClear(x, y, x + dx * 10, y + dy * 10)) return {x,y};
+    }
+  }
+  return {...muzzle, blocked:true};
+}
+
+const brickSurfaces = ["tijolo-ocre", "tijolo-vermelho"].map(name => {
+  const image = new Image();
+  image.src = "/serralume-art/" + name + ".webp";
+  return {image, patterns: new Map()};
+});
+let slatePattern;
+function materialRandom(seed) {
+  return () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+}
+
+function serralumeBrickFill(building, tone) {
+  const color = shade(building.color, tone);
+  if (world.cell.cx < 30 || (building.type !== "casa" &&
+      !(building.type === "prisao" && world.cell.code === "BC20"))) return color;
+  const surface = brickSurfaces[bHash(building, 81) < .5 ? 0 : 1];
+  if (!surface.image.naturalWidth) return color;
+  if (!surface.patterns.has(color)) {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 256;
+    const paint = tile.getContext("2d");
+    paint.fillStyle = color;
+    paint.fillRect(0, 0, tile.width, tile.height);
+    paint.globalAlpha = .38;
+    paint.drawImage(surface.image, 0, 0, tile.width, tile.height);
+    paint.globalAlpha = 1;
+    const grain = materialRandom(3059);
+    for (let i = 0; i < 3600; i++) {
+      paint.fillStyle = i % 2 ? "rgba(30,27,23,.12)" : "rgba(230,220,202,.13)";
+      paint.fillRect(grain() * tile.width, grain() * tile.height, 1, 1);
+    }
+    surface.patterns.set(color, ctx.createPattern(tile, "repeat"));
+  }
+  return surface.patterns.get(color) || color;
+}
+
+function serralumeSlatePattern() {
+  if (slatePattern) return slatePattern;
+  const texture = document.createElement("canvas");
+  texture.width = 144;
+  texture.height = 112;
+  const paint = texture.getContext("2d");
+  const random = materialRandom(90177);
+  paint.fillStyle = "#282b33";
+  paint.fillRect(0,0,144,112);
+  for (let row = 0; row < 16; row++) for (let column = -1; column < 12; column++) {
+    const x = column * 12 + (row % 2) * 6, y = row * 7;
+    const light = Math.round(37 + random()*51);
+    paint.fillStyle = "rgb(" + light + "," + (light+5) + "," + (light+13) + ")";
+    paint.fillRect(x+.5,y,10.8,6.2);
+    paint.fillStyle = "rgba(208,216,222,.38)";
+    paint.fillRect(x+.5,y+5.3,10.8,.8);
+    paint.fillStyle = "rgba(23,20,21,.16)";
+    paint.fillRect(x+2+random()*4,y+1,2+random()*4,1+random()*3);
+  }
+  slatePattern = ctx.createPattern(texture,"repeat");
+  return slatePattern;
+}
+
+const serralumeWindowArt = ["janela-grade","janela-persiana"].map(name => {
+  const image = new Image();
+  image.src = "/serralume-art/" + name + ".png?v=fachada-2";
+  return image;
+});
+function drawSerralumeWindow(building, floor, index, bottomLeft, bottomRight, topRight, topLeft) {
+  const choice = Math.floor(bHash(building, 711 + floor * 13 + index) * serralumeWindowArt.length);
+  const image = serralumeWindowArt[choice];
+  if (!image.naturalWidth) return false;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(bottomLeft.x, bottomLeft.y);
+  for (const point of [bottomRight, topRight, topLeft]) ctx.lineTo(point.x,point.y);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = "#28292a";
+  ctx.fill();
+  ctx.transform(topRight.x - topLeft.x, topRight.y - topLeft.y,
+    bottomLeft.x - topLeft.x, bottomLeft.y - topLeft.y, topLeft.x, topLeft.y);
+  const crop = choice === 0 ? [9,71,365,242] : [91,9,202,204];
+  ctx.drawImage(image,...crop,0,0,1.04,1.04);
+  ctx.restore();
+  return true;
+}
+
+const sceneryArt = Object.fromEntries(
+  ["arvore", "grama", "poste"].map(name => {
+    const image = new Image();
+    image.src = "/serralume-art/" + name + "-serralume.png";
+    return [name, image];
+  })
+);
+function isSerralumeScenery() {
+  return world.cell.cx >= firstColumn;
+}
+
+let grassPattern;
+function serralumeGroundPattern(ground) {
+  const grass = sceneryArt.grama;
+  if (!isSerralumeScenery() || (ground !== "grass" && ground !== "park") || !grass.naturalWidth)
+    return PAT[ground];
+  if (!grassPattern) {
+    const tile = document.createElement("canvas");
+    tile.width = tile.height = 192;
+    const paint = tile.getContext("2d");
+    paint.fillStyle = "#52663c";
+    paint.fillRect(0, 0, 192, 192);
+    // Keep the lawn continuous. The tufts add fine detail to its opaque base.
+    paint.globalAlpha = .18;
+    const random = materialRandom(4425);
+    for (let i = 0; i < 760; i++) {
+      const x = random() * 192, y = random() * 192, size = 7 + random() * 7;
+      paint.drawImage(grass, x, y, size, size);
+      if (x + size > 192) paint.drawImage(grass, x - 192, y, size, size);
+      if (y + size > 192) paint.drawImage(grass, x, y - 192, size, size);
+      if (x + size > 192 && y + size > 192) paint.drawImage(grass, x - 192, y - 192, size, size);
+    }
+    grassPattern = ctx.createPattern(tile, "repeat");
+  }
+  return grassPattern || PAT[ground];
+}
+
+const standardCanopies = drawCanopiesP;
+drawCanopiesP = function () {
+  const tree = sceneryArt.arvore;
+  if (!isSerralumeScenery() || !tree.naturalWidth) return standardCanopies();
+  const cameraEye = eye();
+  for (const t of world.trees) {
+    if (!inView(t.x - t.r * 2.5, t.y - t.r * 4, t.r * 5, t.r * 5)) continue;
+    const elevation = 48 + t.r * 1.2;
+    const crown = proj(t.x, t.y, elevation, cameraEye);
+    const radius = t.r * projK(elevation);
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    circle(t.x + 8, t.y + 4, t.r * .95);
+    ctx.lineCap = "round";
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#3a2a1a";
+    ctx.beginPath();
+    ctx.moveTo(t.x, t.y);
+    ctx.lineTo(crown.x, crown.y);
+    ctx.stroke();
+    ctx.globalAlpha = Math.hypot(player.x - crown.x, player.y - crown.y) < radius * 1.05 ? .38 : .96;
+    // The model render contains two trees. Use a single crown per map tree.
+    ctx.drawImage(tree, 0, 0, 165, 150, crown.x - radius, crown.y - radius, radius * 2, radius * 2);
+    ctx.restore();
+  }
+};
+
+const standardStreetLamp = drawLampTall;
+drawLampTall = function (lamp, cameraEye) {
+  const image = sceneryArt.poste;
+  if (!isSerralumeScenery() || !image.naturalWidth) return standardStreetLamp(lamp, cameraEye);
+  const height = lamp.big ? 53 : 40;
+  const width = height * image.naturalWidth / image.naturalHeight;
+  const lightY = lamp.y - height + 3;
+  ctx.save();
+  ctx.translate(lamp.x, lamp.y);
+  ctx.scale(-1, 1);
+  ctx.drawImage(image, -width * .13, -height, width, height);
+  ctx.restore();
+  const lightX = lamp.x - width * .73;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const radius = lamp.big ? 19 : 14;
+  const glow = ctx.createRadialGradient(lightX, lightY, 0, lightX, lightY, radius);
+  glow.addColorStop(0, "rgba(222,241,255,.55)");
+  glow.addColorStop(1, "rgba(184,219,255,0)");
+  ctx.fillStyle = glow;
+  circle(lightX, lightY, radius);
+  ctx.restore();
+};
+
+restoreRun();
+
+// Campanha de Serralume.
+const serralumeCampaign = (() => {
+  const chapters = [
+    {name:"O último aviso", at:[34,0], tasks:[
+      ["Sinal de Quarentena","inspect","Ligue o terminal e leia o alerta de evacuação."],
+      ["Rua interditada","kill","Elimine os primeiros infectados perto do abrigo.",4],
+      ["Última entrega","search","Revire três locais para localizar os suprimentos da equipe de evacuação.",3],
+      ["Registro de saída","inspect","Recupere a lista de sobreviventes que deixaram o abrigo."],
+      ["Rota da Vigília","inspect","Registre no terminal o destino do comboio."]]},
+    {name:"O comboio desaparecido", at:[36,3], tasks:[
+      ["Posto da Vigília","inspect","Procure a ordem de marcha do comboio no posto."],
+      ["Estrada bloqueada","kill","Limpe a rua onde os veículos foram abandonados.",6],
+      ["Carga desaparecida","search","Vasculhe quatro locais em busca da carga médica.",4],
+      ["Canal de emergência","inspect","Anote a frequência deixada pela escolta."],
+      ["O último chamado","inspect","Transmita a frequência e descubra a origem do pedido de socorro."]]},
+    {name:"Vozes no rádio", at:[53,6], tasks:[
+      ["Torre de Rádio","inspect","Localize o painel de controle da torre."],
+      ["Antena cercada","kill","Elimine os infectados ao redor da torre.",8],
+      ["Peças de reposição","search","Procure componentes em cinco locais do setor.",5],
+      ["Sinal restaurado","inspect","Reative o transmissor de emergência."],
+      ["Mensagem da prisão","inspect","Decifre a mensagem e anote o destino da escolta."]]},
+    {name:"Pavilhão fechado", at:[54,19], tasks:[
+      ["Portaria da prisão","inspect","Leia o registro de entrada dos detentos e da escolta."],
+      ["Pátio tomado","kill","Elimine os infectados no setor da prisão.",10],
+      ["Chaves do pavilhão","search","Vasculhe seis locais atrás das chaves e dos registros.",6],
+      ["Ala de isolamento","inspect","Recupere o expediente sobre os primeiros infectados."],
+      ["Transferência clandestina","inspect","Descubra quem mandou transferir os detentos para o laboratório."]]},
+    {name:"Amostra zero", at:[47,18], tasks:[
+      ["Laboratório do Dique","inspect","Localize o terminal de controle de amostras."],
+      ["Contenção rompida","kill","Elimine os infectados que cercam o laboratório.",12],
+      ["Cadeia de custódia","search","Vasculhe sete locais à procura de caixas lacradas.",7],
+      ["Amostra zero","inspect","Copie o registro da primeira amostra infectada."],
+      ["Ordens da Pedreira","inspect","Identifique a unidade que guardou o estoque final."]]},
+    {name:"Fronteira Morta", at:[56,26], tasks:[
+      ["Forte da Pedreira","inspect","Registre a chegada ao depósito militar."],
+      ["Última linha","kill","Elimine os infectados no setor do forte.",16],
+      ["Depósito selado","search","Vasculhe oito locais em busca do código do cofre.",8],
+      ["Protocolo de abertura","inspect","Registre o código e recupere a ordem final de quarentena."],
+      ["Fim da quarentena","inspect","Envie a prova e libere os estoques militares de Serralume."]]}
+  ];
+  const missions = chapters.flatMap((chapter, index) => chapter.tasks.map(([title, event, description, goal = 1], point) =>
+    ({title, event, description, goal, at:chapter.at, chapter:index, point})));
+  const implantChance = .0005;
+  const legendaryChance = .0001;
+  const normalize = state => {
+    const index = Math.max(0, Math.min(missions.length, Number.isInteger(state?.index) ? state.index : 0));
+    const goal = missions[index]?.goal || 1;
+    const count = Math.max(0, Math.min(goal - 1, Number.isInteger(state?.count) ? state.count : 0));
+    return {index, count};
+  };
+  function advance(state, event, x, y) {
+    const mission = missions[state.index];
+    if (!mission || mission.event !== event || mission.at[0] !== x || mission.at[1] !== y) return state;
+    return state.count + 1 >= mission.goal ? {index:state.index + 1, count:0} : {index:state.index, count:state.count + 1};
+  }
+  function creditPools(catalog) {
+    const eligible = Object.entries(catalog)
+      .filter(([, item]) => item.price > 0 && !item.mimic && !item.kitOnly && !item.craftOnly && !item.event && !item.noTrade)
+      .sort(([a, x], [b, y]) => x.price - y.price || a.localeCompare(b));
+    return [eligible.filter(([, item]) => !item.tier).slice(0,3),
+      eligible.filter(([, item]) => item.tier === 2).slice(0,2),
+      Object.entries(catalog).filter(([, item]) => item.tier === 3 && !item.err && !item.mimic && !item.event && !item.kitOnly && !item.noTrade).sort(([a], [b]) => a.localeCompare(b)).slice(0,2)].map(pool => pool.map(([id]) => id));
+  }
+  function reward(index, requiredChapter, implantRoll, weaponRoll) {
+    const chapter = Math.floor(index / 5);
+    return {tier: chapter < requiredChapter ? 0 : chapter >= 5 ? 3 : chapter >= 3 ? 2 : chapter >= 1 ? 1 : 0,
+      legendary: chapter >= 6 && chapter >= requiredChapter && weaponRoll < legendaryChance,
+      implant: implantRoll < implantChance, permitted:chapter >= requiredChapter};
+  }
+  return {chapters, missions, normalize, advance, creditPools, reward, implantChance, legendaryChance};
+})();
+if (typeof module !== "undefined") module.exports = serralumeCampaign;
+
+const serralumeConvoyCargo = (() => {
+  // Cada peso é uma chance por carga em 10.000. Um sorteio, no máximo um prêmio.
+  const prizes = [
+    ["weapon", "besta", "Besta", 35],
+    ["implant", "implante_24", "Tambor do Caos", 20],
+    ["mat", "cofre1m", "Cofre 1.000.000", 15],
+    ["implant", "implante_10", "Coluna de Titânio", 20],
+    ["implant", "implante_23", "Máscara da Folia", 33],
+    ["clothing", "mask_vendetta", "Máscara Vendetta", 99],
+    ["clothing", "cape_hood", "Capa com Capuz", 89],
+    ["mat", "reset_stats", "Cartão de Reset", 9],
+    ["weapon", "vingador", "Sniper do Vingador", 4],
+    ["implant", "x_salvage", "X-Salvage", 9]
+  ].map(([kind,id,name,weight])=>Object.freeze({kind,id,name,weight}));
+  function select(ticket) {
+    if (!Number.isInteger(ticket) || ticket < 0 || ticket >= 10000) throw new RangeError("Sorteio da carga inválido");
+    let remaining = ticket;
+    for (const prize of prizes) {
+      if (remaining < prize.weight) return prize;
+      remaining -= prize.weight;
+    }
+    return null;
+  }
+  return Object.freeze({prizes:Object.freeze(prizes),select});
+})();
+if (typeof module !== "undefined") module.exports = serralumeConvoyCargo;
+
+// Evento disponível somente na prévia de Serralume.
+function installSerralumeConvoy(campaignProgress) {
+  const params = new URLSearchParams(location.search);
+  const accountCheckpoint = typeof serralumeUsesCheckpoint !== "undefined" && serralumeUsesCheckpoint;
+  const demo = false;
+  
+  const key = "fm-serralume-comboio-v1" + (demo ? "-demo" : "");
+  const sector = cellAt(36, 3);
+  const cargoValue = 1800, bonusValue = 1200, guardCount = 4;
+  const stages = ["cargo", "choice", "rescue", "done", "rescued"];
+  const {prizes, select} = serralumeConvoyCargo;
+  let state = {stage:"cargo", kills:0, prize:-1, collected:false};
+
+  try {
+    const saved = accountCheckpoint ? {
+      stage:stages[save.stats?.serralumeConvoyStage],
+      kills:save.stats?.serralumeConvoyKills,
+      prize:save.stats?.serralumeConvoyPrize,
+      collected:save.stats?.serralumeConvoyCollected === 1
+    } : JSON.parse(localStorage.getItem(key));
+    if (stages.includes(saved?.stage)) state = {
+      stage:saved.stage, kills:Math.min(guardCount, Math.max(0, saved.kills | 0)),
+      prize:Number.isInteger(saved.prize) && prizes[saved.prize] ? saved.prize : -1,
+      collected:saved.collected === true
+    };
+  } catch {}
+  let announced = false;
+  let payoutPending = false;
+  let activeWorld, cargo, driver;
+  let guards = new Set();
+  const panel = document.createElement("aside");
+  panel.setAttribute("aria-label", "Rádio do comboio");
+  Object.assign(panel.style, {position:"fixed", right:"14px", bottom:"22px", zIndex:30,
+    width:"min(350px, 48vw)", background:"#141812ed", border:"1px solid #b08b49", borderRadius:"8px",
+    padding:"10px 12px", color:"#f4e8cc", font:"14px system-ui", pointerEvents:"none"});
+  const heading = document.createElement("strong");
+  heading.textContent = "Rádio · Comboio Perdido";
+  const message = document.createElement("p");
+  message.setAttribute("role", "status");
+  message.style.margin = "6px 0";
+  const choices = document.createElement("div");
+  function button(label, action) {
+    const node = document.createElement("button");
+    node.type = "button";
+    node.textContent = label;
+    node.style.cssText = "margin:3px 6px 0 0;pointer-events:auto";
+    node.onclick = action;
+    choices.append(node);
+    return node;
+  }
+  const leave = button("Ficar com a carga", () => choose(false));
+  const rescue = button("Procurar o motorista", () => choose(true));
+  const rare = document.createElement("div");
+  const claim = document.createElement("button");
+  claim.type = "button";
+  claim.style.pointerEvents = "auto";
+  claim.onclick = collectPrize;
+  rare.append(claim);
+  panel.append(heading, message, choices, rare);
+  document.body.append(panel);
+
+  function persist() {
+    if (accountCheckpoint) {
+      save.stats ||= {};
+      save.stats.serralumeConvoyStage = stages.indexOf(state.stage);
+      save.stats.serralumeConvoyKills = state.kills;
+      save.stats.serralumeConvoyPrize = state.prize;
+      save.stats.serralumeConvoyCollected = Number(state.collected);
+    } else {
+      try { localStorage.setItem(key, JSON.stringify(state)); } catch {}
+    }
+  }
+  function eligible() { return demo || campaignProgress() >= 5; }
+  function atSite() { return world.cell === sector && !game.inside; }
+  function closeTo(point) { return point && Math.hypot(player.x - point.x, player.y - point.y) <= 42; }
+  function freePoint(origin, min, max) {
+    for (let radius = min; radius <= max; radius += 16)
+      for (let i = 0; i < 16; i++) {
+        const angle = i * Math.PI / 8;
+        const x = origin.x + Math.cos(angle) * radius, y = origin.y + Math.sin(angle) * radius;
+        if (x >= 45 && y >= 45 && x < WORLD_W - 45 && y < WORLD_H - 45 && walkable(x, y, 18)) return {x, y};
+      }
+    return null;
+  }
+  function sites() {
+    const center = {x:MID_X, y:MID_Y};
+    const car = world.cars.filter(car => Number.isFinite(car.x) && Number.isFinite(car.y))
+      .sort((a,b) => Math.hypot(a.x-center.x, a.y-center.y) - Math.hypot(b.x-center.x, b.y-center.y))[0];
+    cargo = freePoint(car || center, 40, 136) || freePoint(center, 0, 320);
+    driver = cargo && (freePoint(cargo, 210, 386) || freePoint(cargo, 90, 194));
+  }
+  function reconcileGuards() {
+    for (const guard of guards) if (!zombies.includes(guard) || guard.dead) guards.delete(guard);
+    if (state.stage !== "rescue" || !driver) return;
+    const missing = guardCount - state.kills - guards.size;
+    for (let i = 0; i < missing; i++) {
+      const zone = 80 + (i + guards.size) * 24;
+      const pos = freePoint(driver, zone, zone + 64);
+      if (!pos) break;
+      const guard = makeZombie(pos.x, pos.y, "walker", world.cell.zone);
+      // Os infectados ficam perto do motorista e começam fora da interação.
+      zombies.push(guard);
+      guards.add(guard);
+    }
+  }
+  function claimPending() {
+    const amount = state.stage === "cargo" ? 0 : cargoValue + (state.stage === "rescued" ? bonusValue : 0);
+    const ledger = demo ? "serralumeConvoyDemoPaid" : "serralumeConvoyPaid";
+    save.stats ||= {};
+    const paid = Number(save.stats[ledger]) || 0;
+    const delta = amount - paid;
+    if (delta <= 0 || payoutPending) return;
+    payoutPending = true;
+    game.money += delta;
+    save.stats[ledger] = amount;
+    checkpoint("recompensa do Comboio Perdido").then(ok => {
+      if (ok) return;
+      game.money -= delta;
+      save.stats[ledger] = paid;
+    }).finally(() => { payoutPending = false; });
+  }
+  function collectPrize() {
+    const prize = prizes[state.prize];
+    if (!prize || state.collected || !atSite() || !closeTo(cargo) || payoutPending) return;
+    if (prize.kind === "weapon") {
+      const inst = newInst(prize.id);
+      inst.loot = true;
+      if (!addWeapon(inst)) { toast("Mochila cheia. O prêmio continua na carga."); return; }
+      registerWeapon(inst.id);
+    } else if (prize.kind === "implant") {
+      if (player.bag.length >= BAG_MAX || packUsed() >= packCapacity()) {
+        toast("Abra espaço para o implante. O prêmio continua na carga.");
+        return;
+      }
+      player.bag.push(newImplant(prize.id));
+    } else if (prize.kind === "mat") {
+      if (!addMat(prize.id, 1)) { toast("Mochila cheia. O prêmio continua na carga."); return; }
+    } else {
+      save.clothesOwned ||= {};
+      save.clothesOwned[prize.id] = true;
+    }
+    state.collected = true;
+    persist();
+    checkpoint("prêmio da carga do Comboio Perdido");
+    toast("Prêmio da carga: " + prize.name);
+    update();
+  }
+  function choose(findDriver) {
+    if (!atSite() || !closeTo(cargo) || state.stage !== "choice" || (findDriver && !driver)) return;
+    state.stage = findDriver ? "rescue" : "done";
+    persist();
+    reconcileGuards();
+    toast(findDriver ? "Rádio: o motorista está adiante. Elimine os infectados que o cercam." :
+      "Rádio: carga recuperada. Você pode voltar ao refúgio.");
+    update();
+  }
+  function direction(point) {
+    if (!point) return "";
+    if (closeTo(point)) return " · E para interagir";
+    const dx = point.x - player.x, dy = point.y - player.y;
+    const bearing = [Math.abs(dx)>25 && (dx>0 ? "leste" : "oeste"), Math.abs(dy)>25 && (dy>0 ? "sul" : "norte")].filter(Boolean).join(" / ");
+    return " · " + bearing + " · " + Math.round(Math.hypot(dx,dy)) + " m";
+  }
+  function update() {
+    panel.hidden = !eligible() || world.cell.cx < firstColumn || !!game.menu ||
+      ((state.stage === "done" || state.stage === "rescued") && !atSite());
+    if (panel.hidden) return;
+    if (!announced && state.stage === "cargo") {
+      announced = true;
+      toast("Rádio: comboio perdido em " + sector.code + ". Carga abandonada. Motorista desaparecido.");
+    }
+    if (atSite() && activeWorld !== world) {
+      activeWorld = world;
+      sites();
+    }
+    if (atSite()) reconcileGuards();
+    claimPending();
+    choices.hidden = state.stage !== "choice" || !atSite() || !closeTo(cargo);
+    rescue.disabled = !driver;
+    const prize = prizes[state.prize];
+    rare.hidden = !prize || state.collected || !atSite() || !closeTo(cargo);
+    claim.textContent = prize ? "Recolher " + prize.name : "";
+    claim.disabled = payoutPending;
+    leave.disabled = payoutPending;
+    message.textContent = state.stage === "cargo" ? "Localize a carga do comboio em " + sector.code + (atSite() ? direction(cargo) : "") :
+      state.stage === "choice" ? "Carga recuperada · $1.800. Parta ou procure o motorista por mais $1.200." + (atSite() && !closeTo(cargo) ? direction(cargo) : "") :
+      state.stage === "rescue" ? "Resgate o motorista em " + sector.code + " · Infectados " + state.kills + "/" + guardCount + (atSite() ? direction(driver) : "") :
+      state.stage === "rescued" ? "Motorista resgatado · $3.000 em recompensas." : "Comboio encerrado · $1.800 pela carga.";
+  }
+
+  const priorInteract = interact;
+  interact = function () {
+    if (eligible() && atSite() && !game.menu && !game.found) {
+      if (state.stage === "cargo" && closeTo(cargo)) {
+        const prize = select(Math.floor(Math.random() * 10000));
+        state.prize = prize ? prizes.indexOf(prize) : -1;
+        state.stage = "choice";
+        persist();
+        update();
+        return;
+      }
+      if (state.stage === "rescue" && closeTo(driver)) {
+        if (state.kills < guardCount) toast("O motorista está cercado. Elimine os infectados primeiro.");
+        else {
+          state.stage = "rescued";
+          persist();
+          toast("Motorista resgatado · bônus de $1.200");
+          update();
+        }
+        return;
+      }
+    }
+    return priorInteract();
+  };
+  const priorKill = killZombie;
+  killZombie = function (enemy, ...args) {
+    const tagged = guards.has(enemy) && !enemy.dead;
+    const result = priorKill(enemy, ...args);
+    if (tagged && enemy.dead && state.stage === "rescue") {
+      guards.delete(enemy);
+      state.kills++;
+      persist();
+      update();
+    }
+    return result;
+  };
+  const priorWorld = drawWorld;
+  drawWorld = function () {
+    priorWorld();
+    if (!eligible() || !atSite()) return;
+    const target = state.stage === "rescue" ? driver : ["cargo","choice"].includes(state.stage) ? cargo : null;
+    if (!target) return;
+    ctx.save();
+    ctx.strokeStyle = "#ffda7d";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(target.x, target.y, 17, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    txt(state.stage === "rescue" ? "MOTORISTA" : "CARGA DO COMBOIO", target.x, target.y - 21, 11, "#ffe1a2", "center", true);
+    ctx.restore();
+  };
+
+  if (demo) {
+    gotoCell(sector, () => { sites(); return cargo || {x:MID_X,y:MID_Y}; });
+    updateCam(0);
+  }
+  setInterval(update, 250);
+  update();
+}
+
+(() => {
+  const {missions, normalize, advance, creditPools, reward} = serralumeCampaign;
+  const storageKey = "fm-serralume-campanha-v1";
+  const accountCheckpoint = typeof serralumeUsesCheckpoint !== "undefined" && serralumeUsesCheckpoint;
+  let state = accountCheckpoint ? normalize({
+    index:save.stats?.serralumeMission, count:save.stats?.serralumeMissionCount
+  }) : normalize(null);
+  if (!accountCheckpoint) { try { state = normalize(JSON.parse(localStorage.getItem(storageKey))); } catch {} }
+  const pools = creditPools(IMP);
+  const legendary = ["espadaserra", "ak_ouro", "pistolalamina"].filter(id => WDEF[id]?.rar === 4 && !WDEF[id].noLoot);
+  const hud = document.createElement("aside");
+  Object.assign(hud.style, {position:"fixed", top:"12px", right:"14px", zIndex:30, width:"min(330px, 42vw)",
+    background:"#141812ed", border:"1px solid #b08b49", borderRadius:"8px", padding:"9px 12px",
+    color:"#f4e8cc", font:"14px system-ui", pointerEvents:"none"});
+  hud.setAttribute("aria-label", "Missão de Serralume");
+  document.body.append(hud);
+  const inRegion = () => world?.cell?.cx >= firstColumn;
+  const isHere = mission => mission && world.cell.cx === mission.at[0] && world.cell.cy === mission.at[1];
+  function objective(mission) {
+    if (!isHere(mission) || game.inside) return null;
+    const houses = world.buildings.filter(building => building.door);
+    if (!houses.length) return null;
+    const site = mission.chapter === 0 && mission.point === 0 ? houses.find(b => b.quarantine) : null;
+    const house = site || houses[Math.min(houses.length - 1, mission.point)];
+    return doorFront(house);
+  }
+  function updateHud() {
+    hud.hidden = !inRegion() || !!game.menu;
+    if (hud.hidden) return;
+    const mission = missions[state.index];
+    if (!mission) {
+      hud.textContent = "Campanha concluída · Estoques militares liberados";
+      return;
+    }
+    const sector = cellCode(...mission.at);
+    const target = mission.event === "inspect" && objective(mission);
+    let action = "";
+    if (target) {
+      const dx = target.x - player.x, dy = target.y - player.y;
+      if (Math.hypot(dx, dy) <= 42) action = " · E para investigar";
+      else action = " · " + [Math.abs(dx) > 26 && (dx > 0 ? "leste" : "oeste"),
+        Math.abs(dy) > 26 && (dy > 0 ? "sul" : "norte")].filter(Boolean).join(" / ");
+    }
+    hud.textContent = `${state.index + 1}/${missions.length} · ${mission.title} · ${sector} — ${mission.description}` +
+      (mission.goal > 1 ? ` ${state.count}/${mission.goal}` : "") + action;
+  }
+  function record(event) {
+    if (!inRegion()) return;
+    const next = advance(state, event, world.cell.cx, world.cell.cy);
+    if (next === state) return;
+    if (next.index !== state.index) toast("Missão concluída: " + missions[state.index].title);
+    state = next;
+    if (accountCheckpoint) {
+      save.stats ||= {};
+      save.stats.serralumeMission = state.index;
+      save.stats.serralumeMissionCount = state.count;
+      checkpoint("campanha de Serralume");
+    } else {
+      try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch {}
+    }
+    updateHud();
+  }
+  const priorInteract = interact;
+  interact = function () {
+    const mission = missions[state.index];
+    const target = inRegion() && mission?.event === "inspect" && objective(mission);
+    if (target && !game.menu && !game.found && Math.hypot(player.x-target.x, player.y-target.y) <= 42) {
+      record("inspect");
+      return;
+    }
+    return priorInteract();
+  };
+  const priorProgress = missionProgress;
+  missionProgress = function (event, ...args) {
+    const result = priorProgress(event, ...args);
+    if (event === "kill" || event === "search") record(event);
+    return result;
+  };
+  const priorOpen = openSpot;
+  const priorPrepared = spotLootPrepared;
+  let opening = null;
+  openSpot = function (spot) {
+    if (!inRegion() || spot.opened || game.found || !spot.table) return priorOpen(spot);
+    opening = spot;
+    try { return priorOpen(spot); }
+    finally { opening = null; }
+  };
+  spotLootPrepared = function (spot, interior) {
+    const items = priorPrepared(spot, interior);
+    if (spot !== opening) return items;
+    const tier = serralumeTier(world.cell.cx - firstColumn, world.cell.cy);
+    const chapterRequired = Math.min(5, Math.floor(tier * 6 / 9));
+    const rules = reward(state.index, chapterRequired, Math.random(), Math.random());
+    const grade = rules.permitted ? Math.min(3, Math.floor(state.index / 10) + 1) : 1;
+    const cleaned = items.filter(item => {
+      if (item.type === "implant") return false;
+      if (item.type === "weapon") return (WDEF[item.inst?.id]?.rar ?? 4) <= grade;
+      if (item.type === "vest") return rules.permitted && state.index >= 5;
+      if (item.type === "mat" && item.id === "nucleo") return rules.permitted && state.index >= 20;
+      return true;
+    });
+    if (rules.implant && rules.tier) {
+      const areaTier = Math.min(rules.tier, 1 + Math.floor(chapterRequired / 2));
+      const pool = pools[areaTier - 1];
+      if (pool.length) cleaned.unshift({type:"implant", im:newImplant(pick(pool))});
+    }
+    if (rules.legendary && legendary.length) cleaned.unshift({type:"weapon", inst:newInst(pick(legendary))});
+    if (!rules.permitted && !cleaned.length) cleaned.push({type:"mat", id:"sucata", amt:1});
+    return cleaned;
+  };
+  setInterval(updateHud, 180);
+  updateHud();
+  installSerralumeConvoy(() => state.index);
+  window.fmSerralumeCampaign = () => ({
+    ...state, missions:missions.length, pools:pools.map(pool => pool.map(id => IMP[id].name)),
+    sector:world.cell.code,
+    target:missions[state.index] ? objective(missions[state.index]) : null
+  });
+})();
+
