@@ -415,7 +415,7 @@ function update(dt) {
       (1 + (player.fx.agility + vestSpeedBonus()) / 100) *
       (1 + (A("agi") - 10) * 0.004) * (1 - slow / 100) *
       (1 - (fmBackpackEquipped()?.speedPenalty || 0) / 100) *
-      (sprinting && trindadeActive() ? 1.35 : 1) * collectionMultiplier("speed");
+      (sprinting && trindadeActive() ? 1.35 : 1) * collectionMultiplier("speed") * (1 + (game.serralumeTraining?.speed || 0)/10000);
     goalVX = dx / len * sp; goalVY = dy / len * sp;
   }
   const motionLerp = 1 - Math.exp(-dt / 55);
@@ -739,4 +739,3 @@ function refreshTrindadeFooter() {
 refreshTrindadeFooter();
 setInterval(refreshTrindadeFooter, 1000);
 requestAnimationFrame(loop);
-

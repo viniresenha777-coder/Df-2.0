@@ -1873,8 +1873,8 @@ function drawBrasaIgnitionStage() {
   rowBox(40, 442, 432, 94, false, complete ? "#6fae4f" : "#bf8545");
   drawMatIcon(item, 76, 487, 0.75);
   txt("Operação Brasa-Fantasma · Etapa 1", 112, 463, 14, "#ffd58a", "left", true, 292);
-  txt("20 Peças de Ignição · Zona Laranja ou Vermelha", 112, 484, 12, "#e5e0c8", "left", false, 350);
-  txt(Math.round(dropChance * 100) + "% por busca com loot comum", 112, 503, 12, "#bfb59c");
+  txt("Recolha " + target + " Peças de Ignição", 112, 484, 12, "#e5e0c8", "left", false, 350);
+  txt(Math.round(dropChance * 100) + "% por saque comum nas áreas Laranja ou Vermelha", 112, 503, 12, "#bfb59c");
   txt(complete ? "Concluída" : progress + " / " + target, 452, 463, 12, complete ? "#9cdf80" : "#ffd58a", "right", true);
   hbar(112, 512, 340, 8, progress / target, complete ? "#6fae4f" : "#de9139");
 }
@@ -1910,7 +1910,7 @@ function drawCosturaInverno() {
   txt("Costura de Inverno", 109, 392, 15, "#ffd58a", "left", true);
   const detail = step === 3 ? "Capa Natalina recebida"
     : step === 2 ? "Fecho de chefe · Verde até nv. 60 · Vermelha, Preta e Cinza em qualquer nível"
-    : progress + "/20 Retalhos · Saque comum Laranja ou Vermelho (20%)";
+    : progress + "/20 Retalhos de Veludo Vermelho · Saque comum nas áreas Amarela, Laranja ou Vermelha (20%)";
   txt(detail, 109, 414, 12, "#e5e0c8", "left", false, 615);
   if (atBase() && step < 3) {
     const label = ["Aceitar", "Trocar retalhos", "Receber capa"][step];

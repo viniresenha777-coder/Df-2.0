@@ -778,8 +778,24 @@ const serralumeCampaign = (() => {
   ];
   const missions = chapters.flatMap((chapter, index) => chapter.tasks.map(([title, event, description, goal = 1], point) =>
     ({title, event, description, goal, at:chapter.at, chapter:index, point})));
+  const extraGroups = [["AI1","casa",7,7,6,20,"Casas abandonadas","Rua sem saída","Atrás da barricada","Rádio quebrado","Frequência de socorro","Módulo de Rádio"],["hospital","hospital",8,8,8,25,"Estoque de emergência","Triagem tomada","Último plantão","Reserva lacrada","Remédio a caminho","Maleta de Antibióticos"],["AK4","veiculos",7,9,6,30,"Pela rota da escolta","Estrada congestionada","Motorista desaparecido","Último destino","Carga rastreada","Manifesto de Carga"],["BC20","prisao",10,10,10,35,"Armários da portaria","Corredor interditado","Cela de proteção","Chave mestra","Registro sob custódia","Chaveiro do Carcereiro"],["bunker","bunker",9,9,10,40,"Abrigo sem energia","Acesso comprometido","Quem manteve as luzes","Peça de reposição","Gerador de volta","Regulador de Tensão"],["AV19","rua",11,11,12,45,"Amostras abandonadas","Perímetro contaminado","Pesquisadora isolada","Prova da origem","Transporte selado","Frasco D-17"],["BE27","rua",11,11,12,50,"Rações da última linha","Portão sob pressão","Batedor perdido","Ordem de retirada","Mensagem ao comando","Ordem de Evacuação"],["AW2","rua",11,8,15,60,"Suprimentos para a travessia","Limpe a rota final","Último operador","O núcleo do farol","Serralume no ar","Núcleo do Transmissor"]];
+  for (const group of extraGroups) {
+    const [origin,kind,safe,delivery,search,kill,lootTitle,killTitle,rescueTitle,huntTitle,deliveryTitle,item] = group;
+    const cells = [...serralumeParts.values()];
+    const site = cells.find(cell => cell.code === origin) ||
+      cells.filter(cell => cell.landmark === origin).sort((a,b) => a.tier-b.tier)[0];
+    if (!site) throw Error("Setor de missão indisponível: " + origin);
+    const base = OUTPOSTS[delivery], safeBase = OUTPOSTS[safe], at=[site.cx,site.cy];
+    missions.push(
+      {title:lootTitle,event:"search",description:"Vasculhe "+search+(kind==="veiculos"?" veículos abandonados.":kind==="rua"?" pontos do setor.":" pontos em "+kind+"."),goal:search,at,kind,extra:true},
+      {title:killTitle,event:"kill",description:"Elimine "+kill+" infectados no setor.",goal:kill,at,damage:20,extra:true},
+      {title:rescueTitle,event:"rescue",description:"Resgate o sobrevivente e escolte-o até "+safeBase.name+".",goal:2,at,kind,safe,speed:10,extra:true},
+      {title:huntTitle,event:"hunt",description:"Encontre "+item+" no ponto marcado.",goal:1,at,kind,item,extra:true},
+      {title:deliveryTitle,event:"delivery",description:"Entregue "+item+" em "+base.name+".",goal:1,at:[base.cx,base.cy],delivery,item,damage:50,speed:25,extra:true}
+    );
+  }
   const implantChance = .0005;
-  const legendaryChance = .0001;
+  const legendaryChance = .02;
   const normalize = state => {
     const index = Math.max(0, Math.min(missions.length, Number.isInteger(state?.index) ? state.index : 0));
     const goal = missions[index]?.goal || 1;
@@ -788,7 +804,7 @@ const serralumeCampaign = (() => {
   };
   function advance(state, event, x, y) {
     const mission = missions[state.index];
-    if (!mission || mission.event !== event || mission.at[0] !== x || mission.at[1] !== y) return state;
+    if (!mission || mission.event !== event || (event !== "rescue" || state.count === 0) && (mission.at[0] !== x || mission.at[1] !== y)) return state;
     return state.count + 1 >= mission.goal ? {index:state.index + 1, count:0} : {index:state.index, count:state.count + 1};
   }
   function creditPools(catalog) {
@@ -799,10 +815,11 @@ const serralumeCampaign = (() => {
       eligible.filter(([, item]) => item.tier === 2).slice(0,2),
       Object.entries(catalog).filter(([, item]) => item.tier === 3 && !item.err && !item.mimic && !item.event && !item.kitOnly && !item.noTrade).sort(([a], [b]) => a.localeCompare(b)).slice(0,2)].map(pool => pool.map(([id]) => id));
   }
-  function reward(index, requiredChapter, implantRoll, weaponRoll) {
+  function reward(index, requiredChapter, implantRoll, weaponRoll, hunter = 0) {
+    const weaponBonus = Math.min(100, Math.max(0, Number(hunter) || 0));
     const chapter = Math.floor(index / 5);
     return {tier: chapter < requiredChapter ? 0 : chapter >= 5 ? 3 : chapter >= 3 ? 2 : chapter >= 1 ? 1 : 0,
-      legendary: chapter >= 6 && chapter >= requiredChapter && weaponRoll < legendaryChance,
+      legendary: chapter >= 6 && chapter >= requiredChapter && weaponRoll < legendaryChance * (1 + weaponBonus / 100),
       implant: implantRoll < implantChance, permitted:chapter >= requiredChapter};
   }
   return {chapters, missions, normalize, advance, creditPools, reward, implantChance, legendaryChance};
@@ -1096,8 +1113,14 @@ function installSerralumeConvoy(campaignProgress) {
     index:save.stats?.serralumeMission, count:save.stats?.serralumeMissionCount
   }) : normalize(null);
   if (!accountCheckpoint) { try { state = normalize(JSON.parse(localStorage.getItem(storageKey))); } catch {} }
+  function syncTraining() {
+    game.serralumeTraining = missions.slice(30,state.index).reduce((sum,mission) => ({
+      damage:sum.damage+(mission.damage || 0),speed:sum.speed+(mission.speed || 0)
+    }),{damage:0,speed:0});
+  }
+  syncTraining();
   const pools = creditPools(IMP);
-  const legendary = ["espadaserra", "ak_ouro", "pistolalamina"].filter(id => WDEF[id]?.rar === 4 && !WDEF[id].noLoot);
+  const legendary = SERRALUME_GOLD_WEAPONS;
   const reducedMissionMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const missionStyle = document.createElement("style");
   missionStyle.textContent = "@keyframes fmSerralumeMissionGlow{50%{box-shadow:0 0 20px #e7a7358c,inset 0 0 12px #8b662b4d}}.fm-serralume-mission-active{box-shadow:0 0 12px #e7a73552,inset 0 0 8px #8b662b38;animation:fmSerralumeMissionGlow 2s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.fm-serralume-mission-active{animation:none}}";
@@ -1144,16 +1167,17 @@ function installSerralumeConvoy(campaignProgress) {
     return door;
   }
   function updateHud() {
+    setupExtraMission();
     hud.hidden = !inRegion() || !!game.menu;
     if (hud.hidden) return;
     const mission = missions[state.index];
     hud.classList.toggle("fm-serralume-mission-active", !!mission);
-    activeSerralumeMissionSector = mission ? cellCode(...mission.at) : null;
+    activeSerralumeMissionSector = mission ? cellCode(...((mission.event === "rescue" && state.count) ? [OUTPOSTS[mission.safe].cx,OUTPOSTS[mission.safe].cy] : mission.at)) : null;
     if (!mission) {
-      hud.textContent = "Campanha concluída · Estoques militares liberados";
+      hud.textContent = "Campanha concluída · Estoques militares liberados · Dano +5,60% · Velocidade +2,80%";
       return;
     }
-    const sector = cellCode(...mission.at);
+    const sector = cellCode(...((mission.event === "rescue" && state.count) ? [OUTPOSTS[mission.safe].cx,OUTPOSTS[mission.safe].cy] : mission.at));
     const hint = missionHintActive(mission);
     const target = mission.event === "inspect" && objective(mission);
     let action = "";
@@ -1171,7 +1195,9 @@ function installSerralumeConvoy(campaignProgress) {
         Math.abs(dy) > 26 && (dy > 0 ? "sul" : "norte")].filter(Boolean).join(" / ");
     }
     hud.textContent = `${state.index + 1}/${missions.length} · ${mission.title} · ${sector} — ${mission.description}` +
-      (mission.goal > 1 ? ` ${state.count}/${mission.goal}` : "") + action;
+      (mission.goal > 1 ? " " + state.count + "/" + mission.goal : "") + action +
+      (mission.damage || mission.speed ? " · Recompensa: " + [mission.damage && "+"+(mission.damage/100).toFixed(2)+"% dano",mission.speed && "+"+(mission.speed/100).toFixed(2)+"% velocidade"].filter(Boolean).join(" · ") : "") +
+      (state.index >= 30 ? " · Dano +" + (game.serralumeTraining.damage/100).toFixed(2) + "% · Velocidade +" + (game.serralumeTraining.speed/100).toFixed(2) + "%" : "");
   }
   function record(event) {
     if (!inRegion()) return;
@@ -1179,6 +1205,7 @@ function installSerralumeConvoy(campaignProgress) {
     if (next === state) return;
     if (next.index !== state.index) toast("Missão concluída: " + missions[state.index].title);
     state = next;
+    syncTraining();
     hintEnteredAt = null;
     hintMissionIndex = state.index;
     if (accountCheckpoint) {
@@ -1191,13 +1218,121 @@ function installSerralumeConvoy(campaignProgress) {
     }
     updateHud();
   }
+  function matchesExtraSearch(mission, spot) {
+    if (!mission?.extra || mission.event !== "search" || !isHere(mission)) return false;
+    if (mission.kind === "veiculos") return !game.inside && spot.kind === "car";
+    return mission.kind === "rua" || game.inside?.type === mission.kind;
+  }
+  function extraBuilding(mission) {
+    const candidates = world.buildings.filter(h => h.enter && !h.safe && h.door);
+    return candidates.find(h => h.type === mission.kind) || candidates.find(h => h.type === "casa") || candidates[0];
+  }
+  function extraTarget(mission) {
+    if (mission.event === "delivery" || (mission.event === "rescue" && state.count)) {
+      const id = mission.delivery ?? mission.safe;
+      const base = OUTPOSTS[id];
+      if (world.cell.cx !== base.cx || world.cell.cy !== base.cy || game.inside) return null;
+      const building = world.outposts[id];
+      return building ? doorFront(building) : null;
+    }
+    if (!isHere(mission)) return null;
+    if (mission.event === "hunt" && mission.kind === "veiculos") {
+      const car = !game.inside && world.cars.find(spot => spot.kind === "car");
+      return car ? {x:car.x+car.w/2,y:car.y+car.h/2} : null;
+    }
+    if (mission.event === "rescue" || mission.event === "hunt") {
+      const building = extraBuilding(mission);
+      if (!game.inside) return building ? doorFront(building) : null;
+      if (game.inside !== building || game.inside.level !== 0) return null;
+      const npc = game.inside.interior.find(s => s.serralumeMission === state.index);
+      if (mission.event === "rescue") return npc && {x:npc.x+14,y:npc.y+14};
+      return missionInteriorPoint(building);
+    }
+    if (mission.event === "search" && !game.inside && !["rua","veiculos"].includes(mission.kind)) {
+      const building = extraBuilding(mission);
+      return building ? doorFront(building) : null;
+    }
+    const points = mission.event === "kill" ? Zs().filter(z=>z.hp>0&&!z.boss&&!z.dead) :
+      (game.inside ? game.inside.interior : world.lootList).filter(spot=>spot.table && !spot.opened &&
+        spot.searchable!==false && matchesExtraSearch(mission,spot))
+        .map(spot=>({x:spot.x+spot.w/2,y:spot.y+spot.h/2}));
+    if (!points.length && mission.event === "search" && mission.kind === "rua" && !game.inside) { const h=extraBuilding(mission); if(h)return doorFront(h); }
+    return points.reduce((nearest,point)=>!nearest ||
+      Math.hypot(point.x-player.x,point.y-player.y)<Math.hypot(nearest.x-player.x,nearest.y-player.y)?point:nearest,null);
+  }
+  function missionInteriorPoint(h) {
+    const level=h.levels[0];
+    if (!level.serralumePoints) level.serralumePoints = new Map();
+    if (!level.serralumePoints.has(state.index)) {
+      const point=interiorSpot(level.interior,level.iw,level.ih);
+      if (point) level.serralumePoints.set(state.index,point);
+    }
+    return level.serralumePoints.get(state.index);
+  }
+  const beforeExtraSurvivor = placeSurvivor;
+  placeSurvivor = function(h) {
+    beforeExtraSurvivor(h);
+    const mission=missions[state.index];
+    if (mission?.event!=="rescue" || !mission.extra || state.count || !isHere(mission) || h!==extraBuilding(mission)) return;
+    const p=missionInteriorPoint(h);
+    const list=h.levels[0].interior;
+    if(p && !list.some(s=>s.serralumeMission===state.index))
+      list.push({x:p.x-14,y:p.y-14,w:28,h:28,kind:"survivor",name:"Sobrevivente",opened:false,items:[],serralumeMission:state.index});
+  };
+  const beforeExtraPickup = pickupSurvivor;
+  pickupSurvivor = function(spot) {
+    const hadEscort=!!game.escort;
+    beforeExtraPickup(spot);
+    if(!hadEscort && game.escort && spot.serralumeMission===state.index){
+      game.escort.serralumeMission=state.index;
+      record("rescue");
+    }
+  };
+  const beforeExtraDeliver = deliverSurvivor;
+  deliverSurvivor = function() {
+    if(game.escort?.serralumeMission!==state.index) return beforeExtraDeliver();
+    const mission=missions[state.index];
+    if(game.inside?.outpost!==mission.safe) {toast("Leve o sobrevivente a "+OUTPOSTS[mission.safe].name+".");return;}
+    game.escort=null;
+    record("rescue");
+  };
+  function setupExtraMission() {
+    const mission=missions[state.index];
+    if(!game.serralumeTraining) syncTraining();
+    if(!mission?.extra) return;
+    if(mission.event==="rescue"&&state.count&&!game.escort)
+      game.escort={x:player.x,y:player.y,ang:0,stepDist:0,moving:false,serralumeMission:state.index};
+    if(mission.event==="search"&&mission.kind==="veiculos"&&isHere(mission))
+      for(const car of world.cars.slice(0,mission.goal)) {
+        car.searchable=true;
+        if(!world.lootList.includes(car)) lootable(world,car);
+      }
+  }
+  function handleExtraInteract(mission) {
+    if (game.menu || game.found) return false;
+    if (mission.event !== "hunt" && mission.event !== "delivery") return false;
+    if (mission.event==="hunt"&&!game.inside&&mission.kind!=="veiculos") return false;
+    const target=extraTarget(mission);
+    if(!target||Math.hypot(player.x-target.x,player.y-target.y)>42) return false;
+    const item=mission.item;
+    record(mission.event);
+    toast(mission.event==="hunt"?item+" guardado para a entrega.":item+" entregue.");
+    return true;
+  }
+
   const drawBeforeMission = drawSerralumeGate;
   drawSerralumeGate = function () {
     drawBeforeMission();
+    paintSerralumeMissionMarker();
+  };
+  const drawBeforeInteriorMission = drawInterior;
+  drawInterior = function() {drawBeforeInteriorMission();paintSerralumeMissionMarker();};
+  function paintSerralumeMissionMarker() {
     const mission = missions[state.index];
-    if (!isHere(mission) || game.inside) return;
+    if (!mission || (!mission.extra && (!isHere(mission) || game.inside))) return;
     let target = mission.event === "inspect" ? objective(mission) : null;
-    if (mission.event !== "inspect") {
+    if (mission.extra) target = extraTarget(mission);
+    else if (mission.event !== "inspect") {
       const points = mission.event === "kill" ? zombies.filter(z => z.hp > 0 && !z.dead && !z.boss) :
         world.lootList.filter(spot => spot.table && !spot.opened && spot.searchable !== false && !SAFE_KINDS.includes(spot.kind))
           .map(spot => ({x:spot.x + spot.w / 2, y:spot.y + spot.h / 2}));
@@ -1219,13 +1354,15 @@ function installSerralumeConvoy(campaignProgress) {
     ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
-    const close = mission.event === "inspect" && Math.hypot(player.x-target.x,player.y-target.y) <= 42;
+    const actionable = mission.event === "inspect" || mission.event === "delivery" || (mission.event === "hunt" && (game.inside || mission.kind === "veiculos")) || (mission.event === "rescue" && game.inside && !state.count);
+    const close = actionable && Math.hypot(player.x-target.x,player.y-target.y) <= 42;
     txt(close ? "E · INVESTIGAR" : "MISSÃO", target.x, target.y - 24, 15, "#fff2b3", "center", true);
     ctx.restore();
   };
   const priorInteract = interact;
   interact = function () {
     const mission = missions[state.index];
+    if (mission?.extra && handleExtraInteract(mission)) return;
     const target = inRegion() && mission?.event === "inspect" && objective(mission);
     const nearby = target && mission.chapter === 3 && mission.point === 0 ? nearSpot() : null;
     const atPrisonDoor = nearby?.kind === "door" && nearby.house?.type === "prisao";
@@ -1238,7 +1375,7 @@ function installSerralumeConvoy(campaignProgress) {
   const priorProgress = missionProgress;
   missionProgress = function (event, ...args) {
     const result = priorProgress(event, ...args);
-    if (event === "kill" || event === "search") record(event);
+    if (event === "kill" || (event === "search" && !missions[state.index]?.extra)) record(event);
     return result;
   };
   const priorOpen = openSpot;
@@ -1247,15 +1384,19 @@ function installSerralumeConvoy(campaignProgress) {
   openSpot = function (spot) {
     if (!inRegion() || spot.opened || game.found || !spot.table) return priorOpen(spot);
     opening = spot;
-    try { return priorOpen(spot); }
-    finally { opening = null; }
+    try {
+      const canCount = matchesExtraSearch(missions[state.index],spot);
+      const result = priorOpen(spot);
+      if (canCount && spot.opened) record("search");
+      return result;
+    } finally { opening = null; }
   };
   spotLootPrepared = function (spot, interior) {
     const items = priorPrepared(spot, interior);
     if (spot !== opening || (spot.table === "boss" && BOSSES[spot.bossId]?.model)) return items;
     const tier = serralumeTier(world.cell.cx - firstColumn, world.cell.cy);
     const chapterRequired = Math.min(5, Math.floor(tier * 6 / 9));
-    const rules = reward(state.index, chapterRequired, Math.random(), Math.random());
+    const rules = reward(state.index, chapterRequired, Math.random(), Math.random(), player.fx.hunter);
     const grade = rules.permitted ? Math.min(3, Math.floor(state.index / 10) + 1) : 1;
     const cleaned = items.filter(item => {
       if (item.type === "implant") return false;
@@ -1279,6 +1420,6 @@ function installSerralumeConvoy(campaignProgress) {
   window.fmSerralumeCampaign = () => ({
     ...state, missions:missions.length, pools:pools.map(pool => pool.map(id => IMP[id].name)),
     sector:world.cell.code,
-    target:missions[state.index] ? objective(missions[state.index]) : null
+    target:missions[state.index]?.extra ? extraTarget(missions[state.index]) : missions[state.index] ? objective(missions[state.index]) : null
   });
 })();

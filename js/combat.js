@@ -375,7 +375,7 @@ function moveAfterAttack(z, knockback) {
 function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = null) {
   if (typeof holidayEnemyActive === "function" && !holidayEnemyActive(z)) return 0;
   if (isLimitedScheduledBoss(z) && scheduledBossAttempts(z.bossEncounter) >= BOSS_ATTEMPT_LIMIT) return 0;
-  const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg, {
+  const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg * (1 + (game.serralumeTraining?.damage || 0)/10000), {
     boss: isBossXpTarget(z), bossId: z.bossId, angle: z.angle,
     pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
     energyResistance: fx?.damageType === "energy"
