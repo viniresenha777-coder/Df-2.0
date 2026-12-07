@@ -36,7 +36,7 @@ const fmGifts = (() => {
     return true;
   }
   function itemNome(type, id) {
-    if (type === "arma") return WDEF[id] ? WDEF[id].name : id;
+    if (type === "arma") return WDEF[id === "minigun_inf_dupla_campanha" ? "minigun_inf_dupla" : id]?.name || id;
     if (type === "implante") return IMP[id] ? IMP[id].name : id;
     if (type === "colete") return VESTS[Number(id)] ? VESTS[Number(id)].name : id;
     if (type === "roupa") return CLOTHING_BY_ID[id] ? CLOTHING_BY_ID[id].name : id;
@@ -53,7 +53,10 @@ const fmGifts = (() => {
     if (g.tipo === "creditos") return n.toLocaleString("pt-BR") + " créditos";
     const nome = itemNome(g.tipo, g.item_id);
     const base = unico.has(g.tipo) ? nome : n.toLocaleString("pt-BR") + "x " + nome;
-    if (g.validade_dias) return base + " · " + g.validade_dias + " dia(s) após o primeiro uso · Não transferível";
+    if (g.validade_dias) {
+      const inicio = g.tipo === "arma" && g.item_id === "minigun_inf_dupla" ? " após receber na mochila" : " após o primeiro uso";
+      return base + " · " + g.validade_dias + " dia(s)" + inicio + " · Não transferível";
+    }
     return base + (comTroca.has(g.tipo) && g.transferivel === false ? " (Não transferível)" : "");
   }
 
@@ -176,6 +179,7 @@ const fmGifts = (() => {
   function apply(g) {
     if (g.validade_dias) {
       const marca = { presente: g.id, validadeDias: g.validade_dias, semTroca: true };
+      if (g.tipo === "arma" && g.item_id === "minigun_inf_dupla") marca.expiraEm = fmWorld.nowMs() + g.validade_dias * 86400000;
       if (g.tipo === "arma") player.pack.push(Object.assign(newAdminWeapon(g.item_id, g.id), marca));
       else if (g.tipo === "implante") player.bag.push(Object.assign(newImplant(g.item_id), marca));
       else if (g.tipo === "material") player.pack.push({ ...marca, kind: "mat", id: g.item_id, qty: 1 });
@@ -227,7 +231,9 @@ const fmGifts = (() => {
         .order("criado_em", { ascending: true }).limit(30);
       if (error) throw error;
       if (!Array.isArray(save.receivedGifts)) save.receivedGifts = [];
-      for (const g of data || []) {
+      for (const row of data || []) {
+        const g = row.tipo === "arma" && row.item_id === "minigun_inf_dupla_campanha"
+          ? { ...row, item_id:"minigun_inf_dupla" } : row;
         if (save.receivedGifts.includes(g.id)) { await acknowledge(g.id); continue; }
         if (!canReceive(g)) {
           if (!game.giftBagWarnAt || Date.now() - game.giftBagWarnAt > 30000) {

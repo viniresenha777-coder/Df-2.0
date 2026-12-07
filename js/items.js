@@ -384,6 +384,7 @@ function instName(inst) {
 }
 function canUse(d) { if (d.id === "minigun_inf_dupla") {
   const item = curInst();
+  if (item?.id === d.id && item.validadeDias && item.expiraEm && item.expiraEm <= fmWorld.nowMs()) return false;
   return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.presente && item.semTroca));
 } if (adm.noReq || d.fists) return true; return A("str") >= d.req[0] && A(d.cat) >= d.req[1] && (!d.minLevel || player.level >= d.minLevel); }
 function reqText(d) { if (d.id === "minigun_inf_dupla") return "Sem requisito de proficiência"; return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
