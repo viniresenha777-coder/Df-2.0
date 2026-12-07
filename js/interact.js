@@ -1183,6 +1183,7 @@ function travelTo(id) {
   if (collectionBlocksTeleport()) return;
   const cell = opCell(id);
   if (!save.outposts[id]) { toast("Você ainda não descobriu esse posto"); return; }
+  if (isSerralumeArea(cell) && !save.serralumeUnlocked) { toast("Libere Serralume pelo portão antes de viajar pelo rádio."); return; }
   if (game.inside && game.inside.outpost === id) { toast("Você já está aqui"); return; }
   const cost = travelCost(id);
   if (game.money < cost) { toast(`A viagem custa ${bankMoney(cost)} (dinheiro da mochila)`); return; }

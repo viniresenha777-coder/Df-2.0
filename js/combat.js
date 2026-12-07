@@ -715,6 +715,7 @@ function idleProps(x, y) {
 }
 function moveZ(z, ang, step) {
   const dx = Math.cos(ang) * step, dy = Math.sin(ang) * step;
+  if (serralumeSafePoint(z.x + dx, z.y + dy, z.r)) return;
   const min = player.r + z.r;
   let fraction = 1;
   if (Math.abs(player.x - z.x) <= min + Math.abs(dx) && Math.abs(player.y - z.y) <= min + Math.abs(dy)) {
@@ -1290,6 +1291,7 @@ function damageAfterVest(raw, acid = false, hazard = false) {
   return raw * (covered * armored + (1 - covered) * unarmored);
 }
 function damagePlayer(dmg, acid = false) {
+  if (serralumeSafePoint(player.x, player.y)) return;
   if (zombieTargetHidden() || adm.god || performance.now() < (player.defyUntil || 0)) return;
   // Teto por ataque evita morte instantânea mesmo na Zona Morta.
   const d = Math.min(damageAfterVest(dmg, acid), Math.max(6, player.maxHp * 0.28));

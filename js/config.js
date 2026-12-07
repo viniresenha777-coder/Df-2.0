@@ -90,7 +90,12 @@ const OUTPOSTS = [
   { id: 3, name: "Base 4 · Bastião",   cx: 18, cy: 6 },
   { id: 4, name: "Base 5 · Muralha",   cx: 20, cy: 17 },
   { id: 5, name: "Base 6 · Sentinela", cx: 23, cy: 21 },
-  { id: 6, name: "Base 7 · Setor Negro", cx: 26, cy: 14, layout: 1 }
+  { id: 6, name: "Base 7 · Setor Negro", cx: 26, cy: 14, layout: 1 },
+  { id: 7, name: "Posto da Vigília", cx: 36, cy: 3, serralume: true },
+  { id: 8, name: "Torre de Rádio", cx: 53, cy: 6, serralume: true },
+  { id: 9, name: "Oficina da Várzea", cx: 33, cy: 14, serralume: true },
+  { id: 10, name: "Laboratório do Dique", cx: 47, cy: 18, serralume: true },
+  { id: 11, name: "Forte da Pedreira", cx: 56, cy: 26, serralume: true }
 ];
 const LEGACY_OUTPOST_CODES = { 1: "I12", 2: "M19", 3: "P13" };
 // Faixas de dificuldade (cores do mapa): hp/dmg = multiplicadores dos zumbis · loot = chance de cada raridade

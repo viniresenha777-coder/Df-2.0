@@ -57,6 +57,7 @@ function drawProf() {
 // ---------- Infecção (desativada temporariamente, reversível por uma flag) ----------
 const INFECTION_ENABLED = false;
 function addInfection(z, mult) {
+  if (serralumeSafePoint(player.x, player.y)) return;
   if (zombieTargetHidden()) return;
   if (!INFECTION_ENABLED) { player.infect = 0; return; }
   if (adm.god) return;

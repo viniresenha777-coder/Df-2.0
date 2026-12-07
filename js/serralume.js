@@ -1,9 +1,7 @@
 const serralumeVoids = new Set(["21,0","7,2","8,2","1,4","20,5","23,10","19,14","20,14",
   "14,17","0,18","8,18","26,18","25,22","25,23","7,25","17,29"]);
-const serralumeBases = new Map([
-  ["6,3","Posto da Vigília"], ["23,6","Torre de Rádio"], ["3,14","Oficina da Várzea"],
-  ["17,18","Laboratório do Dique"], ["26,26","Forte da Pedreira"]
-]);
+const serralumeBases = new Map(OUTPOSTS.filter(base => base.serralume)
+  .map(base => [String(base.cx - 30) + "," + base.cy, base]));
 
 const serralumeTiers = [
   ["Cinza forte", "#656b6f"], ["Aço", "#385b70"], ["Azul petróleo", "#306f76"],
@@ -45,7 +43,7 @@ for (let y = 0; y < regionSize; y++) {
     const tier = firstTier + serralumeTier(x, y);
     const part = {...source, cx, cy: y, code, seed, tier, zone: tier * REGION_ROWS,
       layoutZone: source.zone, regionId: "serralume", expandedBlocks: true, name: "Serralume", w: null,
-      boss: null, op: null, layout: null, landmark: code === "BC20" ? "prisao" : source.landmark, visited: false, _savedLoot: null, _savedIn: null};
+      boss: null, op: serralumeBases.get(x + "," + y)?.id ?? null, layout: null, landmark: code === "BC20" ? "prisao" : source.landmark, visited: false, _savedLoot: null, _savedIn: null};
     serralumeParts.set(cx + "," + y, part);
   }
 }
@@ -207,6 +205,13 @@ nearbyAreaExit = function () {
   return world.cell.cx >= firstColumn && exit?.cell.cx < firstColumn ? null : exit;
 };
 
+function canTeleportInSerralume() {
+  return canUseAdmin() && save.name?.trim().toLowerCase() === "marcos adm";
+}
+function requestSerralumeTeleport(cell) {
+  if (!canTeleportInSerralume() || !isSerralumeArea(cell) || cell === world.cell) return;
+  game.mapAsk = {kind:"cell",cx:cell.cx,cy:cell.cy};
+}
 const originalDrawMap = drawMap;
 const originalMapKey = mapKey;
 drawMap = function () {
@@ -237,13 +242,17 @@ drawMap = function () {
       ctx.lineWidth = 2;
       ctx.strokeRect(px + 1, py + 1, step - 2, step - 2);
     }
-    regClick(px, py, step, step, () => { game.mapSel = {cx: cell.cx, cy: y}; });
+    regClick(px, py, step, step, () => {
+      game.mapSel = {cx: cell.cx, cy: y};
+      requestSerralumeTeleport(cell);
+    });
   }
   const selected = cellAt(game.mapSel?.cx, game.mapSel?.cy) || world.cell;
   const region = REGIONS[selected.tier];
   const side = left + 31 * step + 23;
   txt(selected.code + " · " + region.name, side, top + 31, 15, "#fff0c7", "left", true);
   if (selected.code === "AI1") txt("E · Entrada e saída de Serralume", side, top + 48, 12, "#ffdf99");
+  else if (selected.op != null) txt("⌂ " + OUTPOSTS[selected.op].name + " · Zona segura", side, top + 48, 12, "#a9db90", "left", true, W-side-15);
   else if (selected.serralumeBossArena) txt(selected.serralumeBossIds.length === 1 ? "☠ " + BOSSES[selected.serralumeBossIds[0]].name : "☠ Encontro dos quatro chefes", side, top + 48, 12, "#ff7465");
   else if (selected.landmark) txt(BTYPES[selected.landmark].name, side, top + 48, 12, "#fff0c7");
   for (const [index, [name, color]] of serralumeTiers.entries()) {
@@ -252,11 +261,17 @@ drawMap = function () {
     ctx.fillRect(side, y - 11, 12, 12);
     txt(name, side + 20, y, 12, "#e3d9b9", "left");
   }
-  txt("☠ Chefes · P Prisão · H Hospital · B Bunker", side, top + 270, 11, "#e3d9b9", "left");
+  txt("⌂ Base segura · ☠ Chefes · P Prisão · H Hospital · B Bunker", side, top + 270, 11, "#e3d9b9", "left");
   txt("N ou Esc fecha", side, top + 293, 12, "#e3d9b9", "left");
+  if (canTeleportInSerralume()) txt("Clique ou Enter para teletransportar", side, top + 314, 11, "#ffe08e", "left");
+  drawMapAsk();
 };
 mapKey = function (key) {
   if (world.cell.cx < firstColumn) return originalMapKey(key);
+  if (key === "enter") {
+    requestSerralumeTeleport(cellAt(game.mapSel?.cx, game.mapSel?.cy));
+    return;
+  }
   const offsets = {arrowup:[0,-1], w:[0,-1], arrowdown:[0,1], s:[0,1],
     arrowleft:[-1,0], a:[-1,0], arrowright:[1,0], d:[1,0]};
   if (!offsets[key]) return;
@@ -414,6 +429,9 @@ function serralumeReturnPoint() {
   const quarantine = world.buildings.find(b => b.quarantine);
   if (!quarantine) return null;
   const door = doorFront(quarantine);
+  for (const offset of [240, 224, 256, 208]) {
+    if (walkable(door.x, door.y + offset, 24)) return {x:door.x, y:door.y + offset};
+  }
   return {x:door.x, y:door.y + 94};
 }
 function nearSerralumeReturn() {

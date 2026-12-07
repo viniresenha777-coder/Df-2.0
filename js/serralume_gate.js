@@ -87,6 +87,7 @@ function serralumeCardSectors() {
   if (MAP.serralumeCardSectors?.seed !== seed) {
     const sectors = new Set();
     for (const base of OUTPOSTS) {
+      if (base.serralume) continue;
       const nearby = [];
       for (let dy = -SERRALUME_CARD_RADIUS; dy <= SERRALUME_CARD_RADIUS; dy++) {
         for (let dx = -SERRALUME_CARD_RADIUS; dx <= SERRALUME_CARD_RADIUS; dx++) {

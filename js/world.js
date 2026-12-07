@@ -561,6 +561,7 @@ function genOutpost(wd, blk, inner, op, R) {
   wd.outposts[op.id] = b;
   // cerca com portão virado para o sul
   const f = { x: inner.x + 22, y: inner.y + 22, w: inner.w - 44, h: inner.h - 44 }, t = 8, gate = 150, gx = bx + bw / 2;
+  if (op.serralume) wd.serralumeSafeYard = f;
   installBaseGuards(wd, op, f);
   fence(wd, f.x, f.y, f.w, t);
   fence(wd, f.x, f.y, t, f.h);
@@ -748,7 +749,13 @@ function bossAlive() { const c = world.cell; return !!c.boss; }
 const ZOMBIE_MULT = 1.3;   // +30% de zumbis nas áreas comuns.
 const SERRALUME_POPULATION_MULT = 1.7;
 const SERRALUME_SPAWN_DISTANCE = 420;
+function serralumeSafePoint(x, y, radius = 0) {
+  const yard = !game.inside && world?.serralumeSafeYard;
+  return !!yard && x + radius >= yard.x && x - radius <= yard.x + yard.w &&
+    y + radius >= yard.y && y - radius <= yard.y + yard.h;
+}
 function serralumeStreetSpawnClear(x, y, distance) {
+  if (serralumeSafePoint(x, y, 22)) return false;
   if (!isSerralumeArea(world?.cell) || game.inside) return true;
   if (Math.hypot(x-player.x,y-player.y) < distance) return false;
   return !fmSocial.inSector().some(peer => Math.hypot(x-peer.x,y-peer.y) < distance);
