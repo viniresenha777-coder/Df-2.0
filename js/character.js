@@ -312,7 +312,17 @@ function implantPresetTotals(preset) {
 // ---------- Atributos ----------
 function baseXpNeed(level) { return Math.round(200 + 100 * level + 0.6 * Math.pow(level, 2.5)); }
 // O desconto inicial diminui gradualmente até o nível 20.
+// Do nível 200 ao 250, a curva mantém a proporção original e soma 118.300.000 XP.
+const SERRALUME_XP_200_TO_250 = Object.freeze([
+  1775327, 1796848, 1818519, 1840356, 1862344, 1884495, 1906805, 1929272, 1951897, 1974686,
+  1997637, 2020746, 2044018, 2067448, 2091046, 2114802, 2138721, 2162807, 2187052, 2211465,
+  2236040, 2260778, 2285684, 2310754, 2335990, 2361395, 2386963, 2412703, 2438607, 2464678,
+  2490917, 2517324, 2543904, 2570646, 2597562, 2624650, 2651906, 2679330, 2706932, 2734701,
+  2762639, 2790753, 2819037, 2847497, 2876126, 2904932, 2933911, 2963063, 2992392, 3021895
+]);
+
 function xpNeed(level) {
+  if (Number.isInteger(level) && level >= 200 && level < 250) return SERRALUME_XP_200_TO_250[level - 200];
   const base = baseXpNeed(level);
   if (level >= 20) return base;
   let percent;
