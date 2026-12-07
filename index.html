@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="css/auth.css?v=20261128-manutencao">
   <!-- Rebuild GitHub Pages default address; no custom domain configured. -->
   <!-- Re-publicação da versão 2.2.2 em 2026-11-16: sem alteração de mecânicas ou saves. -->
-  <link rel="stylesheet" href="css/game-updates.css?v=1">
+  <link rel="stylesheet" href="css/game-updates.css?v=2">
 </head>
 <body>
   <section id="maintenance" class="fm-auth" hidden aria-labelledby="maintenance-title">
@@ -120,11 +120,12 @@
       <p role="status" id="passe-abates-confirmados">Consulte seus abates confirmados.</p>
       <a href="passe.html" target="_blank" rel="noopener noreferrer">Ver recompensas do Passe</a>
     </details>
-    <details id="game-updates" hidden>
-      <summary>Atualizações do jogo</summary>
-      <div id="game-updates-list"></div>
-    </details>
+    
   </main>
+  <aside id="game-updates" aria-labelledby="game-updates-title" hidden>
+    <h2 id="game-updates-title">Atualizações do jogo</h2>
+    <div id="game-updates-list"></div>
+  </aside>
   <template id="game-scripts">
     <script src="js/jogo.min.js?v=minigun-vulcao-gemeo-receita"></script>
   </template>
@@ -138,30 +139,31 @@
   const panel = document.getElementById("game-updates");
   const list = document.getElementById("game-updates-list");
   const canvas = document.getElementById("game");
-  if (!panel || !list || !canvas) return;
+  const game = canvas?.closest("main");
+  if (!panel || !list || !game) return;
 
+  let hasUpdates = false;
   function positionPanel() {
     const box = canvas.getBoundingClientRect();
-    if (!box.width) return;
-    const gap = document.documentElement.clientWidth - box.right;
+    panel.hidden = !hasUpdates || game.hidden || !box.width;
+    if (panel.hidden) return;
+
+    const { clientWidth, clientHeight } = document.documentElement;
     const top = Math.max(12, box.top);
-    const side = gap >= 250 && window.innerHeight - top >= 220;
-    if (side !== panel.hasAttribute("data-side")) {
-      panel.toggleAttribute("data-side", side);
-      panel.open = side;
-    }
-    if (!side) return;
-    panel.style.setProperty("--updates-left", box.right + 12 + "px");
-    panel.style.setProperty("--updates-top", top + "px");
-    panel.style.setProperty("--updates-width", Math.min(310, gap - 24) + "px");
-    panel.style.setProperty("--updates-max-height", Math.max(90, Math.min(box.height - 52, window.innerHeight - top - 62)) + "px");
+    const gap = clientWidth - box.right;
+    const side = gap >= 240 && clientHeight - top >= 170;
+    panel.toggleAttribute("data-compact", !side);
+    panel.style.setProperty("--updates-left", side ? box.right + 12 + "px" : "auto");
+    panel.style.setProperty("--updates-right", side ? "auto" : "10px");
+    panel.style.setProperty("--updates-top", (side ? top : Math.max(12, Math.min(top + 70, clientHeight - 180))) + "px");
+    panel.style.setProperty("--updates-width", (side ? Math.min(310, gap - 24) : Math.min(230, Math.max(145, clientWidth * .29), clientWidth - 20)) + "px");
+    const maxHeight = side ? Math.min(box.height - 52, clientHeight - top - 58, 560) : clientHeight * .32;
+    panel.style.setProperty("--updates-max-height", Math.max(75, maxHeight) + "px");
   }
 
-  const observer = new ResizeObserver(positionPanel);
-  observer.observe(canvas);
+  new ResizeObserver(positionPanel).observe(canvas);
+  new MutationObserver(positionPanel).observe(game, {attributes:true, attributeFilter:["hidden","style","class"]});
   window.addEventListener("resize", positionPanel);
-  window.addEventListener("scroll", positionPanel, { passive: true });
-
   fetch(new URL("dados/atualizacoes-jogo.json", document.baseURI))
     .then(response => {
       if (!response.ok) throw new Error("Atualizações indisponíveis");
@@ -169,20 +171,20 @@
     })
     .then(entries => {
       if (!entries.length) return;
-      const dateFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" });
+      const dateFormat = new Intl.DateTimeFormat("pt-BR", {timeZone:"UTC"});
       for (const entry of entries.slice().sort((a, b) => b.date.localeCompare(a.date))) {
         const card = document.createElement("article");
         const time = document.createElement("time");
         time.dateTime = entry.date;
         time.textContent = dateFormat.format(new Date(entry.date));
-        const title = document.createElement("h2");
+        const title = document.createElement("h3");
         title.textContent = entry.title;
         const body = document.createElement("p");
         body.textContent = entry.text;
         card.append(time, title, body);
         list.append(card);
       }
-      panel.hidden = false;
+      hasUpdates = true;
       positionPanel();
     })
     .catch(error => console.warn("Atualizações do jogo:", error.message));

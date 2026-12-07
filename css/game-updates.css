@@ -1,6 +1,11 @@
 #game-updates {
-  margin: .55rem auto;
-  width: min(100%, 32rem);
+  position: fixed;
+  z-index: 8;
+  top: var(--updates-top, 12px);
+  left: var(--updates-left, auto);
+  right: var(--updates-right, 12px);
+  width: var(--updates-width, min(250px, calc(100vw - 24px)));
+  box-sizing: border-box;
   color: #eee5cd;
   background: #10150f;
   border: 1px solid #76633f;
@@ -9,28 +14,16 @@
   text-align: left;
 }
 #game-updates[hidden] { display: none; }
-#game-updates[data-side] {
-  position: fixed;
-  z-index: 5;
-  inset: var(--updates-top) auto auto var(--updates-left);
-  width: var(--updates-width);
+#game-updates-title {
   margin: 0;
-}
-#game-updates > summary {
   padding: .75rem .85rem;
-  cursor: pointer;
   color: #ffda83;
-  font-weight: 700;
-}
-#game-updates > summary:focus-visible {
-  outline: 2px solid #ffda83;
-  outline-offset: 2px;
+  font-size: 1rem;
 }
 #game-updates-list {
   display: grid;
   gap: .6rem;
-  max-height: min(64vh, 35rem);
-  max-height: min(var(--updates-max-height, 64vh), 35rem);
+  max-height: var(--updates-max-height, 64vh);
   overflow: auto;
   overscroll-behavior: contain;
   padding: .15rem .65rem .65rem;
@@ -42,6 +35,9 @@
   border-radius: .35rem;
 }
 #game-updates-list time { color: #c5b693; font-size: .75rem; }
-#game-updates-list h2 { margin: .28rem 0 .4rem; color: #f8dda1; font-size: .98rem; }
+#game-updates-list h3 { margin: .28rem 0 .4rem; color: #f8dda1; font-size: .98rem; }
 #game-updates-list p { margin: 0; font-size: .9rem; line-height: 1.45; }
+#game-updates[data-compact] > h2 { padding: .45rem .55rem; font-size: .86rem; }
+#game-updates[data-compact] article { padding: .48rem; }
+#game-updates[data-compact] h3, #game-updates[data-compact] p { font-size: .8rem; }
 
