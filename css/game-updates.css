@@ -1,3 +1,7 @@
+main.wrap[data-updates-shift] {
+  position: relative;
+  left: calc(-1 * var(--game-updates-shift, 0px));
+}
 #game-updates {
   position: fixed;
   z-index: 8;

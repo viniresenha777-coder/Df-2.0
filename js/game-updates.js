@@ -5,13 +5,21 @@
   const game = canvas?.closest("main");
   if (!panel || !list || !game) return;
 
-  let hasUpdates = false;
+  let hasUpdates = false, gameShift = 0;
   function positionPanel() {
-    const box = canvas.getBoundingClientRect();
+    let box = canvas.getBoundingClientRect();
     panel.hidden = !hasUpdates || game.hidden || !box.width;
     if (panel.hidden) return;
 
     const { clientWidth, clientHeight } = document.documentElement;
+    const naturalLeft = box.left + gameShift;
+    const desiredShift = clientWidth >= 1100 ? Math.min(72, clientWidth * .035, Math.max(0, naturalLeft - 14)) : 0;
+    if (desiredShift !== gameShift) {
+      gameShift = desiredShift;
+      game.toggleAttribute("data-updates-shift", gameShift > 0);
+      game.style.setProperty("--game-updates-shift", gameShift + "px");
+      box = canvas.getBoundingClientRect();
+    }
     const top = Math.max(12, box.top);
     const gap = clientWidth - box.right;
     const side = gap >= 240 && clientHeight - top >= 170;
@@ -20,7 +28,7 @@
     panel.style.setProperty("--updates-right", side ? "auto" : "10px");
     panel.style.setProperty("--updates-top", (side ? top : Math.max(12, Math.min(top + 70, clientHeight - 180))) + "px");
     panel.style.setProperty("--updates-width", (side ? Math.min(310, gap - 24) : Math.min(230, Math.max(145, clientWidth * .29), clientWidth - 20)) + "px");
-    const maxHeight = side ? Math.min(box.height - 52, clientHeight - top - 58, 560) : clientHeight * .32;
+    const maxHeight = side ? clientHeight - top - 66 : clientHeight * .32;
     panel.style.setProperty("--updates-max-height", Math.max(75, maxHeight) + "px");
   }
 
@@ -34,12 +42,12 @@
     })
     .then(entries => {
       if (!entries.length) return;
-      const dateFormat = new Intl.DateTimeFormat("pt-BR", {timeZone:"UTC"});
-      for (const entry of entries.slice().sort((a, b) => b.date.localeCompare(a.date))) {
+      const dateFormat = new Intl.DateTimeFormat("pt-BR", {dateStyle:"short",timeStyle:"short",timeZone:"America/Sao_Paulo"});
+      for (const entry of entries.slice().sort((a, b) => Date.parse(a.publishedAt) - Date.parse(b.publishedAt))) {
         const card = document.createElement("article");
         const time = document.createElement("time");
-        time.dateTime = entry.date;
-        time.textContent = dateFormat.format(new Date(entry.date));
+        time.dateTime = entry.publishedAt;
+        time.textContent = dateFormat.format(new Date(entry.publishedAt));
         const title = document.createElement("h3");
         title.textContent = entry.title;
         const body = document.createElement("p");

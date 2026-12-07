@@ -1,8 +1,13 @@
 [
   {
-    "date": "2026-12-07",
     "title": "Nova troca na Oficina",
-    "text": "Agora é possível usar a Minigun Infernal original permanente para fabricar a Minigun Vulcão Gêmeo. Confira na Oficina."
+    "text": "Agora é possível usar a Minigun Infernal original permanente para fabricar a Minigun Vulcão Gêmeo. Confira na Oficina.",
+    "publishedAt": "2026-12-07T21:09:38Z"
+  },
+  {
+    "publishedAt": "2026-12-07T21:16:43.742Z",
+    "title": "Histórico de atualizações",
+    "text": "As novidades aparecem em sequência, com data e hora. O painel tem mais espaço para mostrar as próximas atualizações."
   }
 ]
 
