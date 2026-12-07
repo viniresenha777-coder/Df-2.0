@@ -238,8 +238,8 @@ drawMap = function () {
     if (icon) txt(icon, px + step / 2, py + step - 3, 10, "#fff3c9", "center", true);
     if (cell.serralumeBossArena) drawMapBossIcon(px + step / 2, py + step / 2, Math.max(.52, step / 30), px);
     if (cell.code === activeSerralumeMissionSector) {
-      ctx.strokeStyle = "#ffd05c";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = "#ffe477";
+      ctx.lineWidth = 3;
       ctx.strokeRect(px + 1, py + 1, step - 2, step - 2);
     }
     regClick(px, py, step, step, () => {
@@ -1129,16 +1129,19 @@ function installSerralumeConvoy(campaignProgress) {
   function objective(mission) {
     if (!isHere(mission) || game.inside) return null;
     const houses = world.buildings.filter(building => building.door);
-    // Capítulo 4, missão 1: o registro fica na portaria da prisão de BC20,
-    // nunca na porta aleatória de uma casa vizinha.
-    if (mission.chapter === 3 && mission.point === 0) {
-      const prison = houses.find(building => building.type === "prisao" && building.landmark);
-      return prison ? doorFront(prison) : null;
-    }
     if (!houses.length) return null;
     const site = mission.chapter === 0 && mission.point === 0 ? houses.find(b => b.quarantine) : null;
-    const house = site || houses[Math.min(houses.length - 1, mission.point)];
-    return doorFront(house);
+    const prison = mission.chapter === 3 && mission.point === 0 ? houses.find(b => b.type === "prisao") : null;
+    const house = site || prison || houses[Math.min(houses.length - 1, mission.point)];
+    const door = doorFront(house);
+    if (prison) {
+      const direction = prison.facing === "up" ? -1 : 1;
+      for (const distance of [68, 56, 44]) {
+        const y = door.y + direction * distance;
+        if (walkable(door.x, y, player.r + 4)) return {x:door.x,y};
+      }
+    }
+    return door;
   }
   function updateHud() {
     hud.hidden = !inRegion() || !!game.menu;
@@ -1156,7 +1159,7 @@ function installSerralumeConvoy(campaignProgress) {
     let action = "";
     if (hint) {
       action = mission.event === "inspect"
-        ? (target ? " · AJUDA: siga a seta amarela até o marcador e pressione E."
+        ? (target ? " · AJUDA: procure o círculo dourado no chão e pressione E."
           : " · AJUDA: procure a entrada de um prédio no setor e pressione E no marcador.")
         : mission.event === "kill" ? " · AJUDA: elimine infectados neste setor."
         : " · AJUDA: vasculhe os locais deste setor.";
@@ -1192,55 +1195,41 @@ function installSerralumeConvoy(campaignProgress) {
   drawSerralumeGate = function () {
     drawBeforeMission();
     const mission = missions[state.index];
-    if (mission?.event !== "inspect") return;
-    const target = objective(mission);
-    if (!target) return;
-    // Após dois minutos sem avançar, a seta acompanha o jogador mesmo quando
-    // a porta do objetivo está fora da câmera.
-    if (missionHintActive(mission) && !game.inside && player) {
-      const dx = target.x - player.x, dy = target.y - player.y;
-      const distance = Math.hypot(dx, dy);
-      if (distance > 42) {
-        const angle = Math.atan2(dy, dx);
-        const x = player.x + Math.cos(angle) * 54;
-        const y = player.y + Math.sin(angle) * 54 - 12;
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(angle);
-        ctx.fillStyle = "#ffe35a";
-        ctx.strokeStyle = "#332600";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(18, 0);
-        ctx.lineTo(-11, -10);
-        ctx.lineTo(-5, 0);
-        ctx.lineTo(-11, 10);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        ctx.restore();
-        txt("OBJETIVO", x, y - 23, 12, "#ffe35a", "center", true);
-      }
+    if (!isHere(mission) || game.inside) return;
+    let target = mission.event === "inspect" ? objective(mission) : null;
+    if (mission.event !== "inspect") {
+      const points = mission.event === "kill" ? zombies.filter(z => z.hp > 0 && !z.dead && !z.boss) :
+        world.lootList.filter(spot => spot.table && !spot.opened && spot.searchable !== false && !SAFE_KINDS.includes(spot.kind))
+          .map(spot => ({x:spot.x + spot.w / 2, y:spot.y + spot.h / 2}));
+      target = points.reduce((nearest,point) => !nearest ||
+        Math.hypot(point.x-player.x,point.y-player.y) < Math.hypot(nearest.x-player.x,nearest.y-player.y) ? point : nearest, null);
     }
-    if (!inView(target.x-30,target.y-30,60,60)) return;
-    const pulse = reducedMissionMotion.matches ? .82 : .75 + Math.sin(game.time / 230) * .18;
+    if (!target || !inView(target.x-53,target.y-35,106,70)) return;
+    const pulse = reducedMissionMotion.matches ? .9 : .86 + Math.sin(game.time / 300) * .12;
     ctx.save();
-    ctx.strokeStyle = "#ffd45a";
+    ctx.strokeStyle = "#ffe173";
+    ctx.fillStyle = "rgba(249,176,49,.25)";
+    ctx.lineWidth = 5;
     ctx.shadowColor = "#ffb841";
-    ctx.shadowBlur = 12;
+    ctx.shadowBlur = 19;
     ctx.globalAlpha = pulse;
-    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(target.x, target.y + 6, 23, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(target.x, target.y + 6, 40, 21, 0, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
-    txt("◆ MISSÃO", target.x, target.y - 17, 12, "#ffe59b", "center", true);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    const close = mission.event === "inspect" && Math.hypot(player.x-target.x,player.y-target.y) <= 42;
+    txt(close ? "E · INVESTIGAR" : "MISSÃO", target.x, target.y - 24, 15, "#fff2b3", "center", true);
     ctx.restore();
   };
   const priorInteract = interact;
   interact = function () {
     const mission = missions[state.index];
     const target = inRegion() && mission?.event === "inspect" && objective(mission);
-    if (target && !game.menu && !game.found && Math.hypot(player.x-target.x, player.y-target.y) <= 42) {
+    const nearby = target && mission.chapter === 3 && mission.point === 0 ? nearSpot() : null;
+    const atPrisonDoor = nearby?.kind === "door" && nearby.house?.type === "prisao";
+    if (target && !game.menu && !game.found && (atPrisonDoor || Math.hypot(player.x-target.x, player.y-target.y) <= 42)) {
       record("inspect");
       return;
     }
