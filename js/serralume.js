@@ -1110,6 +1110,22 @@ function installSerralumeConvoy(campaignProgress) {
   document.body.append(hud);
   const inRegion = () => world?.cell?.cx >= firstColumn;
   const isHere = mission => mission && world.cell.cx === mission.at[0] && world.cell.cy === mission.at[1];
+  // Ajuda somente visual: não altera o progresso nem os saves da campanha.
+  const MISSION_HINT_DELAY_MS = 120000;
+  let hintEnteredAt = null;
+  let hintMissionIndex = -1;
+  function missionHintActive(mission) {
+    if (!mission || !isHere(mission)) {
+      hintEnteredAt = null;
+      hintMissionIndex = state.index;
+      return false;
+    }
+    if (hintMissionIndex !== state.index || hintEnteredAt === null) {
+      hintMissionIndex = state.index;
+      hintEnteredAt = Date.now();
+    }
+    return Date.now() - hintEnteredAt >= MISSION_HINT_DELAY_MS;
+  }
   function objective(mission) {
     if (!isHere(mission) || game.inside) return null;
     const houses = world.buildings.filter(building => building.door);
@@ -1129,9 +1145,17 @@ function installSerralumeConvoy(campaignProgress) {
       return;
     }
     const sector = cellCode(...mission.at);
+    const hint = missionHintActive(mission);
     const target = mission.event === "inspect" && objective(mission);
     let action = "";
-    if (target) {
+    if (hint) {
+      action = mission.event === "inspect"
+        ? (target ? " · AJUDA: siga a seta amarela até o marcador e pressione E."
+          : " · AJUDA: procure a entrada de um prédio no setor e pressione E no marcador.")
+        : mission.event === "kill" ? " · AJUDA: elimine infectados neste setor."
+        : " · AJUDA: vasculhe os locais deste setor.";
+    }
+    if (target && !hint) {
       const dx = target.x - player.x, dy = target.y - player.y;
       if (Math.hypot(dx, dy) <= 42) action = " · E para investigar";
       else action = " · " + [Math.abs(dx) > 26 && (dx > 0 ? "leste" : "oeste"),
@@ -1146,6 +1170,8 @@ function installSerralumeConvoy(campaignProgress) {
     if (next === state) return;
     if (next.index !== state.index) toast("Missão concluída: " + missions[state.index].title);
     state = next;
+    hintEnteredAt = null;
+    hintMissionIndex = state.index;
     if (accountCheckpoint) {
       save.stats ||= {};
       save.stats.serralumeMission = state.index;
@@ -1162,7 +1188,35 @@ function installSerralumeConvoy(campaignProgress) {
     const mission = missions[state.index];
     if (mission?.event !== "inspect") return;
     const target = objective(mission);
-    if (!target || !inView(target.x-30,target.y-30,60,60)) return;
+    if (!target) return;
+    // Após dois minutos sem avançar, a seta acompanha o jogador mesmo quando
+    // a porta do objetivo está fora da câmera.
+    if (missionHintActive(mission) && !game.inside && player) {
+      const dx = target.x - player.x, dy = target.y - player.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > 42) {
+        const angle = Math.atan2(dy, dx);
+        const x = player.x + Math.cos(angle) * 54;
+        const y = player.y + Math.sin(angle) * 54 - 12;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.fillStyle = "#ffe35a";
+        ctx.strokeStyle = "#332600";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(18, 0);
+        ctx.lineTo(-11, -10);
+        ctx.lineTo(-5, 0);
+        ctx.lineTo(-11, 10);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        txt("OBJETIVO", x, y - 23, 12, "#ffe35a", "center", true);
+      }
+    }
+    if (!inView(target.x-30,target.y-30,60,60)) return;
     const pulse = reducedMissionMotion.matches ? .82 : .75 + Math.sin(game.time / 230) * .18;
     ctx.save();
     ctx.strokeStyle = "#ffd45a";
