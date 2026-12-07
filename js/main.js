@@ -270,14 +270,16 @@ function firePreviewMinigunGrenade() {
   if (!canUse(curW())) { toast("Arma indisponível para esta conta"); return; }
   const now = performance.now();
   if (now < previewGrenadeNext) return;
-  if (!(player.reserve.granada > 0)) { toast("Sem granadas na mochila"); return; }
+  const weapon = curInst();
+  const infinite = hasInfiniteVulcaoGrenades(weapon);
+  if (!infinite && !(player.reserve.granada > 0)) { toast("Sem granadas na mochila"); return; }
   const launcher = WDEF.lancador;
   const angle = player.gunAngle ?? player.angle;
   const barrel = muzzlePoint(undefined, true);
   if (!barrel) return;
   const origin = wallShotOrigin(chestPoint(), barrel, angle);
   previewGrenadeNext = now + launcher.delay / VULCAO_GRENADE_RATE;
-  spendAmmo("granada", 1);
+  if (!infinite) spendAmmo("granada", 1);
   if (origin.blocked) {
     blockedMuzzleImpact(origin);
   } else {
@@ -287,7 +289,7 @@ function firePreviewMinigunGrenade() {
     const arcLanding = {fromX:origin.x, fromY:origin.y, toX, toY};
     bullets.push({x:origin.x,y:origin.y,px:origin.x,py:origin.y,barrel,
       vx:0,vy:0,life:duration,max:duration,dmg:vulcaoGrenadeDamage(curInst())*dmgMult(launcher),hit:[],
-      explode:launcher.explode,grenade:true,fx:launcher,arcLanding});
+      explode:launcher.explode,grenade:true,fx:launcher,arcLanding,vulcaoWeapon:weapon});
   }
   sfx.shot(launcher);
   weaponNoise(launcher, player.x, player.y, player.fx.silence);
@@ -301,7 +303,7 @@ canvas.addEventListener("mousedown", (e) => {
     mouse.y = (e.clientY - bounds.top) * H / bounds.height;
     updateWeaponAim();
     firePreviewMinigunGrenade();
-    if (canUse(curW()) && player.reserve.granada > 0) previewGrenadeHeld = curInst();
+    if (canUse(curW()) && (hasInfiniteVulcaoGrenades(curInst()) || player.reserve.granada > 0)) previewGrenadeHeld = curInst();
     return;
   }
   if (e.button !== 0 || game.trans || game.updateSaving) return;
@@ -532,7 +534,7 @@ function update(dt) {
   }
   // minigun de munição infinita: gira para acelerar (sem superaquecer)
   if (previewGrenadeHeld) {
-    if (previewGrenadeHeld !== inst || !player.reserve.granada || !canUse(w)) previewGrenadeHeld = null;
+    if (previewGrenadeHeld !== inst || (!hasInfiniteVulcaoGrenades(inst) && !player.reserve.granada) || !canUse(w)) previewGrenadeHeld = null;
     else firePreviewMinigunGrenade();
   }
   const firingInf = (w.infinite || w.spinup) && mouse.down && player.reloading === 0;

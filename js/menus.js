@@ -530,12 +530,14 @@ function buyShopWeapon(id) {
 function buyCreditWeapon(id) {
   const d = WDEF[id];
   if (!d || !d.credits) return;
+  if (id === "minigun_inf_dupla" && !fmCloud.isActive()) { toast("Entre na sua conta para comprar a Vulcão Gêmeo."); return; }
   if (!atBase()) { toast("Use a Loja de Créditos na base."); return; }
   if (save.credits < d.credits) { toast(`Precisa de ${d.credits.toLocaleString("pt-BR")} créditos (compre em $ Compre Créditos)`); return; }
   if (player.slots.indexOf(null) < 0 && packUsed() >= packCapacity()) { toast("Mochila cheia"); return; }
   save.credits -= d.credits;
   const weapon = newInst(id);
-  if (id === "minigun_inf") weapon.creditShopOrigin = true;
+  if (id === "minigun_inf" || id === "minigun_inf_dupla") weapon.creditShopOrigin = true;
+  if (id === "minigun_inf_dupla") weapon.semTroca = true;
   addWeapon(weapon); registerWeapon(id);
   persist(); checkpoint("compra de arma por créditos"); sfx.level();
   game.banner = { text: `${d.name} comprada!`, sub: "Abra a mochila (B) para equipar", t: 2600, gold: true };
@@ -1126,7 +1128,9 @@ function drawCreditShopCatalog(section) {
   txt(selected.title, 631, 282, 18, selectedRarity?.color || "#f5e7d5", "left", true, 282);
   if (selected.kind === "weapon") {
     if (!drawVingadorMenuArt(selected.item, 774, 326, 220)) creditShopArt(selected, 774, 326, 1.15);
-    weaponInfoRows(selected.item).forEach(([label, value], i) => {
+    const shopWeapon = selected.item.id === "minigun_inf_dupla"
+      ? { ...newInst(selected.item.id), creditShopOrigin: true } : undefined;
+    weaponInfoRows(selected.item, shopWeapon).forEach(([label, value], i) => {
       const y = 365 + 13 * i;
       txt(label, 631, y, 11, "#c4b5a4");
       txt(value, 913, y, 11, "#f5e7d5", "right", true);

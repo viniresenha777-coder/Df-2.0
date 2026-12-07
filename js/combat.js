@@ -313,21 +313,23 @@ function finishReload() {
   const take = Math.min(w.mag - it.ammo, player.reserve[w.ammo]);
   it.ammo += take; spendAmmo(w.ammo, take);
 }
-function explosionEffect(x, y, r) {
+function explosionEffect(x, y, r, grenadeMark = false) {
   for (let i = 0; i < 22; i++) { const a = Math.random() * 6.283, s = rand(1, 6); game.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(250, 550), max: 550, color: pick(["#ffd96a", "#ff8a3a", "#e05a2a", "#8fb3ff"]), size: rand(2, 4.5), fr: 0.85 }); }
   game.flashes.push({ x, y, r: r * 2.2, t: 220 });
-  embers(x, y, 14); scorch(x, y, r * 0.55);
+  embers(x, y, 14); scorch(x, y, r * 0.55, grenadeMark);
   game.shake = Math.min(14, game.shake + 6);
   // Explosão espacial do pacote Military_Free; fallback ao som original.
   if (!fmPlaySample("explosion", {x,y,volume:.90})) sfx.shot({cat:"shotguns"});
 }
-function explode(x, y, r, dmg, showDamage = false) {
+function explode(x, y, r, dmg, showDamage = false, vulcaoWeapon = null) {
   for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) {
     const angle = Math.atan2(z.y - y, z.x - x);
+    const wasAlive = !z.dead;
     hurt(z, dmg, angle, !showDamage, null, isBossXpTarget(z) ? { x: Math.cos(angle) * 30, y: Math.sin(angle) * 30 } : null);
+    if (wasAlive && z.dead && !z.friendly && holidayEnemyActive(z)) recordVulcaoGrenadeKill(vulcaoWeapon);
   }
   if (!game.inside) for (const o of world.obs.query(x - r, y - r, x + r, y + r)) if (o.kind === "car") carHit(o, dmg * 2);
-  explosionEffect(x, y, r);
+  explosionEffect(x, y, r, true);
   makeNoise(x, y, NOISE_R, 1);
 }
 const ABOMINATION_BLAST_RADIUS = 115, ABOMINATION_WINDUP_MS = 500;
@@ -1315,7 +1317,7 @@ function updateBullets(dt, k) {
       const progress = 1 - b.life / b.max;
       b.x = arc.fromX + (arc.toX - arc.fromX) * progress;
       b.y = arc.fromY + (arc.toY - arc.fromY) * progress;
-      if (b.life === 0) explode(arc.toX, arc.toY, b.explode, b.dmg, true);
+      if (b.life === 0) explode(arc.toX, arc.toY, b.explode, b.dmg, true, b.vulcaoWeapon);
       continue;
     }
     if (b.ghost) { ghostBullet(b, list, dt, k); continue; }     // tiro de outro jogador: só o visual
@@ -1759,10 +1761,14 @@ function addBlood(x, y, r) {
   if (list.length > 280) list.shift();
 }
 // marca de queimado no chão
-function scorch(x, y, r) {
+function scorch(x, y, r, grenadeMark = false) {
   const list = game.inside ? game.inside.decals : world.blood, pts = [];
   for (let i = 0; i < 6; i++) pts.push([rand(-r, r) * 0.5, rand(-r, r) * 0.5, r * rand(0.35, 0.7)]);
-  list.push({ x, y, r, a: 0.45, pts, c: "18,16,14" });
+  if (grenadeMark) {
+    const marks = list.filter(mark => mark.grenadeMark);
+    if (marks.length >= 4) list.splice(list.indexOf(marks[0]), 1);
+  }
+  list.push({ x, y, r, a: 0.45, pts, c: "18,16,14", grenadeMark });
   if (list.length > 280) list.shift();
 }
 function sparks(x, y) {

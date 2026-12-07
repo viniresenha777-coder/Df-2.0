@@ -110,7 +110,7 @@ const WLIST = [
   { id: "espadaserra", name: "Espada-Serra", short: "Esp.-Serra", cat: "melee", look: "chainsaw", dmg: 50, delay: 116.67, range: 70, arc: 0.8, price: 0, req: [60, 120], len: 40, color: "#a33b32", bleed: 0.6, sound: [0.6, 0.8] },
   { id: "espadafogo", name: "Espada Flamejante", short: "Esp. Fogo", cat: "melee", look: "sword", dmg: 280, delay: 666.67, range: 82, arc: 1.05, price: 0, req: [70, 120], len: 42, color: "#ff8a3a", burn: 40 },
   // munição infinita, mas superaquece: segure o tiro com cuidado
-  { id: "minigun_inf", rarity: SUPREME_RARITY, name: "Minigun Infernal", short: "Infernal", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "", price: 0, credits: 10000, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, infinite: true, bossArmorPenetration: .15, noCrit: true, spread: 0.2, sound: [1, 1] },
+  { id: "minigun_inf", rarity: SUPREME_RARITY, name: "Minigun Infernal", short: "Infernal", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "", price: 0, credits: 7000, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, infinite: true, bossArmorPenetration: .15, noCrit: true, spread: 0.2, sound: [1, 1] },
   // Variante fabricável: mesma arma, carregador finito e recarga com munição de reserva.
   { id: "minigun_inf_oficina", name: "Minigun Infernal (Oficina)", short: "Infernal Of.", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "5.56", price: 0, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, spinup: true, bossArmorPenetration: .05, noCrit: true, spread: 0.2, sound: [1, 1] },
   // ---------- Evento de Natal (dano Cryo: deixa o zumbi mais lento e atacando mais devagar) ----------
@@ -168,7 +168,7 @@ WLIST.push({
 WLIST.push({
   ...WLIST.find(weapon => weapon.id === "minigun_inf"),
   id:"minigun_inf_dupla", name:"Minigun Vulcão Gêmeo", short:"Vulcão Gêmeo",
-  noLoot:true, adminExclusive:true, price:0, credits:0, req:[0,0], minLevel:0
+  noLoot:true, adminExclusive:true, price:0, credits:10000, req:[0,0], minLevel:0
 });
 W_RAR.minigun_inf_dupla = W_RAR.minigun_inf;
 W_SPR.minigun_inf_dupla = W_SPR.minigun_inf;
@@ -342,8 +342,25 @@ function infiniteReserve(d, inst) { return d.infinite || (d.id === "empaladora_r
 function isTemporaryVulcao(item) {
   return item?.id === "minigun_inf_dupla" && Boolean(item.presente && item.semTroca && item.validadeDias > 0);
 }
+function usesBoostedVulcaoDamage(item) {
+  return isTemporaryVulcao(item) || (item?.id === "minigun_inf_dupla" && item.creditShopOrigin === true);
+}
+const VULCAO_GRENADE_MASTERY = 20000;
+function vulcaoGrenadeKills(item) {
+  return item?.id === "minigun_inf_dupla" && item.creditShopOrigin === true && !item.validadeDias
+    ? clamp(Math.floor(Number(item.vulcaoGrenadeKills) || 0), 0, VULCAO_GRENADE_MASTERY) : 0;
+}
+function hasInfiniteVulcaoGrenades(item) {
+  return vulcaoGrenadeKills(item) === VULCAO_GRENADE_MASTERY;
+}
+function recordVulcaoGrenadeKill(item) {
+  if (item?.id !== "minigun_inf_dupla" || item.creditShopOrigin !== true || item.validadeDias || hasInfiniteVulcaoGrenades(item)) return;
+  item.vulcaoGrenadeKills = vulcaoGrenadeKills(item) + 1;
+  if (hasInfiniteVulcaoGrenades(item)) toast("Maestria concluída · Granadas infinitas");
+  checkpoint("maestria do lança-granadas Vulcão Gêmeo");
+}
 function vulcaoGrenadeDamage(item) {
-  return WDEF.lancador.dmg * (isTemporaryVulcao(item) ? 1.10 : 1);
+  return WDEF.lancador.dmg * (usesBoostedVulcaoDamage(item) ? 1.10 : 1);
 }
 function wStat(inst) {
   const d = WDEF[inst ? inst.id : "punhos"], u = inst ? inst.up : { acc: 0, dmg: 0, rel: 0 };
@@ -353,7 +370,7 @@ function wStat(inst) {
       reload: Math.max(d.reloadMin, d.reload * (1 - .035 * up.rel)), delay: d.delay, range: 0 };
   }
   return {
-    dmg: d.dmg * (1 + 0.06 * u.dmg) * (isTemporaryVulcao(inst) ? 1.25 : 1),
+    dmg: d.dmg * (1 + 0.06 * u.dmg) * (usesBoostedVulcaoDamage(inst) ? 1.25 : 1),
     spread: (d.spread || 0.03) * (1 - 0.09 * u.acc),
     // Rifles: recarga 15% mais lenta, mantendo upgrades e atributos ativos.
     reload: (d.reload || 0) * (1 - 0.06 * u.rel) * (d.cat === "rifles" && !d.thunder && !d.vindicator ? 1.15 : 1),
@@ -393,7 +410,7 @@ function instName(inst) {
 function canUse(d) { if (d.id === "minigun_inf_dupla") {
   const item = curInst();
   if (item?.id === d.id && item.validadeDias && item.expiraEm && item.expiraEm <= fmWorld.nowMs()) return false;
-  return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.semTroca && (item.presente || item.workshopVulcao === true)));
+  return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.semTroca && (item.presente || item.workshopVulcao === true || item.creditShopOrigin === true)));
 } if (adm.noReq || d.fists) return true; return A("str") >= d.req[0] && A(d.cat) >= d.req[1] && (!d.minLevel || player.level >= d.minLevel); }
 function reqText(d) { if (d.id === "minigun_inf_dupla") return "Sem requisito de proficiência"; return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
 function dmgMult(d) {

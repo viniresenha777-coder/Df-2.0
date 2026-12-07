@@ -63,11 +63,13 @@ function weaponInfoRows(d, inst) {
     const launcher = WDEF.lancador, explosiveRate = 1000 * VULCAO_GRENADE_RATE / launcher.delay;
     const explosiveDamage = vulcaoGrenadeDamage(item);
     const combinedDps = damage * projectiles * attacks + explosiveDamage * explosiveRate;
-    const rows = [["Categoria", weaponCategoryLabel(d)], ["Munição", weaponAmmoName(d)],
+    const rows = [["Categoria", weaponCategoryLabel(d)], ["Munição", hasInfiniteVulcaoGrenades(item) ? "Munição e granadas infinitas" : weaponAmmoName(d)],
       ["Dano", `${format(damage)} × ${projectiles}; Explosivo ${format(explosiveDamage)}`],
       ["Ataques/s", `${format(attacks)}; Explosivo ${format(explosiveRate)}`],
       ["DPS teórico", format(combinedDps)], ["Carregador", `${format(d.mag)}; Explosivo 1`],
       ["Recarga", `${format(reload / 1000)} s`], ...bossPierce, ["Ferro-Velho", "Venda indisponível"]];
+    if (item.creditShopOrigin === true && !item.validadeDias)
+      rows.push(["Maestria de granadas", hasInfiniteVulcaoGrenades(item) ? "Concluída" : format(vulcaoGrenadeKills(item)) + "/20.000 abates"]);
     if (item.validadeDias && item.expiraEm) {
       const seconds = Math.max(0, Math.ceil((item.expiraEm - fmWorld.nowMs()) / 1000));
       const countdown = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
