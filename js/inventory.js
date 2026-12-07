@@ -61,9 +61,10 @@ function weaponInfoRows(d, inst) {
   const unavailable = !weaponSellable(item);
   if (d.id === "minigun_inf_dupla") {
     const launcher = WDEF.lancador, explosiveRate = 1000 * VULCAO_GRENADE_RATE / launcher.delay;
-    const combinedDps = damage * projectiles * attacks + launcher.dmg * explosiveRate;
+    const explosiveDamage = vulcaoGrenadeDamage(item);
+    const combinedDps = damage * projectiles * attacks + explosiveDamage * explosiveRate;
     const rows = [["Categoria", weaponCategoryLabel(d)], ["Munição", weaponAmmoName(d)],
-      ["Dano", `${format(damage)} × ${projectiles}; Explosivo ${format(launcher.dmg)}`],
+      ["Dano", `${format(damage)} × ${projectiles}; Explosivo ${format(explosiveDamage)}`],
       ["Ataques/s", `${format(attacks)}; Explosivo ${format(explosiveRate)}`],
       ["DPS teórico", format(combinedDps)], ["Carregador", `${format(d.mag)}; Explosivo 1`],
       ["Recarga", `${format(reload / 1000)} s`], ...bossPierce, ["Ferro-Velho", "Venda indisponível"]];

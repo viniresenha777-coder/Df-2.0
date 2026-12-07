@@ -339,6 +339,12 @@ function passWeaponUp(d, kills) {
   return { acc, dmg, rel };
 }
 function infiniteReserve(d, inst) { return d.infinite || (d.id === "empaladora_rr10" && inst?.passKills >= d.mastery); }
+function isTemporaryVulcao(item) {
+  return item?.id === "minigun_inf_dupla" && Boolean(item.presente && item.semTroca && item.validadeDias > 0);
+}
+function vulcaoGrenadeDamage(item) {
+  return WDEF.lancador.dmg * (isTemporaryVulcao(item) ? 1.10 : 1);
+}
 function wStat(inst) {
   const d = WDEF[inst ? inst.id : "punhos"], u = inst ? inst.up : { acc: 0, dmg: 0, rel: 0 };
   if (d.passOnly) {
@@ -347,7 +353,7 @@ function wStat(inst) {
       reload: Math.max(d.reloadMin, d.reload * (1 - .035 * up.rel)), delay: d.delay, range: 0 };
   }
   return {
-    dmg: d.dmg * (1 + 0.06 * u.dmg),
+    dmg: d.dmg * (1 + 0.06 * u.dmg) * (isTemporaryVulcao(inst) ? 1.25 : 1),
     spread: (d.spread || 0.03) * (1 - 0.09 * u.acc),
     // Rifles: recarga 15% mais lenta, mantendo upgrades e atributos ativos.
     reload: (d.reload || 0) * (1 - 0.06 * u.rel) * (d.cat === "rifles" && !d.thunder && !d.vindicator ? 1.15 : 1),

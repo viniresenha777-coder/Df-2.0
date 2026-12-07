@@ -286,7 +286,7 @@ function firePreviewMinigunGrenade() {
     const duration = clamp(140 + distance * 1.0, 150, 750);
     const arcLanding = {fromX:origin.x, fromY:origin.y, toX, toY};
     bullets.push({x:origin.x,y:origin.y,px:origin.x,py:origin.y,barrel,
-      vx:0,vy:0,life:duration,max:duration,dmg:launcher.dmg*dmgMult(launcher),hit:[],
+      vx:0,vy:0,life:duration,max:duration,dmg:vulcaoGrenadeDamage(curInst())*dmgMult(launcher),hit:[],
       explode:launcher.explode,grenade:true,fx:launcher,arcLanding});
   }
   sfx.shot(launcher);
@@ -338,8 +338,9 @@ canvas.addEventListener("mousedown", (e) => {
   }
 });
 window.addEventListener("mouseup", (e) => {
+  if (e.button !== 0) return;
   mouse.down = false;
-  if (e.button === 0) resetBrasaBurst();
+  resetBrasaBurst();
   game.settingsDrag = null;
   portraitMouseUp();
   if (INV.drag) { if (game.menu === "pack") invMouseUp(mouse.x, mouse.y); else INV.drag = null; }
