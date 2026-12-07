@@ -88,6 +88,7 @@ drawMap = function () {
   const region = REGIONS[selected.tier];
   const side = left + 31 * step + 23;
   txt(selected.code + " · " + region.name, side, top + 31, 15, "#fff0c7", "left", true);
+  if (selected.code === "AI1") txt("E · Entrada e saída de Serralume", side, top + 48, 12, "#ffdf99");
   for (const [index, [name, color]] of serralumeTiers.entries()) {
     const y = top + 58 + index * 22;
     ctx.fillStyle = color;
@@ -250,29 +251,61 @@ nearbyAreaExit = function () {
   return exit;
 };
 const beforeGateDraw = drawSerralumeGate;
+function serralumeReturnPoint() {
+  if (game.inside || world.cell !== serralumeEntry) return null;
+  const quarantine = world.buildings.find(b => b.quarantine);
+  if (!quarantine) return null;
+  const door = doorFront(quarantine);
+  return {x:door.x, y:door.y + 94};
+}
+function nearSerralumeReturn() {
+  const point = serralumeReturnPoint();
+  return !!point && Math.hypot(player.x - point.x, player.y - point.y) <= 66;
+}
 drawSerralumeGate = function () {
   beforeGateDraw();
-  if (!nearSerralumeReturn()) return;
-  txt("E · Voltar pelo portão", player.x, player.y - 31, 12, "#ffcd77", "center", true);
+  const point = serralumeReturnPoint();
+  if (!point) return;
+  const visible = inView(point.x - 184, point.y - 80, 368, 105);
+  const x = clamp(point.x, cam.x + 126, cam.x + W - 126);
+  const y = clamp(point.y - 28, cam.y + 106, cam.y + H - 55);
+  if (visible) drawSerralumeMetalGate(point.x, point.y - 39, "PORTÃO DE SAÍDA", nearSerralumeReturn() ? "E · Voltar pelo portão" : "");
+  if (visible && point.x >= cam.x + 115 && point.x <= cam.x + W - 115 &&
+      point.y >= cam.y + 80 && point.y <= cam.y + H - 50) return;
+  const angle = Math.atan2(point.y - player.y, point.x - player.x);
+  const arrows = ["→","↘","↓","↙","←","↖","↑","↗"];
+  const arrow = arrows[(Math.round(angle * 4 / Math.PI) + 8) % 8];
+  const distance = Math.round(Math.hypot(player.x - point.x, player.y - point.y) / 20);
+  const label = nearSerralumeReturn() ? "E · Voltar pelo portão" : visible ? "Saída para o mapa original" : arrow + " Saída · " + distance + " m";
+  ctx.save();
+  ctx.fillStyle = "rgba(25,20,12,.93)";
+  ctx.strokeStyle = "#daa658";
+  ctx.lineWidth = 1;
+  rr(x - 111, y - 18, 222, 25, 5);
+  ctx.fill();
+  ctx.stroke();
+  txt(label, x, y, 13, "#ffdf99", "center", true);
+  ctx.restore();
 };
-function nearSerralumeReturn() {
-  if (game.inside || world.cell !== serralumeEntry) return false;
-  const quarantine = world.buildings.find(b => b.quarantine);
-  if (!quarantine) return false;
-  const door = doorFront(quarantine);
-  return Math.hypot(player.x - door.x, player.y - (door.y + 94)) <= 42;
-}
+
 const beforeGateInteract = interact;
 interact = function () {
   if (nearbySerralumeGate()) {
-    if (!save.serralumeAccessCard) {
+    if (!save.serralumeUnlocked && !save.serralumeAccessCard) {
       toast("Cartão de Acesso a Serralume necessário.");
       return;
     }
-    return startLocationLoad(() => gotoCell(serralumeEntry, area => {
-      const bunker = area.buildings.find(b => b.quarantine) || installQuarantineEntrance(area);
-      return doorFront(bunker);
-    }), "entrada em Serralume");
+    return startLocationLoad(() => {
+      gotoCell(serralumeEntry, area => {
+        const bunker = area.buildings.find(b => b.quarantine) || installQuarantineEntrance(area);
+        return doorFront(bunker);
+      });
+      if (!save.serralumeUnlocked) {
+        save.serralumeUnlocked = true;
+        save.serralumeAccessCard = false;
+        toast("Acesso permanente a Serralume liberado.");
+      }
+    }, "entrada em Serralume");
   }
   if (nearSerralumeReturn()) {
     const gate = originalCellAt(29, 0);

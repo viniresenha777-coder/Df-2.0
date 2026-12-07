@@ -20,8 +20,13 @@ function nearbySerralumeGate() {
 
 function drawSerralumeGate() {
   if (!isSerralumeGateSector(world.cell) || !inView(SERRALUME_GATE_X - 184, 0, 368, 118)) return;
+  drawSerralumeMetalGate(SERRALUME_GATE_X, SERRALUME_GATE_Y, "PORTÃO DE SERRALUME",
+    nearbySerralumeGate() ? "E · Entrar em Serralume" : "");
+}
+
+function drawSerralumeMetalGate(x, y, label, prompt) {
   ctx.save();
-  ctx.translate(SERRALUME_GATE_X, SERRALUME_GATE_Y);
+  ctx.translate(x, y);
   ctx.fillStyle = "#414944";
   ctx.fillRect(-184, -9, 79, 12);
   ctx.fillRect(105, -9, 79, 12);
@@ -41,8 +46,8 @@ function drawSerralumeGate() {
   }
   ctx.fillStyle = "#111619";
   ctx.fillRect(-86, 20, 172, 22);
-  txt("PORTÃO DE SERRALUME", 0, 36, 12, "#fff0cc", "center", true);
-  if (nearbySerralumeGate()) txt("E · Tentar atravessar", 0, 59, 13, "#ffcd77", "center", true);
+  txt(label, 0, 36, 12, "#fff0cc", "center", true);
+  if (prompt) txt(prompt, 0, 59, 13, "#ffcd77", "center", true);
   ctx.restore();
 }
 
@@ -98,7 +103,7 @@ function serralumeCardSectors() {
 }
 
 function serralumeCardPosition() {
-  if (!world || game.inside || game.hub || save.serralumeAccessCard ||
+  if (!world || game.inside || game.hub || save.serralumeAccessCard || save.serralumeUnlocked ||
       !serralumeCardSectors().has(world.cell)) return null;
   const seed = serralumePlayerSeed();
   if (serralumeCardPositions.get(world)?.seed !== seed) {
