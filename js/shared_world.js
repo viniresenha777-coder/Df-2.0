@@ -14,7 +14,7 @@ const fmWorld = (() => {
   const BASE_EPOCH = Date.UTC(2026, 10, 16, 0, 0, 0);
   const WEATHER_PERIOD_MS = 240000; // O clima muda globalmente a cada 4 minutos reais.
   const SNAPSHOT_MS = 360, HORDE_SNAPSHOT_MS = 900;
-  const SNAPSHOT_PACKET_SIZE = 100, NORMAL_SNAPSHOT_LIMIT = 100;
+  const SNAPSHOT_PACKET_SIZE = 100, NORMAL_SNAPSHOT_LIMIT = 140;
   let epoch = BASE_EPOCH, offsetMs = 0, timeReady = false, loading = false;
   let lastClockFetch = 0, channel = null, channelReady = false;
   let lastSnapshot = 0, lastReceived = 0, lastLeader = "", seq = 0;
@@ -198,6 +198,7 @@ const fmWorld = (() => {
       noiseX: z.noiseX, noiseY: z.noiseY, noiseRemaining: Math.max(0, (z.noiseUntil || 0) - performance.now()),
       boss: !!z.boss, bossId: z.bossId || null, bossName: z.bossName || null, bossEncounter: z.bossEncounter || null,
       ...(z.bossFighters?.length ? { bossFighters: z.bossFighters } : {}),
+      ...(BOSSES[z.bossId]?.model && {bossTravelAngle:z.bossTravelAngle,bossTravelPhase:z.bossTravelPhase}),
       capatazSlot: z.capatazSlot || null,
       xpEncounter: z.xpEncounter || null, xpTarget: z.xpTarget || null, roadSpawned: z.roadSpawned === true,
       speed: z.speed, dmg: z.dmg, hitDelay: z.hitDelay,
@@ -227,7 +228,7 @@ const fmWorld = (() => {
     rememberReindeerPositions();
     rememberCapatazPositions();
     const living = Zs().filter(z => z.hp > 0 && holidayEnemyActive(z));
-    const normal = living.filter(z => z.weekendHordeSlot == null).slice(0, NORMAL_SNAPSHOT_LIMIT);
+    const normal = living.filter(z => z.weekendHordeSlot == null).slice(0, world.cell.serralumeBossArena ? NORMAL_SNAPSHOT_LIMIT : 100);
     const horde = hordeSlot == null ? [] : living.filter(z => z.weekendHordeSlot === hordeSlot).slice(0, WEEKEND_HORDE_SIZE);
     const packed = normal.concat(horde).map(packedZombie);
     const data = {
@@ -302,6 +303,9 @@ const fmWorld = (() => {
       if (d.boss && (!d.bossId || !Object.hasOwn(BOSSES, d.bossId))) continue;
       if (d.bossId && !Object.hasOwn(BOSSES, d.bossId)) continue;
       if (!holidayEnemyActive(d)) continue;
+      const serralumeBoss = BOSSES[d.bossId]?.model;
+      if (serralumeBoss && (!d.boss || d.type !== "brute" || game.inside || !cell.serralumeBossIds?.includes(d.bossId) ||
+          d.maxHp !== 375000 || d.hp > d.maxHp || next.some(enemy => enemy.bossId === d.bossId))) continue;
       const bugBoss = BOSSES[d.bossId]?.bug;
       if (bugBoss && (!d.boss || d.type !== "brute" || game.inside ||
           cell.boss !== d.bossId || !cell.bossEncounter || d.bossEncounter !== cell.bossEncounter ||
@@ -349,7 +353,14 @@ const fmWorld = (() => {
         z.abilT = clamp(Number(z.abilT) || 0, 0, BUG_BOSS_ATTACKS[z.bossId].windup);
       }
       if (typeof enemyArmorForZone === "function") z.pveArmor = enemyArmorForZone(world.cell.zone, z.boss);
-      if (z.bossId === "ceifador" && z.swingId) {
+      if (serralumeBoss) {
+        z.zone = cell.zone;
+        z.reach = REAPER_REACH * 1.3;
+        if (!wasNew && Math.hypot(d.x - fromX, d.y - fromY) > .12 && !z.abilT) {
+          z.bossMovedAt = game.time;
+        }
+      }
+      if ((z.bossId === "ceifador" || serralumeBoss) && z.swingId) {
         const previous = sameSwing ? previousTimer : REAPER_SWING_MS;
         z.abilT = Math.min(previous, Math.max(0, Number(z.abilT) || 0));
         if (z.abilT < previous) reaperStrike(z, previous, z.abilT);
@@ -378,6 +389,7 @@ const fmWorld = (() => {
         const boss = c && Object.hasOwn(BOSSES, c.bossId) && BOSSES[c.bossId];
         if (!boss || typeof c.id !== "string" || !Number.isFinite(c.x) || !Number.isFinite(c.y) ||
             !Number.isFinite(c.angle) || !Number.isFinite(c.age)) continue;
+        if (boss.model && !cell.serralumeBossIds?.includes(c.bossId)) continue;
         if (!holidayEnemyActive({ bossId: c.bossId }) || ((boss.bug || boss.natal) && !c.encounter)) continue;
         const groupCorpse = c.bossId === "capataz" && CAPATAZ_KEYS.some(slot =>
           c.encounter === capatazLootKey(cell.bossEncounter, slot) && c.id === c.encounter);
@@ -561,4 +573,3 @@ const fmWorld = (() => {
     publishZombiesNow: () => sendSnapshot(true)
   };
 })();
-

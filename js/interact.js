@@ -327,6 +327,11 @@ function bugBossLoot(id, zone) {
   return [Math.random() < .65 ? lootEntry("weapon", TABLES.boss, "boss", zone) : lootVest(zone)];
 }
 function bossLoot(id, zone) {
+  if (BOSSES[id]?.model) {
+    const items = [{type:"weapon", inst:newInst(weaponBetween(4, 4))}];
+    if (Math.random() < BOSSES[id].demonHeartChance) items.push({type:"mat", id:"coracao_demonio", amt:1});
+    return items;
+  }
   if (BOSSES[id]?.bug) return bugBossLoot(id, zone);
   if (BOSSES[id]?.natal && typeof fmNatalActive === "function" && !fmNatalActive()) return [];
   if (id === "santa_natal" && Math.random() < SANTA_GORRO_CHANCE)
@@ -524,7 +529,7 @@ function spotLootPrepared(spot, interior = null) {
     }
   }
   const items = replaceRetiredLootWeapons(spot.preparedLoot);
-  return bossDrop ? items.slice(0, 1) : items;
+  return bossDrop && !BOSSES[spot.bossId]?.model ? items.slice(0, 1) : items;
 }
 function spotHasRealLoot(spot) { return spotLootPrepared(spot).length > 0; }
 function applyWeaponLootStreak(spot, found) {
@@ -547,6 +552,16 @@ function applyWeaponLootStreak(spot, found) {
 function openSpot(s) {
   if (s.opened || game.found) return;
   const found = spotLootPrepared(s).slice();
+  const tier = regionOf(lootSpotZone(s));
+  if (REGIONS[tier].serralume && s.table !== "boss" && s.table !== "alce_natal") {
+    for (let i = found.length - 1; i >= 0; i--) {
+      const item = found[i];
+      if (item.type === "weapon" && ![2, 3, 4].includes(WDEF[item.inst?.id]?.rar)) found.splice(i, 1);
+    }
+    if (tier === firstTier && (game.inside ? game.inside.type === "casa" && s.kind === "furniture" : ["trash","body","car"].includes(s.table)) && Math.random() < serralumeVindicatorChance(player.fx.hunter)) {
+      found.unshift({type:"weapon", inst:newInst("vingador_saque")});
+    }
+  }
   const region = regionOf(lootSpotZone(s));
   const eligibleBoss = s.table === "boss" && ([3, 4, 5, 7].includes(region) || (region === 0 && player.level <= 60));
   if (eligibleBoss && save.costuraInverno === 2 && !matCount("fecho_dourado") &&
@@ -564,7 +579,7 @@ function openSpot(s) {
       if (found.length) checkpoint("saque de chefe reservado");
     }
   }
-  applyWeaponLootStreak(s, found);
+  if (!REGIONS[tier].serralume) applyWeaponLootStreak(s, found);
   missionProgress("search", 1); stat("searches");
   if (s.kind === "airdrop") stat("airdrops");
 
@@ -1289,4 +1304,3 @@ function insideLootState(wd) {
   });
   return out;
 }
-

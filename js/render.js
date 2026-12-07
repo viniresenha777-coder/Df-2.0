@@ -466,6 +466,7 @@ function drawCorpse(c) {
   const bug = !!BOSSES[c.bossId]?.bug;
   if (active) { ctx.save(); if (!kind && !bug && c.table !== "boss") ctx.filter = LOOT_YELLOW_FILTER; }
   if (kind) drawChristmasCorpse(c, kind);
+  else if (BOSSES[c.bossId]?.model) { if (!drawSerralumeModel(c, true)) drawCorpseBase(c); }
   else if (bug) { if (!drawBugCorpse(c)) drawCorpseBase(c); }
   else drawCorpseBase(c);
   if (active) {
@@ -2369,4 +2370,3 @@ function drawGameOver() {
   txt(`Dinheiro perdido: $${game.lost} · Protegido pelo cofre: $${game.money} · Banco: $${save.bank}`, W / 2, H / 2 + 36, 15, "#c9c4ad", "center", false, W - 60);
   txt("Armas, itens e créditos preservados. Enter para voltar ao Refúgio", W / 2, H / 2 + 76, 17, "#ffd96a", "center", true);
 }
-

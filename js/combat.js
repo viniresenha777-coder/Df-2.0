@@ -909,14 +909,18 @@ function spawnBoss(x, y, zone, forceId, encounter = null) {
   const R = REGIONS[regionOf(zone)], reg = diffOf(zone), cell = world.cell;
   const id = forceId || cell.boss || pick(bossesOfRegion(regionOf(zone))), B = BOSSES[id];
   if (!B || !holidayEnemyActive({ bossId: id })) return null;
-  const maxHp = B.bug ? fmBugBossHp(zone) : id === "santa_natal" ? natalBossHp(zone) : regionalBossHp(id, regionOf(zone));
+  if (B.model && !R.serralume) return null;
+  const referenceZone = R.serralumeBaseRegion * REGION_ROWS + REGION_ROWS - 1;
+  const reference = REGIONS[R.serralumeBaseRegion];
+  const maxHp = B.model ? Math.round(regionalBossHp("ceifador", R.serralumeBaseRegion) * 1.25) : B.bug ? fmBugBossHp(zone) : id === "santa_natal" ? natalBossHp(zone) : regionalBossHp(id, regionOf(zone));
   const z = makeZombie(x, y, "brute", zone);
   const saved = encounter && cell.bossEncounter === encounter && cell.bossHp > 0 ? Math.min(maxHp, cell.bossHp) : maxHp;
   Object.assign(z, { r: B.r, boss: true, bossId: id, bossEncounter: encounter,
     bossName: B.bug ? `${B.name} · ${fmBugTier(zone) === "inicial" ? "Inicial" : "Avançado"}` : B.name,
     pveArmor: enemyArmorForZone(zone, true), hp: saved, maxHp,
-    dmg: B.bug ? fmBugBossDamage(zone) : id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900,
-    speed: id === "santa_natal" ? santaRunSpeed(zone, santaSectorLevel(zone)) : (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED,
+    dmg: B.model ? (22 + referenceZone) * reference.dmg * 0.6 * 1.35 : B.bug ? fmBugBossDamage(zone) : id === "santa_natal" ? natalBossDamage(zone) : (22 + zone) * R.dmg * 0.6, hitDelay: 900,
+    reach: B.model ? REAPER_REACH * 1.30 : 0,
+    speed: B.model ? (0.95 + Math.min(0.5, diffOf(referenceZone) * 0.1)) * BOSSES.ceifador.spd * BOSS_SPEED * 1.30 * 1.50 : id === "santa_natal" ? santaRunSpeed(zone, santaSectorLevel(zone)) : (0.95 + Math.min(0.5, reg * 0.1)) * B.spd * BOSS_SPEED,
     skin: B.skin, cloth: B.cloth,
     abil: 2500 + Math.random() * 1500, abilT: 0, phase: 0, minions: 0, announced: false });
   zombies.push(z);
@@ -1100,7 +1104,7 @@ function recordScheduledBossFight(encounter, lifeId, fighters) {
   return true;
 }
 function zombieXpTotal(z) {
-  if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : z.capatazSlot ? CAPATAZ_KEYS.length : 1);
+  if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[BOSSES[z.bossId]?.model ? REGIONS[regionOf(z.zone)].serralumeBaseRegion : regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : z.capatazSlot ? CAPATAZ_KEYS.length : 1);
   return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1) * (z.weekendHordeSlot == null ? 1 : 0.65);
 }
 const BOSS_XP_KEYS = ["boss", ...REINDEER_KEYS, ...CAPATAZ_KEYS];
@@ -1138,6 +1142,11 @@ function killZombie(z, passWeapon) {
   stopCreeperScream(z);
   if (z.dead) return;
   z.dead = true; z.hp = Math.min(z.hp, 0);
+  if (world.cell.serralumeBossArena && BOSSES[z.bossId]?.model && !z.previewHarmless) {
+    world.cell.serralumeBossDefeated ??= new Set();
+    world.cell.serralumeBossDefeated.add(z.bossId);
+    world.cell.serralumeBossHealth?.delete(z.bossId);
+  }
   // Um pacote atrasado não cria corpo, experiência ou recompensa após o fim.
   if (!holidayEnemyActive(z)) return;
   const canCredit = !isLimitedScheduledBoss(z) ||
@@ -1397,15 +1406,23 @@ function reaperStrike(z, previous, remaining) {
   const start = 1 - previous / REAPER_SWING_MS, end = 1 - remaining / REAPER_SWING_MS;
   if (end < 0.32 || start > 0.73) return;
   const dx = player.x - z.x, dy = player.y - z.y;
-  if (Math.hypot(dx, dy) > REAPER_REACH || !losClear(z.x, z.y, player.x, player.y)) return;
+  if (Math.hypot(dx, dy) > (z.reach || REAPER_REACH) || !losClear(z.x, z.y, player.x, player.y)) return;
   const angle = angDiff(Math.atan2(dy, dx), z.angle);
   const blade = t => -1.8 + 2.55 * clamp((t - 0.32) / 0.41, 0, 1);
   if (angle < blade(start) - 0.22 || angle > blade(end) + 0.22) return;
   z.reaperHit = z.swingId;
-  damagePlayer(z.dmg * 1.6);
+  if (!z.previewHarmless) damagePlayer(z.dmg * 1.6);
   game.shake = 10;
 }
 function reaperAttack(z, dt) {
+  if (z.bossId === "serralume_slasher" && z.abilT > 0 && z.sawSwing !== z.swingId) {
+    loadWeaponRecording("saw");
+    const volume = .24 * Math.max(0, 1 - Math.hypot(z.x - player.x, z.y - player.y) / 720);
+    if (playGameWeaponCue("saw", {start:3.58, duration:.86, volume, rate:1.06, cutoff:4200})) {
+      playGameWeaponCue("saw", {start:3.65, duration:.86, volume, rate:.94, delay:.035, cutoff:4200});
+      z.sawSwing = z.swingId;
+    }
+  }
   if (z.abilT > 0) {
     const previous = z.abilT;
     z.abilT = Math.max(0, previous - dt);
@@ -1415,7 +1432,7 @@ function reaperAttack(z, dt) {
   if (z.abil > 0) return false;
   const targets = [player];
   if (typeof fmSocial !== "undefined") targets.push(...fmSocial.online().filter(fmSocial.sameLocation));
-  let nearest = null, distance = REAPER_REACH;
+  let nearest = null, distance = z.reach || REAPER_REACH;
   for (const target of targets) {
     const d = Math.hypot(target.x - z.x, target.y - z.y);
     if (d <= distance && losClear(z.x, z.y, target.x, target.y)) {
@@ -1435,7 +1452,7 @@ function bossAbility(z, d, dt, k) {
   if (!holidayEnemyActive(z)) { z.abilT = 0; return true; }
   const bugAttack = BUG_BOSS_ATTACKS[id];
   z.abil -= id === "santa_natal" || bugAttack ? dt : dt * ZOMBIE_ATTACK_RATE;
-  if (id === "ceifador") return reaperAttack(z, dt);
+  if (id === "ceifador" || BOSSES[id]?.model) return reaperAttack(z, dt);
   const minions = () => zombies.filter((m) => m.mother === z && m.hp > 0).length;
   const summon = (type, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283; const m = makeZombie(z.x + Math.cos(a) * (z.r + 20), z.y + Math.sin(a) * (z.r + 20), type, z.zone); m.mother = z; alertZombie(m); zombies.push(m); } };
   if (z.abilT > 0) {
@@ -1501,7 +1518,7 @@ function holidayStrike(z) {
 // Ataque corpo a corpo dos zumbis: param a uma distância (não entram no personagem), fazem o golpe
 // (folha img/z_*_attack.png, 8 quadros) e o dano sai no meio dele, se você ainda estiver ao alcance.
 const ZATK_MS = 560, ZATK_HIT = 0.45;
-function zReach(z) { if (z.bossId === "ceifador") return REAPER_REACH; return z.r + player.r + (z.type === "dog" ? 12 : 18) * Math.max(1, z.r / 13); }
+function zReach(z) { if (z.reach) return z.reach; if (z.bossId === "ceifador") return REAPER_REACH; return z.r + player.r + (z.type === "dog" ? 12 : 18) * Math.max(1, z.r / 13); }
 
 function updateZombies(dt, k) {
   const list = Zs();
@@ -1653,6 +1670,15 @@ function updateZombies(dt, k) {
       } else z.stuckT = 0;
     }
     z.anim += Math.abs(step) * 0.12;
+    if (BOSSES[z.bossId]?.model && step !== 0) {
+      const moveX = z.x - ox, moveY = z.y - oy;
+      const distance = Math.hypot(moveX, moveY);
+      if (distance > .12) {
+        z.bossTravelAngle = Math.atan2(moveY, moveX);
+        z.bossTravelPhase = (z.bossTravelPhase || 0) + distance * .12;
+        z.bossMovedAt = game.time;
+      }
+    }
     z.hitCd -= dt * ZOMBIE_ATTACK_RATE * chill;
     // Colosso: você empurra os infectados comuns; correndo, derruba (e corta o cuspe)
     if (player.flags.jugger && !isBossXpTarget(z) && d < z.r + player.r + 4 && closeLineClear) {
@@ -1665,7 +1691,7 @@ function updateZombies(dt, k) {
       creeperAlarm(z, list, dt, d);
       continue;
     }
-    if (isHolidayEnemy(z) || z.bossId === "ceifador") continue;
+    if (isHolidayEnemy(z) || z.bossId === "ceifador" || z.previewHarmless) continue;
     if (z.atkT > 0) {                    // golpe em andamento: o dano sai no meio dele
       z.atkT -= dt * ZOMBIE_ATTACK_RATE * chill;
       z.angle = Math.atan2(dy, dx);
@@ -1765,4 +1791,3 @@ function updateParts(dt, k) {
   game.parts = game.parts.filter((p) => p.life > 0);
   if (game.parts.length > 400) game.parts.splice(0, game.parts.length - 400);
 }
-

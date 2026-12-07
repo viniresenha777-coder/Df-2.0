@@ -346,6 +346,13 @@ function drawFallenBoss(c) {
     drow: sheetRow(Math.cos(angle), Math.sin(angle)), fx: x, fy: y, t0: c.deathTime ?? game.time - 600 });
 }
 function drawBoss(z) {
+  if (BOSSES[z.bossId]?.model && drawSerralumeModel(z, false)) {
+    drawZombieFx(z);
+    txt(z.bossName, z.x, z.y - 53, 13, "#ffb070", "center", true);
+    ctx.fillStyle = "#241813"; ctx.fillRect(z.x - 28, z.y - 48, 56, 5);
+    ctx.fillStyle = "#c0392b"; ctx.fillRect(z.x - 28, z.y - 48, 56 * Math.max(0, z.hp / z.maxHp), 5);
+    return;
+  }
   if (z.bossId === "ceifador" && drawReaper(z)) return;
   if (z.bossId === "santa_natal") { drawChristmasBoss(z, "santa"); return; }
   if (BOSSES[z.bossId]?.bug) { drawBugBoss(z); return; }

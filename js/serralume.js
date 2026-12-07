@@ -49,6 +49,155 @@ for (let y = 0; y < regionSize; y++) {
     serralumeParts.set(cx + "," + y, part);
   }
 }
+function serralumeBossPopulation(cell, ordinary) {
+  if (!cell.serralumeBossArena) return ordinary;
+  return Math.round(ordinary * 1.5);
+}
+function serralumeVindicatorChance(hunter) {
+  return .0009 * (1 + Math.min(100, Math.max(0, Number(hunter) || 0)) / 100);
+}
+function spawnSerralumeSectorBoss(cell, bossId, manual = true) {
+  const id = bossId;
+  if (!id || !REGIONS[cell.tier].serralume || game.inside || game.hub || cell.op != null) return null;
+  const active = zombies.find(z => z.bossId === id && z.hp > 0 && !z.dead);
+  if (active && !manual) return active;
+  if (!manual && (!cell.serralumeBossArena || cell.serralumeBossDefeated?.has(id))) return null;
+  let point = null;
+  if (manual) {
+    for (const distance of [115, 90, 65]) {
+      for (const offset of [0, -.22, .22, -.44, .44]) {
+        const angle = player.angle + offset;
+        const x = player.x + Math.cos(angle) * distance;
+        const y = player.y + Math.sin(angle) * distance;
+        if (!walkable(x, y, BOSSES[id].r) || !losClear(player.x, player.y, x, y)) continue;
+        point = {x,y};
+        break;
+      }
+      if (point) break;
+    }
+  } else {
+    for (let attempt = 0; attempt < 10 && !point; attempt++) {
+      const candidate = randomInArea(540);
+      if (candidate && !zombies.some(z => z.boss && z.hp > 0 && Math.hypot(z.x - candidate.x, z.y - candidate.y) < 110)) {
+        point = candidate;
+      }
+    }
+  }
+  if (!point) return null;
+  const z = active || spawnBoss(point.x, point.y, cell.zone, id);
+  if (z) {
+    if (!manual && cell.serralumeBossHealth?.has(id)) z.hp = cell.serralumeBossHealth.get(id);
+    if (manual) Object.assign(z, {x:point.x, y:point.y, previewHarmless:true, abilT:0, atkT:0, angle:Math.atan2(player.y-point.y,player.x-point.x)});
+    alertZombie(z);
+  }
+  return z;
+}
+const serralumeArenaBossIds = Object.keys(BOSSES).filter(id => BOSSES[id].model);
+function spawnSerralumeArenaBosses(cell) {
+  if (!cell.serralumeBossArena || fmWorld.isFollower()) return;
+  for (const id of cell.serralumeBossIds) spawnSerralumeSectorBoss(cell, id, false);
+}
+const serralumeBossSprites = new Map();
+const serralumeArtLoads = new Map();
+function loadSerralumeBossSprites(model) {
+  if (serralumeArtLoads.has(model)) return;
+  const asset = "/serralume-art/chefes-v1/" + model + ".json";
+  serralumeArtLoads.set(model, fetch(asset).then(response => {
+    if (!response.ok) throw new Error("Sprites indisponíveis: " + model);
+    return response.json();
+  }).then(frames => {
+    for (const [pose, encoded] of Object.entries(frames)) {
+      const image = new Image();
+      image.src = "data:image/webp;base64," + encoded;
+      serralumeBossSprites.set(pose === "sprite" ? model : model + "-" + pose, image);
+    }
+  }).catch(error => console.warn("Arte de Serralume:", error)));
+}
+function drawSerralumeBossSprite(context, name, x, y, angle, state, time) {
+  const dx = Math.cos(angle || 0), dy = Math.sin(angle || 0);
+  const side = Math.abs(dx) >= Math.abs(dy);
+  // O modelo do Slasher encara o eixo oposto aos outros modelos.
+  const slasher = name === "slasher";
+  const northPose = slasher ? "south" : "north";
+  const southPose = slasher ? "north" : "south";
+  const direction = side ? "east" : dy < 0 ? northPose : southPose;
+  const directionKey = direction === "south" ? "" : direction + "-";
+  let pose = "idle";
+  if (state === "move") {
+    pose = "walk-" + (Math.floor(time * 4 / (2 * Math.PI)) % 4);
+  } else if (state === "attack") {
+    pose = "attack-" + (time < .34 ? 0 : time < .70 ? 1 : 2);
+  } else if (state === "death") {
+    pose = "death-" + (time < .42 ? 0 : time < .95 ? 1 : 2);
+  }
+  const candidates = [
+    name + "-" + directionKey + pose,
+    name + "-" + directionKey + "idle",
+    name + "-" + pose,
+    name
+  ];
+  const image = candidates.map(key => serralumeBossSprites.get(key)).find(sprite => sprite?.naturalWidth);
+  if (!image?.naturalWidth) return false;
+  context.save();
+  context.translate(x, y);
+  if (side && (slasher ? dx > 0 : dx < 0)) context.scale(-1, 1);
+  const fallen = state === "death";
+  if (fallen && !serralumeBossSprites.get(name + "-" + pose)?.naturalWidth) {
+    const progress = Math.max(0, Math.min(time, 1));
+    context.rotate(progress * 1.25);
+    context.scale(1, 1 - progress * .35);
+  }
+  const size = name === "slasher" ? 176 : name === "aranha" ? 488 : 244;
+  context.drawImage(image, -size / 2, -size * (fallen ? .5 : .59), size, size);
+  context.restore();
+  return true;
+}
+function drawSerralumeModel(target, dead) {
+  const model = BOSSES[target.bossId].model;
+  loadSerralumeBossSprites(model);
+  const moving = !dead && game.time - (target.bossMovedAt ?? -Infinity) < 140;
+  const state = dead ? "death" : target.abilT > 0 ? "attack" : moving ? "move" : "idle";
+  const angle = dead ? target.ang : state === "move" ? target.bossTravelAngle : target.angle;
+  const phase = dead ? (game.time - target.deathTime) / 1000 :
+    state === "attack" ? 1 - target.abilT / REAPER_SWING_MS : target.bossTravelPhase || 0;
+  return drawSerralumeBossSprite(ctx, model,
+    target.x + (dead ? target.w/2 : 0), target.y + (dead ? target.h/2 : 0), angle, state, phase);
+}
+let activeSerralumeMissionSector = null;
+const serralumeLandmarkIcons = {prisao: "P", hospital: "H", bunker: "B"};
+for (let tier = firstTier; tier < firstTier + serralumeTiers.length; tier++) {
+  const sites = [...serralumeParts.values()].filter(cell => cell.tier === tier && !cell.landmark &&
+    !serralumeBases.has((cell.cx - firstColumn) + "," + cell.cy) &&
+    !(cell.cx >= 34 && cell.cx <= 35 && cell.cy <= 1) && cell.code !== "AK4");
+  const types = ["prisao", "hospital", "bunker", "prisao", "hospital", "bunker"];
+  types.forEach((type, index) => {
+    const site = sites[Math.floor((index + 0.5) * sites.length / types.length)];
+    if (site && !site.landmark) site.landmark = type;
+  });
+}
+const serralumeBossArenas = new Map();
+const formerBossSectors = new Set(serralumeArenaBossIds.map(id => BOSSES[id].sector));
+for (let tier = firstTier; tier < firstTier + serralumeTiers.length; tier++) {
+  const available = [...serralumeParts.values()].filter(cell => cell.tier === tier && !cell.landmark &&
+    !serralumeBases.has((cell.cx - firstColumn) + "," + cell.cy) &&
+    !(cell.cx >= 34 && cell.cx <= 35 && cell.cy <= 1) && cell.code !== "AK4");
+  const arena = available.find(cell => formerBossSectors.has(cell.code)) || available[Math.floor(available.length / 2)];
+  if (!arena) throw new Error("Faixa sem setor para os chefes: " + tier);
+  arena.serralumeBossArena = true;
+  arena.serralumeBossIds = serralumeArenaBossIds;
+  serralumeBossArenas.set(tier, arena);
+  const index = tier - firstTier;
+  const soloCount = index < 4 ? 4 : 3;
+  const sites = [arena];
+  for (let slot = 0; slot < soloCount; slot++) {
+    const spacing = cell => Math.min(...sites.map(site => Math.hypot(site.cx - cell.cx, site.cy - cell.cy)));
+    const street = available.filter(cell => !cell.serralumeBossArena).sort((a, b) => spacing(b) - spacing(a))[0];
+    if (!street) throw new Error("Faixa sem setor para chefe solitário: " + tier);
+    street.serralumeBossArena = true;
+    street.serralumeBossIds = [serralumeArenaBossIds[(index + slot) % serralumeArenaBossIds.length]];
+    sites.push(street);
+  }
+}
 cellAt = function (x, y) {
   return x >= firstColumn ? serralumeParts.get(x + "," + y) ?? null : originalCellAt(x, y);
 };
@@ -80,8 +229,14 @@ drawMap = function () {
       ctx.lineWidth = 1.5;
       ctx.strokeRect(px + 1, py + 1, step - 2, step - 2);
     }
-    const icon = cell.code === "AI1" ? "E" : cell.code === "BC20" ? "P" : serralumeBases.has(x + "," + y) ? "⌂" : "";
+    const icon = cell.code === "AI1" ? "E" : serralumeBases.has(x + "," + y) ? "⌂" : (serralumeLandmarkIcons[cell.landmark] || "");
     if (icon) txt(icon, px + step / 2, py + step - 3, 10, "#fff3c9", "center", true);
+    if (cell.serralumeBossArena) drawMapBossIcon(px + step / 2, py + step / 2, Math.max(.52, step / 30), px);
+    if (cell.code === activeSerralumeMissionSector) {
+      ctx.strokeStyle = "#ffd05c";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px + 1, py + 1, step - 2, step - 2);
+    }
     regClick(px, py, step, step, () => { game.mapSel = {cx: cell.cx, cy: y}; });
   }
   const selected = cellAt(game.mapSel?.cx, game.mapSel?.cy) || world.cell;
@@ -89,13 +244,16 @@ drawMap = function () {
   const side = left + 31 * step + 23;
   txt(selected.code + " · " + region.name, side, top + 31, 15, "#fff0c7", "left", true);
   if (selected.code === "AI1") txt("E · Entrada e saída de Serralume", side, top + 48, 12, "#ffdf99");
+  else if (selected.serralumeBossArena) txt(selected.serralumeBossIds.length === 1 ? "☠ " + BOSSES[selected.serralumeBossIds[0]].name : "☠ Encontro dos quatro chefes", side, top + 48, 12, "#ff7465");
+  else if (selected.landmark) txt(BTYPES[selected.landmark].name, side, top + 48, 12, "#fff0c7");
   for (const [index, [name, color]] of serralumeTiers.entries()) {
     const y = top + 58 + index * 22;
     ctx.fillStyle = color;
     ctx.fillRect(side, y - 11, 12, 12);
     txt(name, side + 20, y, 12, "#e3d9b9", "left");
   }
-  txt("N ou Esc fecha", side, top + 282, 12, "#e3d9b9", "left");
+  txt("☠ Chefes · P Prisão · H Hospital · B Bunker", side, top + 270, 11, "#e3d9b9", "left");
+  txt("N ou Esc fecha", side, top + 293, 12, "#e3d9b9", "left");
 };
 mapKey = function (key) {
   if (world.cell.cx < firstColumn) return originalMapKey(key);
@@ -644,7 +802,7 @@ const serralumeConvoyCargo = (() => {
     ["clothing", "mask_vendetta", "Máscara Vendetta", 99],
     ["clothing", "cape_hood", "Capa com Capuz", 89],
     ["mat", "reset_stats", "Cartão de Reset", 9],
-    ["weapon", "vingador", "Sniper do Vingador", 4],
+    ["weapon", "vingador_saque", "Sniper do Vingador (Saqueada)", 4],
     ["implant", "x_salvage", "X-Salvage", 9]
   ].map(([kind,id,name,weight])=>Object.freeze({kind,id,name,weight}));
   function select(ticket) {
@@ -922,6 +1080,10 @@ function installSerralumeConvoy(campaignProgress) {
   if (!accountCheckpoint) { try { state = normalize(JSON.parse(localStorage.getItem(storageKey))); } catch {} }
   const pools = creditPools(IMP);
   const legendary = ["espadaserra", "ak_ouro", "pistolalamina"].filter(id => WDEF[id]?.rar === 4 && !WDEF[id].noLoot);
+  const reducedMissionMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  const missionStyle = document.createElement("style");
+  missionStyle.textContent = "@keyframes fmSerralumeMissionGlow{50%{box-shadow:0 0 20px #e7a7358c,inset 0 0 12px #8b662b4d}}.fm-serralume-mission-active{box-shadow:0 0 12px #e7a73552,inset 0 0 8px #8b662b38;animation:fmSerralumeMissionGlow 2s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.fm-serralume-mission-active{animation:none}}";
+  document.head.append(missionStyle);
   const hud = document.createElement("aside");
   Object.assign(hud.style, {position:"fixed", top:"12px", right:"14px", zIndex:30, width:"min(330px, 42vw)",
     background:"#141812ed", border:"1px solid #b08b49", borderRadius:"8px", padding:"9px 12px",
@@ -942,6 +1104,8 @@ function installSerralumeConvoy(campaignProgress) {
     hud.hidden = !inRegion() || !!game.menu;
     if (hud.hidden) return;
     const mission = missions[state.index];
+    hud.classList.toggle("fm-serralume-mission-active", !!mission);
+    activeSerralumeMissionSector = mission ? cellCode(...mission.at) : null;
     if (!mission) {
       hud.textContent = "Campanha concluída · Estoques militares liberados";
       return;
@@ -974,6 +1138,26 @@ function installSerralumeConvoy(campaignProgress) {
     }
     updateHud();
   }
+  const drawBeforeMission = drawSerralumeGate;
+  drawSerralumeGate = function () {
+    drawBeforeMission();
+    const mission = missions[state.index];
+    if (mission?.event !== "inspect") return;
+    const target = objective(mission);
+    if (!target || !inView(target.x-30,target.y-30,60,60)) return;
+    const pulse = reducedMissionMotion.matches ? .82 : .75 + Math.sin(game.time / 230) * .18;
+    ctx.save();
+    ctx.strokeStyle = "#ffd45a";
+    ctx.shadowColor = "#ffb841";
+    ctx.shadowBlur = 12;
+    ctx.globalAlpha = pulse;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(target.x, target.y + 6, 23, 12, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    txt("◆ MISSÃO", target.x, target.y - 17, 12, "#ffe59b", "center", true);
+    ctx.restore();
+  };
   const priorInteract = interact;
   interact = function () {
     const mission = missions[state.index];
@@ -1001,7 +1185,7 @@ function installSerralumeConvoy(campaignProgress) {
   };
   spotLootPrepared = function (spot, interior) {
     const items = priorPrepared(spot, interior);
-    if (spot !== opening) return items;
+    if (spot !== opening || (spot.table === "boss" && BOSSES[spot.bossId]?.model)) return items;
     const tier = serralumeTier(world.cell.cx - firstColumn, world.cell.cy);
     const chapterRequired = Math.min(5, Math.floor(tier * 6 / 9));
     const rules = reward(state.index, chapterRequired, Math.random(), Math.random());
@@ -1031,4 +1215,3 @@ function installSerralumeConvoy(campaignProgress) {
     target:missions[state.index] ? objective(missions[state.index]) : null
   });
 })();
-

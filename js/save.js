@@ -219,6 +219,7 @@ function loadSave() {
       if ((c.skillCurve | 0) < 4) migrateStrengthPool(save.char, s.prof);
       save.char.weaponPointDebt = clamp(Math.floor(Number(c.weaponPointDebt) || 0), 0, WEAPON_POINTS_REALLOCATED);
       if ((c.skillCurve | 0) < 5) migrateExtraStatPoints(save.char);
+      // Saves antigos já receberam 3 pontos por nível após o 200. Preserve o saldo adquirido.
       save.char.skillCurve = WEAPON_CURVE;
     }
   } catch (e) { /* sem armazenamento: o progresso vale só nesta sessão */ }

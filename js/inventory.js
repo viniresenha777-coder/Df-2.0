@@ -1703,7 +1703,7 @@ const AMMO_PACK_PRICES = { "9mm": 6000, ".45": 8000, "cartucho": 9000, "5.56": 1
   "combustível": 10000, "virote": 16000, "granada": 60000, "Célula de Energia": 14000, "12.7mm Rifle": 18000, "10 Gauge": 20999 };
 function ammoPackPrice(type) { return AMMO_PACK_PRICES[type] || 14000; }
 const AMMO_PACK_PRICE = 14000;   // legado (valor de referência)
-const CAT_ORDER = { pistols: 0, machinegun: 1, shotguns: 2, rifles: 3, melee: 4 };
+const CAT_ORDER = { pistols: 0, machinegun: 1, shotguns: 2, rifles: 3, melee: 4, explosives: 5 };
 const SHOP_WEAPONS = WLIST.filter((d) => d.rar <= 3 && !d.craftOnly && !d.fists && d.price > 0).sort((a, b) => CAT_ORDER[a.cat] - CAT_ORDER[b.cat] || a.price - b.price);
 function openShop() {
   if (!atBase() && !adm.shopAnywhere) { toast("A Loja fica na base."); return; }

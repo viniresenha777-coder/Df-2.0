@@ -143,8 +143,8 @@ function buyGM() {
 
 // ---------- Atributos ----------
 // tela em duas colunas: Stats (esquerda) e Proficiências de armas (direita)
-const PROF_IDS = ["melee", "pistols", "rifles", "shotguns", "machinegun"];
-const PROF_NAMES = { melee: "Corpo a corpo", pistols: "Pistolas", rifles: "Rifles", shotguns: "Escopetas", machinegun: "Metralhadoras" };
+const PROF_IDS = WEAPON_SKILL_IDS;
+const PROF_NAMES = { melee: "Corpo a corpo", pistols: "Pistolas", rifles: "Rifles", shotguns: "Escopetas", machinegun: "Metralhadoras", explosives: "Explosivos" };
 const STATS_LEFT = ATTRS.filter((a) => !PROF_IDS.includes(a.id)).map((a) => a.id);
 const STATS_ORDER = STATS_LEFT.concat(PROF_IDS);
 function statsKey(k) {
@@ -1438,7 +1438,7 @@ function admRows() {
     B("Subir 10 níveis", () => admSetLevel(player.level + 10));
     N("Pontos de atributo livres", () => player.points, (v) => { player.points = v; syncChar(); }, 5, 0, 99999);
     N("Pontos de armas livres", () => player.wpoints, (v) => { player.wpoints = v; syncChar(); }, 5, 0, 99999);
-    B("Atributos no máximo (Stats 100 · Proficiências 120)", () => { ATTRS.forEach((d) => { player.attrs[d.id] = weaponSkillCap(d.id); }); recalcImplants(); syncChar(); toast("Atributos nos limites permitidos"); });
+    B("Atributos no máximo (Stats 100 · Proficiências 135)", () => { ATTRS.forEach((d) => { player.attrs[d.id] = weaponSkillCap(d.id); }); recalcImplants(); syncChar(); toast("Atributos nos limites permitidos"); });
     B("Voltar atributos ao valor inicial", () => { ATTRS.forEach((d) => { player.attrs[d.id] = d.start; }); recalcImplants(); syncChar(); toast("Atributos reiniciados"); });
     ATTRS.forEach((d) => N(d.name + (CATNAME[d.id] ? " (arma)" : ""), () => player.attrs[d.id], (v) => { player.attrs[d.id] = v; if (d.id === "endurance") recalcImplants(); syncChar(); }, 5, d.start, weaponSkillCap(d.id)));
   } else if (tab === 2) {
@@ -1772,7 +1772,7 @@ function drawStats() {
   txt(`HP ${Math.ceil(player.hp)}/${Math.ceil(player.maxHp)}  ·  XP ${Math.floor(player.xp)}/${player.level >= MAX_LEVEL ? "máx" : xpNeed(player.level)}`, W / 2, 72, 14, "#a9a58f", "center");
   // uma coluna (Stats ou Proficiências): linhas com valor, barra e botão +
   const column = (x, y, w, title, ids, first, pool, poolName) => {
-    ctx.fillStyle = "rgba(0,0,0,0.35)"; rr(x, y, w, 300, 8); ctx.fill();
+    ctx.fillStyle = "rgba(0,0,0,0.35)"; rr(x, y, w, 398, 8); ctx.fill();
     ctx.strokeStyle = "rgba(192,57,43,0.55)"; ctx.lineWidth = 1.5; ctx.stroke();
     txt(title, x + 14, y + 24, 17, "#e05a4a", "left", true);
     txt(`${poolName}: ${player[pool]}`, x + w - 14, y + 24, 13, player[pool] > 0 ? "#ffd96a" : "#6d6a58", "right", true);
@@ -1800,19 +1800,23 @@ function drawStats() {
     });
   };
   column(40, 86, 430, "Stats", STATS_LEFT, 0, "points", "Pontos");
-  column(490, 86, 430, "Proficiências", PROF_IDS, STATS_LEFT.length, "wpoints", "Pontos de arma");
-  // efeito do atributo escolhido (embaixo das proficiências)
-  const sid = STATS_ORDER[game.cur], sd = ATTRS.find((a) => a.id === sid);
-  ctx.strokeStyle = "rgba(192,57,43,0.35)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(500, 276); ctx.lineTo(910, 276); ctx.stroke();
-  txt(PROF_NAMES[sid] || sd.name, 506, 298, 15, "#f2eedc", "left", true);
-  txtWrap(attrEffect(sid, player.attrs[sid]), 506, 318, 12, "#a9a58f", 398, 15, 2);
-  txt(WEAPON_SKILL_IDS.includes(sid) ? `Usa pontos de arma · máx. ${weaponSkillCap(sid)}` : `Usa pontos de atributo · máx. ${weaponSkillCap(sid)}`, 506, 356, 11, WEAPON_SKILL_IDS.includes(sid) ? "#d08a5a" : "#6d8aa8");
-  if (statsPending()) txt("Pontos ainda não confirmados: use − para tirar ou Confirmar para fixar.", 506, 380, 11, "#ffd96a", "left", true);
-  else txt("Força usa pontos de atributo (Stats).", 506, 372, 11, "#6d6a58");
-  // confirmar / desfazer a distribuição pendente
+  column(490, 86, 430, "Proficiências (máx. 135)", PROF_IDS, STATS_LEFT.length, "wpoints", "Pontos de arma");
+
+  const sid = STATS_ORDER[game.cur];
+  const isWeaponSkill = WEAPON_SKILL_IDS.includes(sid);
+  const detailsX = isWeaponSkill ? 506 : 56;
+  ctx.strokeStyle = "rgba(192,57,43,0.35)";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(detailsX, 388);
+  ctx.lineTo(detailsX + 398, 388);
+  ctx.stroke();
+  txtWrap(attrEffect(sid, player.attrs[sid]), detailsX, 409, 12, "#a9a58f", 398, 15, 2);
+  txt((isWeaponSkill ? "Usa pontos de arma" : "Usa pontos de atributo") + " · máx. " + weaponSkillCap(sid),
+    detailsX, 446, 11, isWeaponSkill ? "#d08a5a" : "#6d8aa8");
   if (statsPending()) {
-    btn(700, 342, 104, 22, "Confirmar (F)", confirmStats, true);
-    btn(812, 342, 100, 22, "Desfazer (Z)", () => revertStats(false));
+    btn(700, 448, 104, 22, "Confirmar (F)", confirmStats, true);
+    btn(812, 448, 100, 22, "Desfazer (Z)", () => revertStats(false));
   }
   // o reset de atributos fica só no Ferro Velho (aqui confundia com a distribuição de pontos)
   hint("W/S escolhe · Enter +1 · D +5 · Backspace −1 · F confirma · Z desfaz · Shift no +/− soma 5 · C ou Esc");
@@ -2248,6 +2252,14 @@ function drawMapBase(x, y, size, color, regionColor) {
   ctx.fillStyle = shade(regionColor, -0.25);
   ctx.fillRect(middle - 1.5, bottom - Math.round(size * 0.32), 3, Math.round(size * 0.32));
 }
+function drawMapBossIcon(x, y, scale, phase, natal = false, now = performance.now()) {
+  const pulse = .7 + .3 * Math.sin(now / 220 + phase);
+  ctx.fillStyle = "rgba(0,0,0," + .45 * pulse + ")";
+  circle(x, y, 12 * scale);
+  const color = natal ? "rgb(" + Math.round(70 + 30 * pulse) + ",255," + Math.round(95 + 40 * pulse) + ")"
+    : "rgb(255," + Math.round(90 * pulse) + "," + Math.round(70 * pulse) + ")";
+  txt("☠", x, y + 7 * scale, Math.round(19 * scale), color, "center", true);
+}
 function drawMap() {
   const here = world.cell;
   if (!game.mapSel) game.mapSel = { cx: here.cx, cy: here.cy };
@@ -2286,15 +2298,7 @@ function drawMap() {
       ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
     }
     if (c.landmark) { ctx.fillStyle = "rgba(0,0,0,0.55)"; rr(x + 2, y + cs - 12, 10, 10, 2); ctx.fill(); txt({ hospital: "H", prisao: "P", bunker: "B" }[c.landmark], x + 7, y + cs - 4, 8, { hospital: "#ff7a6a", prisao: "#ffc060", bunker: "#a8e07a" }[c.landmark], "center", true); }
-    if (c.boss) {
-      const p = 0.7 + 0.3 * Math.sin(now / 220 + cx);
-      const natal = BOSSES[c.boss].natal;
-      ctx.fillStyle = `rgba(0,0,0,${0.45 * p})`; circle(x + cs / 2, y + cs / 2, 12 * fs);
-      // A caveira é a mesma dos outros chefes; só muda para verde natalino.
-      const skullColor = natal ? `rgb(${Math.round(70 + 30 * p)},255,${Math.round(95 + 40 * p)})`
-        : `rgba(255,${Math.round(90 * p)},${Math.round(70 * p)},1)`;
-      txt("☠", x + cs / 2, y + cs / 2 + 7 * fs, Math.round(19 * fs), skullColor, "center", true);
-    }
+    if (c.boss) drawMapBossIcon(x + cs / 2, y + cs / 2, fs, cx, BOSSES[c.boss].natal, now);
     if (c.tier === 8 && player.level < GRAY_LEVEL) txt("🔒", x + cs - 6, y + 9, 7, "#fff", "center");
     if (isSerralumeGateSector(c)) {
       ctx.strokeStyle = "#90d7ff"; ctx.lineWidth = 1.5;

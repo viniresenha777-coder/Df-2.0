@@ -49,7 +49,7 @@ function weaponAggro(d) {
 function weaponAggroText(d) {
   return d.aggroChance ? Math.round(d.aggroChance * 100) + "% · raio " + d.aggroRadius + (d.aggroHorde ? " · horda" : " · local") : "0% · silenciosa";
 }
-const CAT_LABEL = { pistols: "Pistola", machinegun: "Metralhadora", shotguns: "Escopeta", rifles: "Rifle", melee: "Corpo a corpo" };
+const CAT_LABEL = { pistols: "Pistola", machinegun: "Metralhadora", shotguns: "Escopeta", rifles: "Rifle", melee: "Corpo a corpo", explosives: "Explosivos" };
 
 // ---------- Arsenal ----------
 // look = formato do desenho · req = [força, proficiência] · slow = % de velocidade perdida com a arma na mão
@@ -105,7 +105,7 @@ const WLIST = [
   { id: "silenciada", name: "Pistola silenciada", short: "Silenciada", cat: "pistols", look: "pistol", dmg: 42, delay: 500, mag: 15, reload: 1100, ammo: "9mm", price: 550, req: [10, 30], len: 18, color: "#2a2a2a", sound: [0.02, 0.05] },
   { id: "incendiaria", name: "Escopeta Incendiária", short: "Incendiária", cat: "shotguns", look: "shotgun", dmg: 24, delay: 666.67, mag: 8, reload: 2400, ammo: "cartucho", price: 0, req: [40, 100], len: 28, color: "#c0502a", wood: true, pellets: 8, spread: 0.3, life: 380, burn: 18 },
   { id: "choque",   name: "MKS .50", short: "MKS .50", cat: "rifles", look: "rifle", dmg: 110, delay: 333.33, mag: 8, reload: 2200, ammo: "7.62", price: 0, req: [45, 110], len: 36, color: "#3a8ac0", speed: 19, life: 1300, stun: 0.6 },
-  { id: "lancador", name: "Lançador Espinhoso", short: "Lançador", cat: "rifles", look: "rifle", dmg: 200, delay: 666.67, mag: 6, reload: 3000, ammo: "granada", price: 0, req: [45, 110], len: 30, color: "#4a4a4a", explode: 120, speed: 8, life: 1100, sound: [1, 1], grenade: true },
+  { id: "lancador", name: "Lançador Espinhoso", short: "Lançador", cat: "explosives", look: "rifle", dmg: 200, delay: 666.67, mag: 6, reload: 3000, ammo: "granada", price: 0, req: [45, 110], len: 30, color: "#4a4a4a", explode: 120, speed: 8, life: 1100, sound: [1, 1], grenade: true },
   { id: "pistolalamina", name: "Escopeta Presa de Ferro", short: "Presa de Ferro", cat: "shotguns", look: "shotgun", dmg: 45, delay: 666.67, mag: 6, reload: 1800, ammo: "cartucho", price: 0, req: [50, 120], len: 32, color: "#b08a4a", pellets: 4, spread: 0.18, life: 420, bleed: 0.5, lifesteal: 0.05 },
   { id: "espadaserra", name: "Espada-Serra", short: "Esp.-Serra", cat: "melee", look: "chainsaw", dmg: 50, delay: 116.67, range: 70, arc: 0.8, price: 0, req: [60, 120], len: 40, color: "#a33b32", bleed: 0.6, sound: [0.6, 0.8] },
   { id: "espadafogo", name: "Espada Flamejante", short: "Esp. Fogo", cat: "melee", look: "sword", dmg: 280, delay: 666.67, range: 82, arc: 1.05, price: 0, req: [70, 120], len: 42, color: "#ff8a3a", burn: 40 },
@@ -123,6 +123,9 @@ const WLIST = [
   { id: "dominadora_x10", name: "Dominadora X-10", short: "Dominadora", cat: "shotguns", look: "ar", dmg: 20, pellets: 15, delay: 1000 / 5.734625, theoreticalRate: 6.5, mag: 24, reload: 2250, reloadMin: 270, req: [50, 120], minLevel: 50, ammo: "10 Gauge", len: 29, speed: 22, life: 350, color: "#fa60dd", rarity: { name: "Mítica", color: "#fa60dd" }, spread: 39.6 * Math.PI / 360, pelletSpread: 18 * Math.PI / 360, effectiveMeters: 14.946778125, falloff: .3, bossArmorPenetration: .15, enhancedKnockback: true, noCrit: true, stun: .15, stunMs: 1000, passOnly: "black", infernal: true, mastery: 10000, fixedUp: [12, 12, 12], noTrade: true },
   { id: "punhos",   name: "Punhos",        cat: "melee", look: "fists",   dmg: 8,   delay: 400,  range: 34, arc: 0.7,  price: 0,    req: [0, 0],   len: 8,  color: "#d2b48c", fists: true }
 ];
+const craftedVindicator = WLIST.find(weapon => weapon.id === "vingador");
+WLIST.push({...craftedVindicator, id:"vingador_saque", name:"Sniper do Vingador (Saqueada)",
+  rarity:null, dmg:craftedVindicator.dmg * .85, craftOnly:false, noLoot:true});
 // raridade de cada arma: 0 comum · 1 incomum · 2 rara · 3 épica · 4 lendária
 const W_RAR = {
   brasa_fantasma: 4,
@@ -131,7 +134,7 @@ const W_RAR = {
   deagle: 2, p90: 2, ak47: 2, m4: 2, fal: 2, spas: 2, sniper: 2, marreta: 2, serra: 2,
   vector: 3, scar: 3, m249: 3, aa12: 3, barrett: 3, espada: 3, minigun: 3, lancachamas: 3, lamina: 3,
   revolver_orn: 3, incendiaria: 3, choque: 3, baioneta: 3, lancador: 3,
-  ak_ouro: 4, katana_dragao: 4, trovao: 4, vingador: 4, besta: 4, pistolalamina: 4, espadaserra: 4, espadafogo: 4, minigun_inf: 4, minigun_inf_oficina: 4, pistola_natal: 4, dose: 3, empaladora_rr10: 4, dominadora_x10: 4, punhos: 0
+  ak_ouro: 4, katana_dragao: 4, trovao: 4, vingador: 4, vingador_saque: 4, besta: 4, pistolalamina: 4, espadaserra: 4, espadafogo: 4, minigun_inf: 4, minigun_inf_oficina: 4, pistola_natal: 4, dose: 3, empaladora_rr10: 4, dominadora_x10: 4, punhos: 0
 };
 // arte das folhas em img/ usada por cada arma (tint = filtro de cor)
 const W_SPR = {
@@ -143,7 +146,7 @@ const W_SPR = {
   espadafogo: "flamesword", ak_ouro: "ak", incendiaria: "shotgun_pump", choque: "o_sniper2", scar: "o_ar",
   // pacote CC0 "2D Guns" (OpenGameArt)
   colt: "o_pistol", glock: "o_pistol2", deagle: "o_pistol3", vector: "o_smg", p90: "o_smg2", spas: "o_shotgun2", aa12: "o_shotgun",
-  caca: "o_sniper", barrett: "o_sniper2", vingador: "o_sniper2", fal: "o_ar2", m249: "o_ar2"
+  caca: "o_sniper", barrett: "o_sniper2", vingador: "o_sniper2", vingador_saque: "o_sniper2", fal: "o_ar2", m249: "o_ar2"
 };
 const W_TINT = { ak_ouro: "sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.25)", incendiaria: "sepia(0.6) saturate(3) hue-rotate(-25deg)",
   choque: "hue-rotate(-20deg) saturate(2.2) brightness(1.1)", barrett: "grayscale(0.7) brightness(0.75)", uzi: "brightness(0.8)",

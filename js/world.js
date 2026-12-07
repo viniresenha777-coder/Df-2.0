@@ -769,6 +769,7 @@ function activateArea(reentering = false) {
   let n = Math.round(serralumeStreetPop(reg, base =>
     Math.min(18, z === 0 ? 5 : 7 + (z % REGION_ROWS) * 1.2 + base * 1.1) * ZOMBIE_MULT *
     REGIONS[base].spawn * frac * (isNight() ? 1.25 : 1)));
+  n = serralumeBossPopulation(cell, n);
   if (cell.op != null) n = Math.round(n * 0.6);
   const boss = !!cell.boss;
   if (boss) n = Math.max(n, 10);
@@ -844,6 +845,12 @@ function manageRows() { if (!game.inside && !world.pop) activateArea(); }
 // sai da área: guarda a vida do chefe e tira os zumbis
 function resetRows() {
   rememberReindeerPositions();
+  if (world.cell.serralumeBossArena) {
+    world.cell.serralumeBossHealth ??= new Map();
+    for (const boss of zombies) {
+      if (BOSSES[boss.bossId]?.model && !boss.previewHarmless && boss.hp > 0) world.cell.serralumeBossHealth.set(boss.bossId, boss.hp);
+    }
+  }
   if (world.weekendHordeSlot != null)
     world.weekendHordeEnemies = zombies.filter(z => z.weekendHordeSlot === world.weekendHordeSlot && z.hp > 0);
   for (const z of zombies) if (!z.capatazSlot && z.bossEncounter && z.bossEncounter === world.cell.bossEncounter && z.hp > 0) world.cell.bossHp = z.hp;
@@ -851,10 +858,12 @@ function resetRows() {
   if (world.pop) { world.pop = false; world.cell.leftAt = game.time; }
 }
 function trickleSpawn() {
+  if (world.cell.serralumeBossArena) spawnSerralumeArenaBosses(world.cell);
   const cell = world.cell, z = cell.zone, reg = regionOf(z), night = isNight(), calm = cell.cleared ? 0.7 : 1;
-  const cap = Math.round(serralumeStreetPop(reg, base =>
+  const ordinaryCap = Math.round(serralumeStreetPop(reg, base =>
     Math.min(45, (12 + (z % REGION_ROWS) * 2 + base * 1.6) * REGIONS[base].spawn * (night ? 1.4 : 1)) *
     ZOMBIE_MULT * calm * (cell.op != null ? 0.5 : 1)));
+  const cap = serralumeBossPopulation(cell, ordinaryCap) + (cell.serralumeBossArena ? zombies.filter(z => BOSSES[z.bossId]?.model).length : 0);
   if (zombies.length >= cap) return;
   if (calm < 1 && Math.random() < 0.3) return;
   for (let t = 0; t < 12; t++) {
@@ -896,6 +905,10 @@ function gotoCell(cell, pos) {
   const RG = REGIONS[cell.tier];
   game.banner = { text: `${cell.code} · ${cell.name}`, sub: `Área ${RG.name} · ${RG.diff}${cell.op != null ? " · posto seguro" : ""}`, t: 2600, color: RG.color };
   activateArea(true);
+  if (cell.serralumeBossArena) {
+    for (const id of cell.serralumeBossIds) loadSerralumeBossSprites(BOSSES[id].model);
+    spawnSerralumeArenaBosses(cell);
+  }
   if (!game.restoring && cell.op == null) spawnNatalBoxes();   // evento de Natal
   if (!game.restoring && !game.trans) checkpoint("troca de zona");
 }
@@ -954,4 +967,3 @@ function locationName(x, y) {
   const kinds = { res: "bairro residencial", com: "comércio", park: "praça", parking: "estacionamento", special: "centro", outpost: "posto seguro" };
   return `${c.code} · ${c.name} · ${b ? kinds[b.kind] : "rua"}`;
 }
-

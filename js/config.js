@@ -196,6 +196,10 @@ const BOSSES = {
   carrasco:   { name: "O Carrasco",   tiers: [4, 5],       healthByTier: [30000, 100000],  spd: 0.95, r: 28, skin: "#a07060", cloth: "#1a1a1a", drop: "Arma única" },
   necromante: { name: "O Necromante", tiers: [5, 6],       healthByTier: [30000, 100000],    spd: 0.9,  r: 24, skin: "#5a6a4a", cloth: "#1e2a1e", drop: "Implantes raros" },
   alfa:       { name: "O Alfa",       tiers: [6, 7],       healthByTier: [100000, 100000],  spd: 2.1,  r: 26, skin: "#7a4a3a", cloth: "#4a2a20", drop: "Equipamento premium", demonHeartChance: 0.20 },
+  serralume_slasher: {name:"Slasher", model:"slasher", sector:"AL5", tiers:[], r:26, skin:"#b88b62", cloth:"#543124", demonHeartChance:.30},
+  serralume_tillagemon: {name:"Tillagemon", model:"tillagemon", sector:"BB7", tiers:[], r:26, skin:"#d4c9a5", cloth:"#615355", demonHeartChance:.30},
+  serralume_behamut: {name:"Behamut", model:"behamut", sector:"BA19", tiers:[], r:26, skin:"#cb866d", cloth:"#47252d", demonHeartChance:.30},
+  serralume_aranha: {name:"Aranha Esquelética", model:"aranha", sector:"BF27", tiers:[], r:26, skin:"#cbb690", cloth:"#544445", demonHeartChance:.30},
   ceifador:   { name: "O Ceifador",   tiers: [7, 8],       healthByTier: [200000, 300000],  spd: 1.2,  r: 26, skin: "#3a3a3a", cloth: "#121214", drop: "Itens lendários", demonHeartChance: 0.20 },
   santa_natal: { name: "Papai Noel Zumbi", tiers: [0,1,2,3,4,5,6,7,8], hp: 1.3, spd: 1.05, r: 37, skin: "#9b6c5c", cloth: "#a12226", drop: "1 equipamento ou Gorro de Natal", natal: true },
   renas_natal: { name: "Renas Zumbis", tiers: [], r: 24, drop: "4 renas · 1 item por rena", natal: true }
@@ -460,12 +464,12 @@ const IMP_COLOR = ["#d4af37", "#e07b5a", "#c58bff"];     // comum · com penalid
 // ---------- Personagem: nível (1 a 250) e atributos ----------
 const MAX_LEVEL = 250, ATTR_MAX = 100, PLAYER_HP_CAP = 200;
 // Limites de distribuição: stats gerais até 100, Força até 100,
-// e as cinco proficiências de armas até 120 cada, em reserva separada da Força.
-const WEAPON_SKILL_IDS = ["melee", "pistols", "rifles", "shotguns", "machinegun"];
+// e as seis proficiências de armas até 135 cada, em reserva separada da Força.
+const WEAPON_SKILL_IDS = ["melee", "pistols", "rifles", "shotguns", "machinegun", "explosives"];
 const FM_MIMIC_ID = "implante_mimic", FM_ADVANCED_CASE_ID = "caixa_implante_avancada";
 function weaponSkillCap(id) {
   if (id === "str") return 100;
-  return WEAPON_SKILL_IDS.includes(id) ? 120 : ATTR_MAX;
+  return WEAPON_SKILL_IDS.includes(id) ? 135 : ATTR_MAX;
 }
 // Aos 200: 590 pontos para armas e 53 pontos extras de Stats.
 const WEAPON_CURVE = 5, WEAPON_POINTS_REALLOCATED = 56, EXTRA_STAT_POINTS = 53;
@@ -479,8 +483,13 @@ function proportionalPointsAtLevel(level, total) {
   const l = Math.min(oldCap, Math.max(1, Math.floor(level)));
   return Math.floor((l - 1) * total / (oldCap - 1));
 }
+function bonusWeaponPointsAtLevel(level) {
+  const levelsAfter200 = Math.max(0, Math.min(MAX_LEVEL, Math.floor(level)) - 200);
+  return Math.floor(levelsAfter200 * 75 / (MAX_LEVEL - 200));
+}
 function weaponPointsAtLevel(level) {
-  return legacyWeaponPointsAtLevel(level) - proportionalPointsAtLevel(level, WEAPON_POINTS_REALLOCATED);
+  return legacyWeaponPointsAtLevel(Math.min(level, 200)) - proportionalPointsAtLevel(level, WEAPON_POINTS_REALLOCATED)
+    + bonusWeaponPointsAtLevel(level);
 }
 function migrateExtraStatPoints(ch) {
   const pointsToRemove = proportionalPointsAtLevel(ch.level, WEAPON_POINTS_REALLOCATED);
@@ -519,6 +528,7 @@ function weaponPointsForLevel(level) {
 }
 // Stats mantêm os pontos regulares e recebem a parcela extra de cada nível.
 function survivalPointsForLevel(level) {
+  if (level > 200) return bonusWeaponPointsAtLevel(level) - bonusWeaponPointsAtLevel(level - 1);
   const regular = level <= 50 ? 3 : level <= 100 ? 2 : 1;
   return regular + proportionalPointsAtLevel(level, EXTRA_STAT_POINTS) - proportionalPointsAtLevel(level - 1, EXTRA_STAT_POINTS);
 }
@@ -536,9 +546,10 @@ const ATTRS = [
   { id: "pistols",    name: "Pistols",               start: 5 },
   { id: "rifles",     name: "Rifles",                start: 0 },
   { id: "shotguns",   name: "Shotguns",              start: 0 },
-  { id: "machinegun", name: "Machinegun",            start: 0 }
+  { id: "machinegun", name: "Machinegun",            start: 0 },
+  { id: "explosives", name: "Explosivos",            start: 5 }
 ];
-const CATNAME = { melee: "Melee", pistols: "Pistols", rifles: "Rifles", shotguns: "Shotguns", machinegun: "Machinegun" };
+const CATNAME = { melee: "Melee", pistols: "Pistols", rifles: "Rifles", shotguns: "Shotguns", machinegun: "Machinegun", explosives: "Explosivos" };
 function defaultAttrs() { const a = {}; ATTRS.forEach((d) => { a[d.id] = d.start; }); return a; }
 
 // ---------- Personagens (retratos em img/, cores do boneco visto de cima) ----------
@@ -562,4 +573,3 @@ const CAPES = [
 
 // ---------- Créditos e VIP ----------
 const CREDIT_PRICE = 1000, GM_COST = 1250;   // $1.000 do banco por crédito (o antitrapaça do servidor usa o mesmo valor)
-
