@@ -164,7 +164,7 @@ WLIST.push({
 
       const originalFlamer = WLIST.find(w => w.id === "lancachamas");
       WLIST.push({ ...originalFlamer, id:"lancachamas_natalino", name:"Lança-chamas Natalino",
-        short:"Natalino", credits:2000, dmg:29.75, mag:200, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
+        short:"Natalino", credits:2000, dmg:35, mag:200, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
 WLIST.push({
   ...WLIST.find(weapon => weapon.id === "minigun_inf"),
   id:"minigun_inf_dupla", name:"Minigun Vulcão Gêmeo", short:"Vulcão Gêmeo",
