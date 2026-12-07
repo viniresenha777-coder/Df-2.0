@@ -165,6 +165,13 @@ WLIST.push({
       const originalFlamer = WLIST.find(w => w.id === "lancachamas");
       WLIST.push({ ...originalFlamer, id:"lancachamas_natalino", name:"Lança-chamas Natalino",
         short:"Natalino", credits:2000, dmg:35, mag:200, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
+WLIST.push({
+  ...WLIST.find(weapon => weapon.id === "minigun_inf"),
+  id:"minigun_inf_dupla", name:"Minigun Vulcão Gêmeo", short:"Vulcão Gêmeo",
+  noLoot:true, adminExclusive:true, price:0, credits:0, req:[0,135]
+});
+W_RAR.minigun_inf_dupla = W_RAR.minigun_inf;
+W_SPR.minigun_inf_dupla = W_SPR.minigun_inf;
       const WDEF = {};
     
 WLIST.forEach((d) => {
@@ -375,8 +382,11 @@ function instName(inst) {
   const s = upSum(inst);
   return d.name + (inst.gc && inst.up.acc === 8 && inst.up.dmg === 8 && inst.up.rel === 8 ? " (GC)" : (s ? ` +${s}` : ""));
 }
-function canUse(d) { if (adm.noReq || d.fists) return true; return A("str") >= d.req[0] && A(d.cat) >= d.req[1] && (!d.minLevel || player.level >= d.minLevel); }
-function reqText(d) { return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
+function canUse(d) { if (d.id === "minigun_inf_dupla") {
+  const item = curInst();
+  return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.presente && item.semTroca)) && A("machinegun") >= 135;
+} if (adm.noReq || d.fists) return true; return A("str") >= d.req[0] && A(d.cat) >= d.req[1] && (!d.minLevel || player.level >= d.minLevel); }
+function reqText(d) { if (d.id === "minigun_inf_dupla") return "Metralhadoras 135"; return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
 function dmgMult(d) {
   const m = 1 + (A(d.cat) - 10) * 0.005;
   return m * (d.melee ? 1 + (A("str") - 10) * 0.01 : 1 + (A("acc") - 10) * 0.003) * collectionMultiplier("damage");
@@ -486,6 +496,29 @@ CB_ZHNETS.src = "img/weapons/crossbow_zhnets.webp?v=231126-zh1";
 const ARROW_ZHNETS = new Image();
 ARROW_ZHNETS.src = "img/flechas_zh.svg?v=231126-zh1";
 const weaponEmissionImages = new Map();
+let previewMinigunLava;
+function minigunLavaMask() {
+  if (previewMinigunLava) return previewMinigunLava;
+  const sprite = weaponIcon(WDEF.minigun_inf_dupla, true);
+  if (!sprite) return null;
+  const mask = document.createElement("canvas");
+  mask.width = sprite.naturalWidth;
+  mask.height = sprite.naturalHeight;
+  const layer = mask.getContext("2d", {willReadFrequently:true});
+  layer.drawImage(sprite, 0, 0);
+  const pixels = layer.getImageData(0, 0, mask.width, mask.height);
+  const data = pixels.data;
+  for (let i = 0; i < data.length; i += 4) {
+    const heat = Math.max(0, Math.min(1, (data[i] - 1.45 * data[i + 1] - 24) / 125));
+    data[i + 3] *= heat;
+    data[i] = 255;
+    data[i + 1] = 58 + 95 * heat;
+    data[i + 2] = 16;
+  }
+  layer.putImageData(pixels, 0, 0);
+  previewMinigunLava = mask;
+  return mask;
+}
 // Shotgun Sweet: pisca-pisca de Natal enrolado nos canos (espiral), acendendo em onda; ao atirar, todas brilham
 const SWEET_BULBS = ["255,70,60", "255,206,90", "90,230,120", "110,180,255"];
 const SWEET_LIGHT_FRAME_COUNT = 32;
@@ -574,12 +607,13 @@ function drawWeaponEnergy(g, id, x, y, width, equipped, flash = 0) {
   }
   if (id === "minigun_inf_oficina") id = "minigun_inf";
   if (id === "dose") { drawSweetLights(g, x, y, width, flash); return; }
-  if (id !== "trovao" && id !== "minigun_inf" && id !== "incendiaria") return;
+  if (id !== "trovao" && id !== "minigun_inf" && id !== "minigun_inf_dupla" && id !== "incendiaria") return;
   const t = performance.now() / 1000;
   const frame = Math.floor(t * 12) % 16;
+  const previewLava = id === "minigun_inf_dupla";
   const key = id + (equipped ? "_held" : "");
   let image = weaponEmissionImages.get(key);
-  if (!image) {
+  if (!previewLava && !image) {
     image = new Image();
     image.src = "img/weapons/" + key + "_emission.webp";
     weaponEmissionImages.set(key, image);
@@ -590,7 +624,20 @@ function drawWeaponEnergy(g, id, x, y, width, equipped, flash = 0) {
   g.scale(width / 128, width / 128);
   g.globalCompositeOperation = "lighter";
   g.lineJoin = g.lineCap = "round";
-  if (image.complete && image.naturalWidth) {
+  if (previewLava) {
+    const mask = minigunLavaMask();
+    if (mask) {
+      const glow = .55 + .3 * Math.sin(t * 5) + .15 * fire;
+      g.save();
+      g.globalAlpha *= glow * .55;
+      g.filter = "blur(2px)";
+      g.drawImage(mask, 0, 0, 128, 64);
+      g.filter = "none";
+      g.globalAlpha *= 1.65;
+      g.drawImage(mask, 0, 0, 128, 64);
+      g.restore();
+    }
+  } else if (image.complete && image.naturalWidth) {
     g.drawImage(image, (frame % 4) * 384, Math.floor(frame / 4) * 192, 384, 192, 0, 0, 128, 64);
   }
   if (id === "trovao") {
@@ -627,8 +674,8 @@ function drawWeaponEnergy(g, id, x, y, width, equipped, flash = 0) {
       g.lineWidth = 0.65;
       g.stroke();
     }
-  } else if (id === "minigun_inf") {
-    const cy = equipped ? 30 : 27;
+  } else if (id === "minigun_inf" || id === "minigun_inf_dupla") {
+    const cy = previewLava ? 23 : equipped ? 30 : 27;
     // A hot streak follows one barrel at a time around the cylinder.
     for (let i = 0; i < 6; i++) {
       const a = t * 5 + (i * Math.PI) / 3;

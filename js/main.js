@@ -261,8 +261,50 @@ canvas.addEventListener("mousemove", (e) => {
   if (game.paused && game.settingsOpen && game.settingsDrag) pauseSettingsDrag(mouse.x);
   portraitMouseMove(mouse.x);
 });
+let previewGrenadeNext = 0, previewGrenadeHeld = null;
+window.addEventListener("blur", () => { previewGrenadeHeld = null; });
+window.addEventListener("mouseup", e => { if (e.button === 2) previewGrenadeHeld = null; });
+function firePreviewMinigunGrenade() {
+  if (curInst()?.id !== "minigun_inf_dupla" || game.menu || game.found || game.shop || game.paused || game.over || game.hub ||
+      game.quitting || game.trans || game.updateSaving || game.inside || inSafe()) return;
+  if (!canUse(curW())) { toast("Precisa de Metralhadoras 135"); return; }
+  if (A("explosives") < 70) { toast("Lançador: precisa de Explosivos 70"); return; }
+  const now = performance.now();
+  if (now < previewGrenadeNext) return;
+  if (!(player.reserve.granada > 0)) { toast("Sem granadas na mochila"); return; }
+  const launcher = WDEF.lancador;
+  const angle = player.gunAngle ?? player.angle;
+  const barrel = muzzlePoint(undefined, true);
+  if (!barrel) return;
+  const origin = wallShotOrigin(chestPoint(), barrel, angle);
+  previewGrenadeNext = now + launcher.delay / 1.35;
+  spendAmmo("granada", 1);
+  if (origin.blocked) {
+    blockedMuzzleImpact(origin);
+  } else {
+    const toX = viewMouseX() + cam.x, toY = viewMouseY() + cam.y;
+    const distance = Math.hypot(toX - origin.x, toY - origin.y);
+    const duration = clamp(140 + distance * 1.0, 150, 750);
+    const arcLanding = {fromX:origin.x, fromY:origin.y, toX, toY};
+    bullets.push({x:origin.x,y:origin.y,px:origin.x,py:origin.y,barrel,
+      vx:0,vy:0,life:duration,max:duration,dmg:launcher.dmg*dmgMult(launcher),hit:[],
+      explode:launcher.explode,grenade:true,fx:launcher,arcLanding});
+  }
+  sfx.shot(launcher);
+  weaponNoise(launcher, player.x, player.y, player.fx.silence);
+}
 canvas.addEventListener("mousedown", (e) => {
   audioStart();
+  if (e.button === 2 && curInst()?.id === "minigun_inf_dupla") {
+    e.preventDefault();
+    const bounds = canvas.getBoundingClientRect();
+    mouse.x = (e.clientX - bounds.left) * W / bounds.width;
+    mouse.y = (e.clientY - bounds.top) * H / bounds.height;
+    updateWeaponAim();
+    firePreviewMinigunGrenade();
+    if (canUse(curW()) && A("explosives") >= 70 && player.reserve.granada > 0) previewGrenadeHeld = curInst();
+    return;
+  }
   if (e.button !== 0 || game.trans || game.updateSaving) return;
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) * (W / r.width); mouse.y = (e.clientY - r.top) * (H / r.height);
@@ -489,6 +531,10 @@ function update(dt) {
     if (player.reloading <= 0) finishReload();
   }
   // minigun de munição infinita: gira para acelerar (sem superaquecer)
+  if (previewGrenadeHeld) {
+    if (previewGrenadeHeld !== inst || !player.reserve.granada || !canUse(w) || A("explosives") < 70) previewGrenadeHeld = null;
+    else firePreviewMinigunGrenade();
+  }
   const firingInf = (w.infinite || w.spinup) && mouse.down && player.reloading === 0;
   player.spin = firingInf ? Math.min(1, player.spin + sec * 1.3) : Math.max(0, player.spin - sec * 2);
   // Armas comuns permanecem automáticas. Na Glock, só dispara se há tiros pendentes do clique.
@@ -669,6 +715,7 @@ ensureDaily();
 fmInstallWeaponAudio();
 fmBugs.start(); // botão "Reportar bug" (F8) e entrega das recompensas
 fmPagamento.start(); // entrega dos créditos comprados (Pix/cartão)
+if (grantMarcosMinigunToBackpack()) checkpoint("entrega da Minigun Vulcão Gêmeo");
 fmGifts.start(); // correio: entrega presentes do ADM quando o jogo está pronto
 fmWorld.start(); // consulta relógio oficial do servidor Supabase
 fmEventoBug.start(); // carrega calendário, missão e bônus compartilhados por todos

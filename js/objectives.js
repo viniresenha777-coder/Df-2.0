@@ -15,7 +15,7 @@ function registerWeapon(id) {
   if (!save.coll.includes(id)) { save.coll.push(id); game.objDirty = true; toast(`Nova arma na coleção: ${d.name} (${save.coll.length}/${COLL_TOTAL})`); }
   statMax("bestRarity", d.rar);
 }
-const COLL_TOTAL = WLIST.filter((d) => !d.fists).length;
+const COLL_TOTAL = WLIST.filter((d) => !d.fists && !d.adminExclusive).length;
 function basesFound() { return save.outposts.filter(Boolean).length; }
 
 // ---------- História ----------
@@ -408,7 +408,7 @@ function collectionTierIndex(weapon) {
   return COLLECTION_TIERS.findIndex(tier => tier.rarity === weaponRarity(weapon).name);
 }
 const COLLECTION_WEAPONS = COLLECTION_TIERS.map((_, index) =>
-  WLIST.filter(weapon => !weapon.fists && collectionTierIndex(weapon) === index));
+  WLIST.filter(weapon => !weapon.fists && !weapon.adminExclusive && collectionTierIndex(weapon) === index));
 function collectionTierWeapons(index) { return COLLECTION_WEAPONS[index]; }
 function cleanCollection(data) {
   const level = clamp(Math.floor(Number(data?.level) || 0), 0, COLLECTION_TIERS.length);
@@ -702,7 +702,7 @@ function drawCollection(implants = false) {
   const collection = save.collection;
   const tier = COLLECTION_TIERS[collection.level], bonus = collectionActiveBonus();
   const challenge = collection.challenge;
-  const weapons = WLIST.filter(weapon => !weapon.fists);
+  const weapons = WLIST.filter(weapon => !weapon.fists && !weapon.adminExclusive);
   const list = implants ? COLLECTION_IMPLANTS : weapons;
   const stored = implants ? collection.implants : collection.weapons;
   const base = atBase() && !fieldShelterActive();
@@ -864,4 +864,3 @@ function drawObjectives() {
   }
   hint("A/D ou Tab trocam de aba · Roda do mouse ou W/S rolam · O, E ou Esc fecha");
 }
-

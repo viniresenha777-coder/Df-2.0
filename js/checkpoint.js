@@ -61,10 +61,21 @@ function runSnapshot() {
     } : null
   };
 }
+function grantMarcosMinigunToBackpack() {
+  if (!canUseMarcosMinigun() || save.stats.minigunInfernalDuplaGranted ||
+      !save.name || !save.prof || !player || packUsed() >= packCapacity()) return false;
+  const id = "minigun_inf_dupla";
+  const alreadyOwned = [...player.slots, ...player.pack, ...save.vault].some(item => item?.id === id);
+  if (!alreadyOwned) player.pack.push({ ...newInst(id), semTroca:true });
+  save.stats.minigunInfernalDuplaGranted = 1;
+  if (!alreadyOwned) toast("Minigun Vulcão Gêmeo adicionada à mochila.");
+  return true;
+}
 function checkpoint(reason) {
   if (!game || game.over || game.quitting || game.marketBusy || !save.name || !save.prof || !world) return Promise.resolve(false);
   let payload;
   try {
+    grantMarcosMinigunToBackpack();
     save.run = runSnapshot();
     save.checkpointReason = String(reason || 'ação');
     payload = JSON.stringify(save);

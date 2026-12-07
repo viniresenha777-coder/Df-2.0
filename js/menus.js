@@ -1275,7 +1275,7 @@ const ADM_GIFT_LABEL = { dinheiro: "Dinheiro", vip: "VIP temporário", creditos:
 const ADM_GIFT_QTY = { dinheiro: 1000, vip: 1, creditos: 100, material: 10, municao: 500, suprimento: 5 };
 function admGiftOptions(g) {
   switch (g.type) {
-    case "arma": return WLIST.filter(w => !w.fists).map(w => w.id);
+    case "arma": return WLIST.filter(w => !w.fists && (!w.adminExclusive || canUseMarcosMinigun())).map(w => w.id);
     case "implante": return IMP_IDS.slice();
     case "colete": return VESTS.map((_, i) => String(i));
     case "roupa": return CLOTHING_ITEMS.filter(c => c.kind !== "pack").map(c => c.id);
@@ -1462,7 +1462,7 @@ function admRows() {
     };
     WLIST.filter(d => d.passOnly).forEach(weaponRow);
     fmBackpacks.forEach(bag => B(`${bag.name} · Mochila`, () => admGiveBackpack(bag.id)));
-    WLIST.filter(d => !d.fists && !d.passOnly).forEach(weaponRow);
+    WLIST.filter(d => !d.fists && !d.passOnly && (!d.adminExclusive || canUseMarcosMinigun())).forEach(weaponRow);
   } else if (tab === 4) {
     T("Instalar direto (sem passar pela clínica)", () => adm.direct, (v) => { adm.direct = v; });
     IMP_IDS.forEach((id) => rows.push({ label: `${IMP[id].name} · ${IMP[id].price} créditos`, val: () => "dar", act: (d, how) => { if (how === "enter") admGiveImplant(id); } }));

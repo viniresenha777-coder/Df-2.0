@@ -1343,16 +1343,48 @@ function drawBulletTracer(bullet) {
       y -= bullet.vy * trail / speedSquared;
     }
   }
+  const infernalTracer = bullet.fx?.id === "minigun_inf_dupla";
+  if (infernalTracer) {
+    const distance = Math.hypot(bullet.x - x, bullet.y - y);
+    const tail = Math.min(1, 22 / Math.max(1, distance));
+    x = bullet.x + (x - bullet.x) * tail;
+    y = bullet.y + (y - bullet.y) * tail;
+    ctx.save();
+    const heat = ctx.createLinearGradient(x, y, bullet.x, bullet.y);
+    heat.addColorStop(0, "rgba(234,67,11,0)");
+    heat.addColorStop(.66, "#ff7622");
+    heat.addColorStop(1, "#fff4ba");
+    ctx.strokeStyle = heat;
+    ctx.lineWidth = 1.25;
+    ctx.globalCompositeOperation = "lighter";
+  }
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(bullet.x, bullet.y);
   ctx.stroke();
+  if (infernalTracer) ctx.restore();
 }
 function drawMuzzleFlash(w, x, y, angle, time) {
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.translate(x, y); ctx.rotate(angle);
-  if (WEAPON_3D[w.id]) {
+  if (w.id === "minigun_inf_dupla") {
+    const power = clamp(time / 60, 0, 1);
+    const phase = 1 - power;
+    ctx.globalAlpha *= power;
+    ctx.scale(1 + phase * .27, 1 + phase * .42);
+    const heat = ctx.createRadialGradient(3, 0, 0, 3, 0, 18);
+    heat.addColorStop(0, "rgba(255,193,61,.86)");
+    heat.addColorStop(.42, "rgba(255,88,14,.46)");
+    heat.addColorStop(1, "rgba(224,43,0,0)");
+    ctx.fillStyle = heat;
+    ellipse(4, 0, 20, 13);
+    poly([[-2,0],[1,-5],[7,-4],[12,-9],[13,-3],[24,0],[14,2],[16,7],[7,4],[2,6]], "#ff6721");
+    poly([[0,0],[4,-3],[9,-2],[12,-4],[13,-1],[19,0],[11,2],[6,3]], "#fff0af");
+    ctx.fillStyle = "#ffbd63";
+    ctx.fillRect(10 + phase * 14, -5 - phase * 6, 3, 1);
+    ctx.fillRect(13 + phase * 12, 5 + phase * 5, 2, 1);
+  } else if (WEAPON_3D[w.id]) {
     ctx.globalAlpha *= Math.min(1, time / 45);
     const glow = ctx.createRadialGradient(1, 0, 0, 1, 0, 7);
     glow.addColorStop(0, "rgba(255,242,187,.9)");
@@ -1368,6 +1400,7 @@ function drawMuzzleFlash(w, x, y, angle, time) {
   }
   ctx.restore();
 }
+const PREVIEW_GRENADE_MUZZLE = [.921, .765];
 function drawWeaponShape(w, swing) {
   // armas com modelo próprio na mão (grip = ponto da empunhadura, de 0 a 1 no comprimento)
   const held = WEAPON_3D[w.id];
@@ -1824,6 +1857,23 @@ function drawProjectiles() {
       ctx.fillStyle = `rgba(255,${Math.round(180 - age * 140)},40,${0.55 * (1 - age)})`; circle(b.x, b.y, r);
       ctx.fillStyle = `rgba(255,240,180,${0.5 * (1 - age)})`; circle(b.x, b.y, r * 0.4);
       ctx.globalCompositeOperation = "source-over";
+      continue;
+    }
+    if (b.arcLanding) {
+      const arc = b.arcLanding;
+      const progress = 1 - b.life / b.max;
+      const count = Math.min(7, Math.floor(progress * 20));
+      for (let i = count; i >= 1; i--) {
+        const along = Math.max(0, progress - i * .05);
+        const x = arc.fromX + (arc.toX - arc.fromX) * along;
+        const y = arc.fromY + (arc.toY - arc.fromY) * along;
+        const radius = 2 + i * .55;
+        const smoke = ctx.createRadialGradient(x, y, 0, x, y, radius);
+        smoke.addColorStop(0, `rgba(207,200,182,${.30 - i * .026})`);
+        smoke.addColorStop(1, "rgba(207,200,182,0)");
+        ctx.fillStyle = smoke;
+        ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+      }
       continue;
     }
     if (b.grenade) {

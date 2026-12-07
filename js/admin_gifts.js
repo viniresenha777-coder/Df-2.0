@@ -59,6 +59,10 @@ const fmGifts = (() => {
 
   async function send(name, type, amount, itemId, transferivel = true, dias = 0) {
     if (!fmCloud.isActive() || !fmCloud.isAdmin()) throw new Error("Envio indisponível.");
+    if (type === "arma" && itemId === "minigun_inf_dupla") {
+      if (!canUseMarcosMinigun()) throw new Error("Arma reservada ao Marcos ADM.");
+      transferivel = false;
+    }
     const targetName = normalize(name);
     if (targetName.length < 3 || targetName.length > 16) throw new Error("Digite o nome exato do jogador.");
     if (!types.has(type)) throw new Error("Tipo de presente inválido.");

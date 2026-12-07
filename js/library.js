@@ -18,7 +18,7 @@ const LIB_CATS = [
 const LIB = { cat: -1, sel: 0, tile: 0, scroll: 0 };
 // armas de uma categoria (sem os punhos), das mais fracas para as mais raras
 function libWeapons(i) {
-  return WLIST.filter((d) => !d.fists && LIB_CATS[i].has(d)).sort((a, b) => a.rar - b.rar || a.req[1] - b.req[1] || a.dmg - b.dmg);
+  return WLIST.filter((d) => !d.fists && !d.adminExclusive && LIB_CATS[i].has(d)).sort((a, b) => a.rar - b.rar || a.req[1] - b.req[1] || a.dmg - b.dmg);
 }
 function openLibrary() { game.menu = "library"; LIB.cat = -1; LIB.sel = 0; LIB.scroll = 0; }
 // onde se consegue a arma
@@ -70,7 +70,7 @@ function drawLibrary() {
   drawLibraryList();
 }
 function drawLibraryGrid() {
-  menuFrame("Biblioteca de armas", `${WLIST.filter((d) => !d.fists).length} armas · escolha uma categoria`);
+  menuFrame("Biblioteca de armas", `${WLIST.filter((d) => !d.fists && !d.adminExclusive).length} armas · escolha uma categoria`);
   const TW = 206, TH = 196, GX = 16, GY = 16, x0 = (W - (4 * TW + 3 * GX)) / 2, y0 = 96;
   LIB_CATS.forEach((c, i) => {
     const x = x0 + (i % 4) * (TW + GX), y = y0 + Math.floor(i / 4) * (TH + GY);

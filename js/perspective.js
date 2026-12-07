@@ -316,6 +316,7 @@ const WEAPON_3D = {
   mp5: { m: "w_vector", f: "grayscale(0.6) brightness(0.9)" }, p90: { m: "w_vector", f: "hue-rotate(60deg) saturate(0.8)" },
   minigun: { m: "w_minigun" }, minigun_inf: { m: "w_fm_minigun_inf_hd", grip: 0.3, muzzleX: 0.986, heldView: true },
   minigun_inf_oficina: { m: "w_fm_minigun_inf_hd", grip: 0.3, muzzleX: 0.986, heldView: true },
+  minigun_inf_dupla: { m: "minigun-marcos-infernal", grip: 0.3, muzzleX: 0.984, muzzleY: 0.366, heldView: true },
   canoduplo: { m: "w_canoduplo" },
   // grip: arma com arte própria na mão (img/weapons/<m>_held.png quando heldView), segurada nesse ponto do comprimento
   choque: { m: "w_fm_mks50", grip: 0.22, muzzleX: 0.984, muzzleY: 0.482, heldView: true }, trovao: { m: "w_fm_trovao_hd", grip: 0.3, heldView: true, poseLayer: true, glow: "w_fm_trovao_luz" },
@@ -342,13 +343,14 @@ function weaponIcon(d, heldView = false) {
   const w = WEAPON_3D[d.id];
   if (!w) return null;
   const equipped = heldView && w.heldView;
-  const key = w.m + (equipped ? "_held" : "");
+  const previewModel = d.id === "minigun_inf_dupla";
+  const key = previewModel ? "preview_minigun_infernal" : w.m + (equipped ? "_held" : "");
   let im = WEAPON_ICON[key];
   if (!im) {
     im = WEAPON_ICON[key] = new Image();
     im.onerror = () => { im.bad = true; };
     const version = equipped && w.heldVersion ? `?v=${w.heldVersion}` : "";
-    im.src = `img/weapons/${key}.png${version}`;
+    im.src = previewModel ? "img/weapons/minigun-marcos-infernal.png" : `img/weapons/${key}.png${version}`;
   }
   return im.bad || !im.complete || !im.naturalWidth ? null : im;
 }
@@ -699,7 +701,14 @@ function hasRotatingHeldArt(w) {
   return !w.melee && !w.dual && !w.passOnly && !art?.poseLayer &&
     art?.grip != null && !!weaponIcon(w, true);
 }
-function heldBarrelOffset(w, grip) {
+function canUseMarcosMinigun() { return typeof fmCloud !== "undefined" && fmCloud.isActive() && fmCloud.userId() === "83e41a6d-c0b1-490b-8aa6-0b797dce3cba"; }
+function heldBarrelOffset(w, grip, alternate = false) {
+  if (w.id === "minigun_inf_dupla") {
+    const width = (w.len + 18);
+    const scale = Math.max(.2, grip.length / (w.len + 20));
+    const [x, y] = alternate ? PREVIEW_GRENADE_MUZZLE : [.984, .366];
+    return {x: width * (x - WEAPON_3D[w.id].grip) * scale, y: width / 2 * (y - .5) * grip.thickness};
+  }
   const art = WEAPON_3D[w.id], pistol = w.look === "pistol" || w.look === "revolver";
   const model = (w.len || 20) + 20, start = pistol ? 10 : 0;
   const scale = Math.max(.2, grip.length / (model - start));
@@ -755,7 +764,7 @@ function drawEquipmentGlow(layer, sx, sy, sw, sh, x, y, w, h, flash = false, str
   ctx.drawImage(layer, sx, sy, sw, sh, x, y, w, h);
   ctx.restore();
 }
-function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
+function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0, alternate = false) {
   const w = curW(); if (w.melee || w.fists) return null;
   if (!useSpriteChar()) {
     const reach = (w.len || 20) + 14 - (w.id === "brasa_fantasma" ? 0 : recoil);
@@ -788,7 +797,7 @@ function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0) {
     ? twistBaseAngle(weaponSpritePose(w), player.sRow | 0, spriteFrame())
     : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle);
   const held = hasRotatingHeldArt(w);
-  const barrel = held ? heldBarrelOffset(w, grip) :
+  const barrel = held ? heldBarrelOffset(w, grip, alternate) :
     { x: grip.length + (!fixedGrip && pose === "pistola" ? PISTOL_FWD : 0), y: 0 };
   const x = barrel.x - (held && !isBrasa ? recoil : 0), ca = Math.cos(a), sa = Math.sin(a);
   const kick = isBrasa ? brasaKickRecoil() : 0;
@@ -1659,4 +1668,3 @@ drawPlayerSprite = function() {
   }
   return natalCapeOriginalPlayer();
 };
-

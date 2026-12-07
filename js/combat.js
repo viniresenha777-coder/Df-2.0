@@ -321,10 +321,10 @@ function explosionEffect(x, y, r) {
   // Explosão espacial do pacote Military_Free; fallback ao som original.
   if (!fmPlaySample("explosion", {x,y,volume:.90})) sfx.shot({cat:"shotguns"});
 }
-function explode(x, y, r, dmg) {
+function explode(x, y, r, dmg, showDamage = false) {
   for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) {
     const angle = Math.atan2(z.y - y, z.x - x);
-    hurt(z, dmg, angle, true, null, isBossXpTarget(z) ? { x: Math.cos(angle) * 30, y: Math.sin(angle) * 30 } : null);
+    hurt(z, dmg, angle, !showDamage, null, isBossXpTarget(z) ? { x: Math.cos(angle) * 30, y: Math.sin(angle) * 30 } : null);
   }
   if (!game.inside) for (const o of world.obs.query(x - r, y - r, x + r, y + r)) if (o.kind === "car") carHit(o, dmg * 2);
   explosionEffect(x, y, r);
@@ -607,7 +607,8 @@ function attack() {
   }
   else for (let i = 0; i < n; i++) {
     const a = w.id === 'lancachamas_natalino' ? bulletAim : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
-    const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
+    const speed = w.id === "minigun_inf_dupla" ? 19 : (w.speed || 12);
+    const sp = speed * (w.fire ? rand(0.8, 1.2) : 1);
     bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
       dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
       grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
@@ -1308,6 +1309,15 @@ function updateBullets(dt, k) {
   const knockbacks = [];
   for (const b of bullets) {
     b.px = b.x; b.py = b.y;
+    if (b.arcLanding) {
+      const arc = b.arcLanding;
+      b.life = Math.max(0, b.life - dt);
+      const progress = 1 - b.life / b.max;
+      b.x = arc.fromX + (arc.toX - arc.fromX) * progress;
+      b.y = arc.fromY + (arc.toY - arc.fromY) * progress;
+      if (b.life === 0) explode(arc.toX, arc.toY, b.explode, b.dmg, true);
+      continue;
+    }
     if (b.ghost) { ghostBullet(b, list, dt, k); continue; }     // tiro de outro jogador: só o visual
     for (let s = 0; s < 2 && b.life > 0; s++) {
       const fromX = b.x, fromY = b.y;
@@ -1331,7 +1341,7 @@ function updateBullets(dt, k) {
         const enhanced = b.fx?.enhancedKnockback;
         const first = !enhanced || !b.shotTargets.has(z);
         if (enhanced && first) b.shotTargets.add(z);
-        const infernalMinigun = b.fx?.id === "minigun_inf" || b.fx?.id === "minigun_inf_oficina";
+        const infernalMinigun = ["minigun_inf", "minigun_inf_oficina", "minigun_inf_dupla"].includes(b.fx?.id);
         const kb = enhanced ? (first ? .9 : 0) : infernalMinigun ? .45 : b.knock ? 1.2 : .3;
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
         const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
