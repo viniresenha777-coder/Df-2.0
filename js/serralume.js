@@ -27,7 +27,9 @@ const firstTier = REGIONS.length;
 const gray = REGIONS[firstTier - 1];
 for (const [index, [name, color]] of serralumeTiers.entries()) {
   REGIONS.push({...gray, name, color, diff: "Faixa " + (index + 1),
-    hp: gray.hp * (1 + index * .15), dmg: gray.dmg * (2 + index * .15)});
+    serralume: true, serralumeBaseRegion: firstTier - 1,
+    hp: gray.hp * 2.5 * (1 + 3.5 * index / (serralumeTiers.length - 1)),
+    dmg: gray.dmg * 3.5 * (1 + 3.5 * index / (serralumeTiers.length - 1))});
   ECON.push(ECON[firstTier - 1]);
   BOSS_ARMOR_BY_REGION.push(BOSS_ARMOR_BY_REGION[firstTier - 1]);
   ZOMBIE_ARMOR_BY_REGION.push(ZOMBIE_ARMOR_BY_REGION[firstTier - 1]);
@@ -700,12 +702,14 @@ function installSerralumeConvoy(campaignProgress) {
   function eligible() { return demo || campaignProgress() >= 5; }
   function atSite() { return world.cell === sector && !game.inside; }
   function closeTo(point) { return point && Math.hypot(player.x - point.x, player.y - point.y) <= 42; }
-  function freePoint(origin, min, max) {
+  function freePoint(origin, min, max, enemy = false) {
     for (let radius = min; radius <= max; radius += 16)
       for (let i = 0; i < 16; i++) {
         const angle = i * Math.PI / 8;
         const x = origin.x + Math.cos(angle) * radius, y = origin.y + Math.sin(angle) * radius;
-        if (x >= 45 && y >= 45 && x < WORLD_W - 45 && y < WORLD_H - 45 && walkable(x, y, 18)) return {x, y};
+        if (x >= 45 && y >= 45 && x < WORLD_W - 45 && y < WORLD_H - 45 &&
+            walkable(x, y, 18) && (!enemy || (serralumeStreetSpawnClear(x,y,120) &&
+              ![...guards].some(guard => Math.hypot(guard.x-x,guard.y-y)<40)))) return {x, y};
       }
     return null;
   }
@@ -722,7 +726,7 @@ function installSerralumeConvoy(campaignProgress) {
     const missing = guardCount - state.kills - guards.size;
     for (let i = 0; i < missing; i++) {
       const zone = 80 + (i + guards.size) * 24;
-      const pos = freePoint(driver, zone, zone + 64);
+      const pos = freePoint(driver, zone, zone + 128, true);
       if (!pos) break;
       const guard = makeZombie(pos.x, pos.y, "walker", world.cell.zone);
       // Os infectados ficam perto do motorista e começam fora da interação.

@@ -860,7 +860,7 @@ function stairs(h, lvl, dir, iw, ih) {
                       : up ? `subir para o ${to}º andar` : to === 0 ? "descer para o térreo" : `descer para o ${to}º andar`;
   return { x: up ? iw - 170 : 64, y: Math.round(ih / 2 - 31), w: 104, h: 62, kind: "stairs", dir, name: "Escada", label, opened: false, items: [] };
 }
-function makeLevel(h, lvl, cleared = false) {
+function makeLevel(h, lvl, cleared = false, arrival = null) {
   const sc = buildingScale(h), iw = Math.round(W * sc[0]), ih = Math.round(H * sc[1]), floors = buildingFloors(h);
   h.iw = iw; h.ih = ih;
   const list = [];
@@ -874,9 +874,16 @@ function makeLevel(h, lvl, cleared = false) {
     const area = Math.sqrt((iw * ih) / (W * H));
     const base = h.landmark ? 2 + Math.floor(Math.random() * (2 + h.row / 5)) : 1 + Math.floor(Math.random() * Math.min(4, 1 + h.row / 3));
     const extra = h.landmark || h.type === "casa" ? 1 : 0;
-    const n = Math.round((base + extra) * area * (h.landmark ? 1 + lvl * 0.15 : 1));
+    const serralume = isSerralumeArea(world?.cell);
+    const n = Math.round((base + extra) * area * (h.landmark ? 1 + lvl * 0.15 : 1) *
+      (serralume ? SERRALUME_POPULATION_MULT : 1));
+    const keepClear = serralume ? [
+      {x:iw/2,y:ih-120}, {x:116,y:ih/2+66}, {x:iw-118,y:ih/2+66},
+      ...(arrival && Number.isFinite(arrival.x) && Number.isFinite(arrival.y)
+        ? [{x:clamp(arrival.x,56,iw-56),y:clamp(arrival.y,56,ih-56)}] : [])
+    ] : [];
     for (let i = 0; i < n; i++) {
-      const p = interiorSpot(list, iw, ih, L.zombies);
+      const p = interiorSpot(list, iw, ih, L.zombies, keepClear);
       if (!p) break;
       const z = makeZombie(p.x, p.y, pickZType(h.row), h.row);
       z.r = Math.min(z.r, 17);
@@ -1053,12 +1060,13 @@ function makeBaseInterior() {
     { x: 400, y: 230, w: 160, h: 56, color: "#5e4a36", kind: "craft", name: "Oficina" }
   ];
 }
-function interiorSpot(list, iw, ih, zombies) {
+function interiorSpot(list, iw, ih, zombies, keepClear = []) {
   iw = iw || IW(); ih = ih || IH();
   for (let t = 0; t < 40; t++) {
     const x = rand(90, iw - 90), y = rand(90, ih - 240);
     if (hits(list, x - 18, y - 18, 36, 36, 4)) continue;
     if (zombies?.some(z => Math.hypot(z.x - x, z.y - y) < 42)) continue;
+    if (keepClear.some(point => Math.hypot(point.x-x,point.y-y) < 180)) continue;
     return { x, y };
   }
   return zombies ? null : { x: W / 2, y: 140 };
@@ -1077,8 +1085,9 @@ function restoreInteriorPosition(interior) {
     for (let i = 0; i < buildingFloors(h); i++) h.levels[i] = makeLevel(h, i, true);
   } else {
     h.levels[0] ??= h.safe ?
-      { iw: W, ih: H, interior: makeBaseInterior(), zombies: [], corpses: [], decals: [], rug: null } : makeLevel(h, 0);
-    h.levels[floor] ??= makeLevel(h, floor);
+      { iw: W, ih: H, interior: makeBaseInterior(), zombies: [], corpses: [], decals: [], rug: null } :
+      makeLevel(h, 0, false, floor === 0 ? interior : null);
+    h.levels[floor] ??= makeLevel(h, floor, false, interior);
     placeSurvivor(h);
   }
   mountLevel(h, floor);
@@ -1280,3 +1289,4 @@ function insideLootState(wd) {
   });
   return out;
 }
+

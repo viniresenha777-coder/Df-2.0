@@ -736,6 +736,7 @@ function randomInArea(minDist) {
   for (let t = 0; t < 60; t++) {
     const x = rand(40, WORLD_W - 40), y = rand(40, WORLD_H - 40);
     if (Math.hypot(x - player.x, y - player.y) < minDist) continue;
+    if (!serralumeStreetSpawnClear(x, y, Math.max(minDist, SERRALUME_SPAWN_DISTANCE))) continue;
     if (nearSafe(x, y, 360) || !walkable(x, y, 16)) continue;
     return { x, y };
   }
@@ -744,7 +745,18 @@ function randomInArea(minDist) {
 function randomInRow(r, minDist) { return randomInArea(minDist); }
 function bossAlive() { const c = world.cell; return !!c.boss; }
 // chega na área: zumbis aparecem; numa área de chefe, todos vêm atrás de você
-const ZOMBIE_MULT = 1.3;   // +30% de zumbis em cada área (na chegada e no limite de quem vai aparecendo)
+const ZOMBIE_MULT = 1.3;   // +30% de zumbis nas áreas comuns.
+const SERRALUME_POPULATION_MULT = 1.7;
+const SERRALUME_SPAWN_DISTANCE = 420;
+function serralumeStreetSpawnClear(x, y, distance) {
+  if (!isSerralumeArea(world?.cell) || game.inside) return true;
+  if (Math.hypot(x-player.x,y-player.y) < distance) return false;
+  return !fmSocial.inSector().some(peer => Math.hypot(x-peer.x,y-peer.y) < distance);
+}
+function serralumeStreetPop(region, ordinary) {
+  const base = REGIONS[region].serralumeBaseRegion;
+  return base == null ? ordinary(region) : SERRALUME_POPULATION_MULT * ordinary(base);
+}
 function activateArea(reentering = false) {
   const cell = world.cell;
   if (world.pop) return;
@@ -754,13 +766,19 @@ function activateArea(reentering = false) {
     o.opened = false; o.preparedLoot = null;
   } // saques voltam depois de 5 min
   const z = cell.zone, reg = regionOf(z), frac = clamp((game.time - cell.leftAt) / 90000, 0.25, 1);
-  let n = Math.round(Math.min(18, z === 0 ? 5 : 7 + (z % REGION_ROWS) * 1.2 + reg * 1.1) * ZOMBIE_MULT * REGIONS[reg].spawn * frac * (isNight() ? 1.25 : 1));
+  let n = Math.round(serralumeStreetPop(reg, base =>
+    Math.min(18, z === 0 ? 5 : 7 + (z % REGION_ROWS) * 1.2 + base * 1.1) * ZOMBIE_MULT *
+    REGIONS[base].spawn * frac * (isNight() ? 1.25 : 1)));
   if (cell.op != null) n = Math.round(n * 0.6);
   const boss = !!cell.boss;
   if (boss) n = Math.max(n, 10);
   if (boss && cell.cleared) n = Math.round(n * 0.7);
   const before = zombies.length;
-  for (let i = 0; i < n; i++) { const p = randomInArea(420); if (p) spawnGroup(p.x, p.y, pickZType(z), z); }
+  const limit = REGIONS[reg].serralume ? before + n : Infinity;
+  for (let i = 0; i < n && zombies.length < limit; i++) {
+    const p = randomInArea(420);
+    if (p) spawnGroup(p.x, p.y, pickZType(z), z, undefined, limit - zombies.length);
+  }
   world.wave1N = 0;
   if (boss) {
     for (const m of zombies.slice(before)) { m.wave1 = !cell.cleared; alertZombie(m); }
@@ -834,7 +852,9 @@ function resetRows() {
 }
 function trickleSpawn() {
   const cell = world.cell, z = cell.zone, reg = regionOf(z), night = isNight(), calm = cell.cleared ? 0.7 : 1;
-  const cap = Math.round(Math.min(45, (12 + (z % REGION_ROWS) * 2 + reg * 1.6) * REGIONS[reg].spawn * (night ? 1.4 : 1)) * ZOMBIE_MULT * calm * (cell.op != null ? 0.5 : 1));
+  const cap = Math.round(serralumeStreetPop(reg, base =>
+    Math.min(45, (12 + (z % REGION_ROWS) * 2 + base * 1.6) * REGIONS[base].spawn * (night ? 1.4 : 1)) *
+    ZOMBIE_MULT * calm * (cell.op != null ? 0.5 : 1)));
   if (zombies.length >= cap) return;
   if (calm < 1 && Math.random() < 0.3) return;
   for (let t = 0; t < 12; t++) {
@@ -842,7 +862,8 @@ function trickleSpawn() {
     if (x < 20 || y < 20 || x > WORLD_W - 20 || y > WORLD_H - 20) continue;
     if (nearSafe(x, y, 360) || !walkable(x, y, 16)) continue;
     const before = zombies.length;
-    spawnGroup(x, y, pickZType(z), z);
+    spawnGroup(x, y, pickZType(z), z, undefined, REGIONS[reg].serralume ? cap - before : Infinity);
+    if (zombies.length === before) continue;
     if (cell.boss) for (const m of zombies.slice(before)) alertZombie(m);
     return;
   }

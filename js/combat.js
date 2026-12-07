@@ -696,6 +696,7 @@ function weaponHordeNoise(x, y, radius, now) {
       const angle = Math.random() * Math.PI * 2, dist = rand(560, 820);
       const sx = x + Math.cos(angle) * dist, sy = y + Math.sin(angle) * dist;
       if (sx < 20 || sy < 20 || sx > WORLD_W - 20 || sy > WORLD_H - 20 || nearSafe(sx, sy, 360) || !walkable(sx, sy, 16)) continue;
+      if (!serralumeStreetSpawnClear(sx, sy, SERRALUME_SPAWN_DISTANCE)) continue;
       const z = makeZombie(sx, sy, pickZType(zone), zone);
       z.state = "alert"; z.noiseX = x; z.noiseY = y; z.noiseUntil = now + 18000; z.alertT = 700;
       zombies.push(z); break;
@@ -852,7 +853,9 @@ function makeZombie(x, y, type, zone) {
   }[type];
   const z = Object.assign({
     netId: crypto.randomUUID(), x, y, r: t.r, type, zone, row: zone, pveArmor: enemyArmorForZone(zone, false), hp, maxHp: hp, dmg: (8 + sub) * t.dmg * R.dmg, hitDelay: t.hitDelay || 750,
-    speed: Math.min(2.9, (0.7 + Math.random() * 0.35 + reg * 0.1 + sub * 0.02) * t.spd) * (type === "dog" ? 0.8 : 1), hitCd: 0, angle: Math.random() * 6.283,
+    speed: Math.min(2.9, (0.7 + Math.random() * 0.35 +
+      (R.serralume ? R.serralumeBaseRegion * 0.55 : reg) * 0.1 + sub * 0.02) * t.spd) *
+      (type === "dog" ? 0.8 : 1) * (R.serralume ? 1.3 : 1), hitCd: 0, angle: Math.random() * 6.283,
     burn: 0, bleed: 0, stun: 0, chargeCd: 2000 + Math.random() * 2000, chargeT: 0, windT: 0,
     skin: pick(ZSKIN), cloth: pick(ZCLOTHES), anim: Math.random() * 10, flash: 0, spitCd: 1500 + Math.random() * 1500,
     stuckT: 0, detourT: 0, detourDir: 1, stains: [Math.random(), Math.random(), Math.random()], lunge: 0
@@ -862,9 +865,13 @@ function makeZombie(x, y, type, zone) {
 }
 function spawnZombie(x, y, type, zone, list) { (list || zombies).push(makeZombie(x, y, type, zone)); }
 // cães vêm em matilha
-function spawnGroup(x, y, type, zone, list) {
+function spawnGroup(x, y, type, zone, list, remaining = Infinity) {
   const t = ZTYPES[type], n = t.pack ? t.pack[0] + Math.floor(Math.random() * (t.pack[1] - t.pack[0] + 1)) : 1;
-  for (let i = 0; i < n; i++) spawnZombie(x + (i ? rand(-30, 30) : 0), y + (i ? rand(-30, 30) : 0), type, zone, list);
+  for (let i = 0; i < Math.min(n, remaining); i++) {
+    const sx = x + (i ? rand(-30, 30) : 0), sy = y + (i ? rand(-30, 30) : 0);
+    if (REGIONS[regionOf(zone)].serralume && (!serralumeStreetSpawnClear(sx, sy, SERRALUME_SPAWN_DISTANCE) || !walkable(sx, sy, t.r))) continue;
+    spawnZombie(sx, sy, type, zone, list);
+  }
 }
 const SANTA_RUN_SPEED = 1.45 * 1.20;
 const SANTA_WINDUP_RANGE = 120 * 1.30 * 1.20, SANTA_HIT_RANGE = 124 * 1.30 * 1.20;
@@ -1758,3 +1765,4 @@ function updateParts(dt, k) {
   game.parts = game.parts.filter((p) => p.life > 0);
   if (game.parts.length > 400) game.parts.splice(0, game.parts.length - 400);
 }
+

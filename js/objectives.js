@@ -200,7 +200,7 @@ function hordeApproachPoint(radius) {
       const x = player.x + Math.cos(angle) * distance;
       const y = player.y + Math.sin(angle) * distance;
       if (x < radius || y < radius || x > WORLD_W - radius || y > WORLD_H - radius) continue;
-      if (walkable(x, y, radius) && losClear(x, y, player.x, player.y)) return { x, y };
+      if (serralumeStreetSpawnClear(x, y, SERRALUME_SPAWN_DISTANCE) && walkable(x, y, radius) && losClear(x, y, player.x, player.y)) return { x, y };
     }
   }
   return null;
@@ -232,6 +232,7 @@ function eventsTick(dt) {
       for (let t = 0; t < 8; t++) {
         const x = player.x + Math.cos(hd.dir) * rand(680, 820) + Math.cos(perp) * off, y = player.y + Math.sin(hd.dir) * rand(680, 820) + Math.sin(perp) * off;
         if (x < 20 || y < 20 || x > WORLD_W - 20 || y > WORLD_H - 20 || !walkable(x, y, 16)) continue;
+        if (!serralumeStreetSpawnClear(x, y, SERRALUME_SPAWN_DISTANCE)) continue;
         const r = rowAt(y), z = makeZombie(x, y, pickZType(r), r);
         if (!walkable(x, y, z.r + 2)) continue;
         next = z;
@@ -863,3 +864,4 @@ function drawObjectives() {
   }
   hint("A/D ou Tab trocam de aba · Roda do mouse ou W/S rolam · O, E ou Esc fecha");
 }
+

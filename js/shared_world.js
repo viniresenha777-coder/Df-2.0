@@ -321,6 +321,7 @@ const fmWorld = (() => {
       let z = previous.get(d.netId);
       if (d.type === "abomination" && z?.dead) continue;
       const wasNew = !z;
+      if (wasNew && isSerralumeArea(cell) && Math.hypot(d.x - player.x, d.y - player.y) < Math.max(90, player.r + (d.r || 17) + 24)) continue;
       if (!z) z = makeZombie(d.x, d.y, d.type, world.cell.zone);
       const fromX = z.x, fromY = z.y;
       const previousScreams = z.screamCount || 0;
@@ -560,3 +561,4 @@ const fmWorld = (() => {
     publishZombiesNow: () => sendSnapshot(true)
   };
 })();
+
