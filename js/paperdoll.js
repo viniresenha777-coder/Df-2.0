@@ -1080,12 +1080,12 @@ function fmBalãoDetalhes(it) {
   try {
     const storedVest = kind === "vest" && (it.area === "vault" || it.area === "pack");
     const gift = kind === "vest" && !storedVest ? save.giftVests[obj.i] : obj;
-    if (gift?.validadeDias) add(gift.expiraEm ? "Vence em " + new Date(gift.expiraEm).toLocaleString("pt-BR") : "Após o primeiro uso: " + gift.validadeDias + " dia(s)", "#ffd96a");
+    if (gift?.validadeDias && gift.id !== "minigun_inf_dupla") add(gift.expiraEm ? "Vence em " + new Date(gift.expiraEm).toLocaleString("pt-BR") : "Após o primeiro uso: " + gift.validadeDias + " dia(s)", "#ffd96a");
     title = invItemName(it) || "Item";
     if (kind === "weapon") {
       const base = WDEF[obj.id],
         up = obj.up || { acc: 0, dmg: 0, rel: 0 };
-      add("Categoria: " + (CAT_LABEL[base.cat] || CATNAME[base.cat] || "Arma"), "#8bc9f5");
+      if (base.id !== "minigun_inf_dupla") add("Categoria: " + weaponCategoryLabel(base), "#8bc9f5");
       for (const [label, value] of weaponInfoRows(base, obj)) add(`${label}: ${value}`, label === "Ferro-Velho" ? "#f4c44d" : "#eee1d2");
       const sum = (up.acc || 0) + (up.dmg || 0) + (up.rel || 0);
       if (sum) {

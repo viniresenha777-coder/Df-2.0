@@ -45,7 +45,7 @@ function showJunkCodeInput(pending, x, y, w, h) {
 const SCRAP_RATE = 0.3;
 function weaponSellable(inst) {
   const d = WDEF[inst?.id];
-  return !!d && !d.fists && !d.passOnly && !inst.tokenBound && !inst.validadeDias;
+  return !!d && !d.adminExclusive && !d.fists && !d.passOnly && !inst.tokenBound && !inst.validadeDias;
 }
 function weaponBaseSellPrice(d) {
   return d.scrap || (d.shop ? Math.round(d.shop * SCRAP_RATE)

@@ -276,7 +276,7 @@ function firePreviewMinigunGrenade() {
   const barrel = muzzlePoint(undefined, true);
   if (!barrel) return;
   const origin = wallShotOrigin(chestPoint(), barrel, angle);
-  previewGrenadeNext = now + launcher.delay / 1.35;
+  previewGrenadeNext = now + launcher.delay / VULCAO_GRENADE_RATE;
   spendAmmo("granada", 1);
   if (origin.blocked) {
     blockedMuzzleImpact(origin);

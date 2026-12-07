@@ -27,7 +27,12 @@ function inSafe() { return !!(game.inside && game.inside.safe); }
 function atBase() { return !!game.hub || inSafe(); }
 
 // ---------- Detalhes de uma arma (usado em várias telas) ----------
+function weaponCategoryLabel(d) {
+  return d.id === "minigun_inf_dupla" ? "Metralhadora e Explosivos" : (CAT_LABEL[d.cat] || CATNAME[d.cat] || "Arma");
+}
+const VULCAO_GRENADE_RATE = 1.35;
 function weaponAmmoName(d) {
+  if (d.id === "minigun_inf_dupla") return "Munição infinita • Granadas";
   if (d.melee) return "Não utiliza munição";
   if (d.infinite) return "Munição infinita";
   if (d.ammo === "virote") return "Flechas";
@@ -54,6 +59,22 @@ function weaponInfoRows(d, inst) {
   const damage = d.alwaysCrit ? st.dmg * criticalDamageMultiplier(d) : st.dmg;
   const reload = inst && (d.thunder || d.vindicator) ? thunderReloadTime(st) : st.reload;
   const unavailable = !weaponSellable(item);
+  if (d.id === "minigun_inf_dupla") {
+    const launcher = WDEF.lancador, explosiveRate = 1000 * VULCAO_GRENADE_RATE / launcher.delay;
+    const combinedDps = damage * projectiles * attacks + launcher.dmg * explosiveRate;
+    const rows = [["Categoria", weaponCategoryLabel(d)], ["Munição", weaponAmmoName(d)],
+      ["Dano", `${format(damage)} × ${projectiles}; Explosivo ${format(launcher.dmg)}`],
+      ["Ataques/s", `${format(attacks)}; Explosivo ${format(explosiveRate)}`],
+      ["DPS teórico", format(combinedDps)], ["Carregador", `${format(d.mag)}; Explosivo 1`],
+      ["Recarga", `${format(reload / 1000)} s`], ...bossPierce, ["Ferro-Velho", "Venda indisponível"]];
+    if (item.validadeDias && item.expiraEm) {
+      const seconds = Math.max(0, Math.ceil((item.expiraEm - fmWorld.nowMs()) / 1000));
+      const countdown = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+        .map(value => String(value).padStart(2,"0")).join(":");
+      rows.push(["Validade restante", countdown]);
+    }
+    return rows;
+  }
   return [
     ["Munição", weaponAmmoName(d)],
     ["Dano", `${format(damage)}${projectiles > 1 ? ` × ${projectiles}` : ""}`],
