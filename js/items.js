@@ -168,7 +168,7 @@ WLIST.push({
 WLIST.push({
   ...WLIST.find(weapon => weapon.id === "minigun_inf"),
   id:"minigun_inf_dupla", name:"Minigun Vulcão Gêmeo", short:"Vulcão Gêmeo",
-  noLoot:true, adminExclusive:true, price:0, credits:0, req:[0,135]
+  noLoot:true, adminExclusive:true, price:0, credits:0, req:[0,0], minLevel:0
 });
 W_RAR.minigun_inf_dupla = W_RAR.minigun_inf;
 W_SPR.minigun_inf_dupla = W_SPR.minigun_inf;
@@ -384,9 +384,9 @@ function instName(inst) {
 }
 function canUse(d) { if (d.id === "minigun_inf_dupla") {
   const item = curInst();
-  return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.presente && item.semTroca)) && A("machinegun") >= 135;
+  return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.presente && item.semTroca));
 } if (adm.noReq || d.fists) return true; return A("str") >= d.req[0] && A(d.cat) >= d.req[1] && (!d.minLevel || player.level >= d.minLevel); }
-function reqText(d) { if (d.id === "minigun_inf_dupla") return "Metralhadoras 135"; return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
+function reqText(d) { if (d.id === "minigun_inf_dupla") return "Sem requisito de proficiência"; return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
 function dmgMult(d) {
   const m = 1 + (A(d.cat) - 10) * 0.005;
   return m * (d.melee ? 1 + (A("str") - 10) * 0.01 : 1 + (A("acc") - 10) * 0.003) * collectionMultiplier("damage");

@@ -267,8 +267,7 @@ window.addEventListener("mouseup", e => { if (e.button === 2) previewGrenadeHeld
 function firePreviewMinigunGrenade() {
   if (curInst()?.id !== "minigun_inf_dupla" || game.menu || game.found || game.shop || game.paused || game.over || game.hub ||
       game.quitting || game.trans || game.updateSaving || game.inside || inSafe()) return;
-  if (!canUse(curW())) { toast("Precisa de Metralhadoras 135"); return; }
-  if (A("explosives") < 70) { toast("Lançador: precisa de Explosivos 70"); return; }
+  if (!canUse(curW())) { toast("Arma indisponível para esta conta"); return; }
   const now = performance.now();
   if (now < previewGrenadeNext) return;
   if (!(player.reserve.granada > 0)) { toast("Sem granadas na mochila"); return; }
@@ -302,7 +301,7 @@ canvas.addEventListener("mousedown", (e) => {
     mouse.y = (e.clientY - bounds.top) * H / bounds.height;
     updateWeaponAim();
     firePreviewMinigunGrenade();
-    if (canUse(curW()) && A("explosives") >= 70 && player.reserve.granada > 0) previewGrenadeHeld = curInst();
+    if (canUse(curW()) && player.reserve.granada > 0) previewGrenadeHeld = curInst();
     return;
   }
   if (e.button !== 0 || game.trans || game.updateSaving) return;
@@ -532,7 +531,7 @@ function update(dt) {
   }
   // minigun de munição infinita: gira para acelerar (sem superaquecer)
   if (previewGrenadeHeld) {
-    if (previewGrenadeHeld !== inst || !player.reserve.granada || !canUse(w) || A("explosives") < 70) previewGrenadeHeld = null;
+    if (previewGrenadeHeld !== inst || !player.reserve.granada || !canUse(w)) previewGrenadeHeld = null;
     else firePreviewMinigunGrenade();
   }
   const firingInf = (w.infinite || w.spinup) && mouse.down && player.reloading === 0;
