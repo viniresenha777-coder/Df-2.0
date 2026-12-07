@@ -1129,6 +1129,12 @@ function installSerralumeConvoy(campaignProgress) {
   function objective(mission) {
     if (!isHere(mission) || game.inside) return null;
     const houses = world.buildings.filter(building => building.door);
+    // Capítulo 4, missão 1: o registro fica na portaria da prisão de BC20,
+    // nunca na porta aleatória de uma casa vizinha.
+    if (mission.chapter === 3 && mission.point === 0) {
+      const prison = houses.find(building => building.type === "prisao" && building.landmark);
+      return prison ? doorFront(prison) : null;
+    }
     if (!houses.length) return null;
     const site = mission.chapter === 0 && mission.point === 0 ? houses.find(b => b.quarantine) : null;
     const house = site || houses[Math.min(houses.length - 1, mission.point)];
