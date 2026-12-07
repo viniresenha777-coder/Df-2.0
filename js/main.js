@@ -289,7 +289,7 @@ function firePreviewMinigunGrenade() {
     const arcLanding = {fromX:origin.x, fromY:origin.y, toX, toY};
     bullets.push({x:origin.x,y:origin.y,px:origin.x,py:origin.y,barrel,
       vx:0,vy:0,life:duration,max:duration,dmg:vulcaoGrenadeDamage(curInst())*dmgMult(launcher),hit:[],
-      explode:launcher.explode,grenade:true,fx:launcher,arcLanding,vulcaoWeapon:weapon});
+      explode:launcher.explode*1.10,grenade:true,fx:launcher,arcLanding,vulcaoWeapon:weapon});
   }
   sfx.shot(launcher);
   weaponNoise(launcher, player.x, player.y, player.fx.silence);
