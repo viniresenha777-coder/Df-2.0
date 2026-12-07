@@ -534,7 +534,9 @@ function buyCreditWeapon(id) {
   if (save.credits < d.credits) { toast(`Precisa de ${d.credits.toLocaleString("pt-BR")} créditos (compre em $ Compre Créditos)`); return; }
   if (player.slots.indexOf(null) < 0 && packUsed() >= packCapacity()) { toast("Mochila cheia"); return; }
   save.credits -= d.credits;
-  addWeapon(newInst(id)); registerWeapon(id);
+  const weapon = newInst(id);
+  if (id === "minigun_inf") weapon.creditShopOrigin = true;
+  addWeapon(weapon); registerWeapon(id);
   persist(); checkpoint("compra de arma por créditos"); sfx.level();
   game.banner = { text: `${d.name} comprada!`, sub: "Abra a mochila (B) para equipar", t: 2600, gold: true };
 }

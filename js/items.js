@@ -196,6 +196,7 @@ const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "snip
 const FIELD_HAMMER_ID = "martelo_campo";
 const BRASA_BLUEPRINT = "blueprint_brasa_fantasma";
 const MATS = {
+  blueprint_vulcao_gemeo: {name:"Blueprint Minigun Vulcão Gêmeo",price:0,chance:0.0006,rar:4,blueprint:true,short:"VULCÃO GÊMEO"},
         blueprint_lancachamas_natalino: { name:"Blueprint Lança-chamas Natalino", price:0, chance:.00067,
           rar:4, blueprint:true, short:"LANÇA-CHAMAS NATALINO", art:"img/mats/blueprint_lancachamas_natalino.png" },
   [BRASA_BLUEPRINT]: {
@@ -248,6 +249,7 @@ function cashProtection(pack = player.pack) {
 function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.toLocaleString("pt-BR")} ao morrer.`; }
 const NATAL_CAPE_RECIPE = { clothing: "capa_natalina", mats: { manto_veludo: 1, fecho_dourado: 1 }, money: 0, level: 0 };
 const RECIPES = [
+  {id:"minigun_inf_dupla", needCreditInfernal:true, mats:{blueprint_vulcao_gemeo:2,nucleo:150,eletronicos:170,pecas:510},money:25000000,level:0},
         { id:"lancachamas_natalino", mats:{ blueprint_lancachamas_natalino:2, coracao_demonio:2, nucleo:25, sucata:25 }, money:6000000, level:0 },
   { id: "brasa_fantasma", mats: { [BRASA_BLUEPRINT]: 1, [BRASA_IGNITION_STAGE.item]: 1 }, money: 0, level: 0 },
   { id: "serra",       mats: { sucata: 6, pecas: 3, eletronicos: 3 },     money: 20000, level: 10 },
@@ -385,7 +387,7 @@ function instName(inst) {
 function canUse(d) { if (d.id === "minigun_inf_dupla") {
   const item = curInst();
   if (item?.id === d.id && item.validadeDias && item.expiraEm && item.expiraEm <= fmWorld.nowMs()) return false;
-  return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.presente && item.semTroca));
+  return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.semTroca && (item.presente || item.workshopVulcao === true)));
 } if (adm.noReq || d.fists) return true; return A("str") >= d.req[0] && A(d.cat) >= d.req[1] && (!d.minLevel || player.level >= d.minLevel); }
 function reqText(d) { if (d.id === "minigun_inf_dupla") return "Sem requisito de proficiência"; return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
 function dmgMult(d) {
