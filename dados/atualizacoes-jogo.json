@@ -18,5 +18,10 @@
     "title": "Hordas diárias nos dois mapas",
     "text": "Hordas de 500 zumbis chegam ao mapa original e a Serralume todos os dias, das 02h às 04h, das 08h às 10h, das 14h às 16h e das 21h às 23h, no horário de Brasília. Os setores mudam a cada 10 minutos.",
     "publishedAt": "2026-12-08T00:15:38Z"
+  },
+  {
+    "publishedAt": "2026-12-08T18:59:13.216Z",
+    "title": "Hordas de 500 no mapa de Serralume",
+    "text": "Os setores com horda ficam destacados em vermelho no mapa de Serralume. São 500 zumbis por setor e a rotação é de 10 minutos. Se você já eliminou a horda, ela não volta no mesmo ciclo ao recarregar ou retornar ao setor."
   }
 ]

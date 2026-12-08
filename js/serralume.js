@@ -217,6 +217,7 @@ const originalMapKey = mapKey;
 drawMap = function () {
   if (world.cell.cx < firstColumn) return originalDrawMap();
   menuFrame("Mapa de Serralume", "884 setores · dificuldade crescente do sul para o norte");
+  const event=weekendHordeSchedule(), now=performance.now();
   const step = Math.floor(Math.min((H - 134) / 31, (W - 265) / 31));
   const left = 36, top = 77;
   for (let i = 0; i < regionSize; i++) {
@@ -229,6 +230,7 @@ drawMap = function () {
     ctx.fillStyle = cell ? REGIONS[cell.tier].color : "#080908";
     ctx.fillRect(px + 1, py + 1, step - 2, step - 2);
     if (!cell) continue;
+    if(event?.sectors.has(cell))drawDailyHordeMapCell(px,py,step,now);
     if (cell === world.cell || (game.mapSel?.cx === cell.cx && game.mapSel?.cy === y)) {
       ctx.strokeStyle = cell === world.cell ? "#ffe18b" : "#fff4d2";
       ctx.lineWidth = 1.5;
@@ -264,6 +266,15 @@ drawMap = function () {
   txt("⌂ Base segura · ☠ Chefes · P Prisão · H Hospital · B Bunker", side, top + 270, 11, "#e3d9b9", "left");
   txt("N ou Esc fecha", side, top + 293, 12, "#e3d9b9", "left");
   if (canTeleportInSerralume()) txt("Clique ou Enter para teletransportar", side, top + 314, 11, "#ffe08e", "left");
+  if(event){
+    const pending=bossNow()<event.spawnAt;
+    const seconds=Math.max(0,Math.ceil(((pending?event.spawnAt:event.ends)-bossNow())/1000));
+    const time=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
+    txt("Vermelho piscando · Horda de 500 zumbis",side,top+335,12,"#ff7465","left");
+    txt((pending?"Hordas chegam em ":"Próxima rotação em ")+time,side,top+356,12,"#ff7465","left");
+    if(event.sectors.has(selected)&&dailyHordeCleared(event.slot,selected))
+      txt("Horda concluída neste setor",side,top+377,12,"#a9db90","left");
+  }
   drawMapAsk();
 };
 mapKey = function (key) {

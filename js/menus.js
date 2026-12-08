@@ -2269,6 +2269,14 @@ function drawMapBossIcon(x, y, scale, phase, natal = false, now = performance.no
     : "rgb(255," + Math.round(90 * pulse) + "," + Math.round(70 * pulse) + ")";
   txt("☠", x, y + 7 * scale, Math.round(19 * scale), color, "center", true);
 }
+function drawDailyHordeMapCell(x,y,cs,now){
+  const pulse = (1 + Math.sin(now / 210)) / 2;
+  ctx.fillStyle = "rgba(255,20,20," + (0.42 + pulse * 0.42) + ")";
+  ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2);
+  ctx.strokeStyle = "#ff3028";
+  ctx.lineWidth = 2 + pulse;
+  ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
+}
 function drawMap() {
   const here = world.cell;
   if (!game.mapSel) game.mapSel = { cx: here.cx, cy: here.cy };
@@ -2298,14 +2306,7 @@ function drawMap() {
       ctx.fillStyle = RG.color; ctx.globalAlpha = c.visited ? 0.95 : 0.6; ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2); ctx.globalAlpha = 1;
       if (c.tier === 6) { ctx.strokeStyle = "#55555c"; ctx.lineWidth = 1; ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3); }
     }
-    if (event?.sectors.has(c)) {
-      const pulse = (1 + Math.sin(now / 210)) / 2;
-      ctx.fillStyle = "rgba(255,20,20," + (0.42 + pulse * 0.42) + ")";
-      ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2);
-      ctx.strokeStyle = "#ff3028";
-      ctx.lineWidth = 2 + pulse;
-      ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
-    }
+    if (event?.sectors.has(c)) drawDailyHordeMapCell(x, y, cs, now);
     if (c.landmark) { ctx.fillStyle = "rgba(0,0,0,0.55)"; rr(x + 2, y + cs - 12, 10, 10, 2); ctx.fill(); txt({ hospital: "H", prisao: "P", bunker: "B" }[c.landmark], x + 7, y + cs - 4, 8, { hospital: "#ff7a6a", prisao: "#ffc060", bunker: "#a8e07a" }[c.landmark], "center", true); }
     if (c.boss) drawMapBossIcon(x + cs / 2, y + cs / 2, fs, cx, BOSSES[c.boss].natal, now);
     if (c.tier === 8 && player.level < GRAY_LEVEL) txt("🔒", x + cs - 6, y + 9, 7, "#fff", "center");
