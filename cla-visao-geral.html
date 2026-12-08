@@ -5,7 +5,7 @@
 <title>Clã · Fronteira Morta</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#151110;color:#f9e8ce;font:16px system-ui}main{max-width:980px;margin:auto;padding:24px}a{color:#ffcf85}header{border-bottom:2px solid #a16a35;margin-bottom:20px}nav{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}button,select,input{font:inherit;color:inherit;background:#29201b;border:1px solid #846447;border-radius:6px;padding:8px}button{cursor:pointer}button[aria-selected=true],button:hover{background:#743426}button:disabled{opacity:.5;cursor:default}section{background:#211915;border:1px solid #5a4539;border-radius:9px;padding:18px}h2,h3{margin:0 0 12px}p{line-height:1.5}form,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0}.row{padding:8px 0;border-bottom:1px solid #49362c}fieldset{border:1px solid #684738;width:100%;display:flex;gap:10px;flex-wrap:wrap}small{color:#e8be92}input,select{max-width:100%}#status{min-height:1.5em;color:#ffce87}
-</style>
+</style><style>.vault-history{max-height:9rem;overflow-y:auto;scrollbar-gutter:stable;padding-right:.5rem;overflow-wrap:anywhere}.vault-pages{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin-top:.45rem}</style>
 <style id="clan-overview">
 :root{color-scheme:dark}body{background:radial-gradient(ellipse at top,#3b4033,#171b17 54%,#0e100f);color:#f1e6cf}main{max-width:1320px;padding:18px}header{border-color:#8c7956;display:flex;align-items:center;flex-wrap:wrap;gap:14px}header h1{font:700 clamp(1.35rem,3vw,2.3rem) Georgia,serif;margin:8px 0}header p{margin:4px 0 10px;color:#c0b08f}section,.panel{background:linear-gradient(140deg,#22281e,#131813);border:1px solid #867759;border-radius:8px;min-width:0}#content.overview{display:grid;grid-template-columns:1fr 1.12fr .94fr;gap:12px;background:none;border:0;padding:0}.panel{padding:14px}.panel h2{font:700 1.15rem Georgia,serif;text-transform:uppercase;border-bottom:1px solid #695b43;padding-bottom:10px}.panel.buildings{grid-column:1/3}.panel.ranking{grid-column:3;grid-row:2}.row{border-color:#454939}button,select,input{background:#17201a;border-color:#797151}button{background:linear-gradient(#3e5032,#263520)}button:hover,button[aria-selected=true]{background:linear-gradient(#88713e,#4f3a1c);color:#fff3cf}select,input{max-width:100%}small,a,#status{color:#e8c794}nav button{flex:1}fieldset{border-color:#716246}.balance-large{font:bold 2rem Georgia;color:#ecd196;margin:0 0 10px}
 @media(max-width:880px){#content.overview{grid-template-columns:1fr 1fr}.panel.buildings,.panel.ranking{grid-column:auto;grid-row:auto}}
@@ -33,7 +33,7 @@ const status=document.querySelector("#status");
 const fmt=new Intl.NumberFormat("pt-BR");
 const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
 document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
-window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy, vaultService, itemName, requests)=>{
+window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy, vaultService, itemName, requests, fetchVaultHistory)=>{
  const heading=document.querySelector("#clan-heading");
  heading.textContent=clan.nome;
  const crest=add(heading,"span","","clan-crest");
@@ -201,8 +201,37 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   };
   add(vault,"h3","Histórico");
   const history=add(vault,"div","","vault-history");history.tabIndex=0;
-  if(!current.historico.length)add(history,"p","Ainda não houve movimentações.");
-  for(const event of current.historico)add(history,"p",event.nome+" · "+(event.acao==="depositar"?"depositou ":"retirou ")+itemName(event.item,event.item.kind?"pack":"bag")+(event.item.qty?" ×"+event.item.qty:""));
+  history.setAttribute("role","region");history.setAttribute("aria-label","Movimentações do baú");
+  const controls=add(vault,"nav","","vault-pages");controls.setAttribute("aria-label","Páginas do histórico");
+  const newer=add(controls,"button","Mais recentes"), label=add(controls,"span"), older=add(controls,"button","Mais antigas");
+  label.setAttribute("role","status");
+  const pages=[];
+  let page=0;
+  async function loadPage(index,cursor){
+   newer.disabled=older.disabled=true;
+   label.textContent="Carregando…";
+   try{
+    if(!pages[index])pages[index]=fetchVaultHistory?await fetchVaultHistory(cursor):{eventos:current.historico,proximo:null};
+    page=index;
+    const {eventos,proximo}=pages[index];
+    history.replaceChildren();history.scrollTop=0;
+    if(!eventos.length)add(history,"p","Ainda não houve movimentações.");
+    for(const event of eventos){
+     const date=event.quando?new Date(event.quando).toLocaleString("pt-BR")+" · ":"";
+     add(history,"p",date+event.nome+" · "+(event.acao==="depositar"?"depositou ":"retirou ")+itemName(event.item,event.item.kind?"pack":"bag")+(event.item.qty?" ×"+event.item.qty:""));
+    }
+    label.textContent="Página "+(index+1);
+    newer.disabled=index===0;
+    older.disabled=!proximo;
+   }catch{
+    label.textContent="Falha ao carregar. Tente novamente.";
+    newer.disabled=page===0;
+    older.disabled=false;
+   }
+  }
+  newer.onclick=()=>loadPage(page-1,null);
+  older.onclick=()=>pages[page]?loadPage(page+1,pages[page].proximo):loadPage(0,null);
+  loadPage(0,null);
  }
  tile.onclick=()=>{if(vault.open)return;vault.showModal();showVault();};
  const bank=panel("Cofre e doações","donations");

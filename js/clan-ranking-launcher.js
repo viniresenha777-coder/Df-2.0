@@ -198,13 +198,17 @@
             const r=args?await client.rpc("fm_cla_responder_solicitacao",args):await client.rpc("fm_cla_listar_solicitacoes");
             if(r.error)throw new Error(r.error.message);
             return r.data;
+          },async cursor=>{
+            const r=await client.rpc("fm_cla_bau_historico_pagina",{p_antes:cursor});
+            if(r.error)throw new Error(r.error.message);
+            return r.data;
           });
         };
         const listener=e=>{if(e.origin===location.origin&&e.source===frame.contentWindow&&e.data?.type==="fm-clan-close")windowDialog.close();};
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=bau-quantidade";
+        frame.src="/cla-visao-geral.html?v=bau-historico-paginas";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";
