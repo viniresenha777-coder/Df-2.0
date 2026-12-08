@@ -1431,8 +1431,21 @@ const storedDronePreview=save.marcosDroneTrial || {};
 const previewDroneOwned=[true,true,true];
 let workshopEquippedDrone=[0,1,2].includes(storedDronePreview.active)?storedDronePreview.active:0;
 const dronePreviewState=[],dronePreviewStatus=[];
-const droneImplantSlots=[0,1,2].map(i=>storedDronePreview.implants?.[i]===true);
-const droneDamageBoost=1.10,busterSearchBoost=.85;
+const droneImplantSlots=[0,1,2].map(i=>{
+  const item=storedDronePreview.implants?.[i];
+  return item===true||item?.legacy===true?{legacy:true}:IMP[item?.id]?item:null;
+});
+const robotImplantFx=index=>{
+  const item=droneImplantSlots[index];
+  if(item?.legacy)return index===1?{searchSpeed:100/0.85-100}:{firepower:10};
+  return item?implantFx(item,0,[item]):{};
+};
+const robotStatMultiplier=bonus=>Math.max(0,1+(Number(bonus)||0)/100);
+const robotDamageMultiplier=index=>robotStatMultiplier(robotImplantFx(index).firepower);
+const robotImplantDef=index=>{
+  const item=droneImplantSlots[index];
+  return item?.legacy?{name:["Módulo do bípedo","Módulo do Buster","Módulo de combate"][index],art:["t2_violence","t2_salvage","t2_violence"].map(id=>IMP[id].art)[index]}:IMP[item?.id];
+};
 function saveDronePreview(){
   if (!canUseMarcosMinigun()) return;
   save.marcosDroneTrial={active:workshopEquippedDrone,implants:droneImplantSlots,robots:dronePreviewState.map(snapshot=>snapshot?.())};
@@ -1461,11 +1474,6 @@ function installBipedCompanionPreview() {
     const warning=hp<=0?"Quebrado":!battery?"Sem bateria":percentage<=15?"Bateria baixa":"";
     return {detail:"Bateria "+percentage+"%",warning};
   };
-  const droneImplants=[
-    {name:"Módulo do bípede",art:"img/implantes_t/t2_ironskin.webp",effect:"+10% de dano"},
-    {name:"Módulo do Buster",art:"img/implantes_t/t2_salvage.webp",effect:"15% menos tempo por busca"},
-    {name:"Módulo de combate",art:"img/implantes_t/t2_violence.webp",effect:"+10% de dano"}
-  ];
   let equipmentDrone=0, workshopMode=false;
   const inventory=document.createElement("dialog");
   inventory.style.cssText="width:min(620px,95vw);max-height:85vh;box-sizing:border-box;background:#171f18;color:#ffda84;border:1px solid #a18752;padding:16px;border-radius:8px";
@@ -1481,7 +1489,7 @@ function installBipedCompanionPreview() {
       </section>
       <section>
         <div>Implante do robô</div><div data-drone-implant style="margin:5px 0;text-align:center"></div>
-        <button type="button" data-drone-implant-equip>Equipar implante</button>
+        <select aria-label="Implante da mochila" data-drone-implant-choice></select> <button type="button" data-drone-implant-equip>Equipar implante</button>
         <button type="button" data-drone-implant-remove>Retirar implante</button>
       </section>
     </div>
@@ -1502,6 +1510,7 @@ function installBipedCompanionPreview() {
   const storeItem=inventory.querySelector("[data-biped-store]");
   const message=inventory.querySelector("[data-biped-message]");
   const implantSlot=inventory.querySelector("[data-drone-implant]");
+  const implantChoice=inventory.querySelector("[data-drone-implant-choice]");
   const equipImplant=inventory.querySelector("[data-drone-implant-equip]");
   const removeImplant=inventory.querySelector("[data-drone-implant-remove]");
   const energy=inventory.querySelector("[data-biped-energy]");
@@ -1517,7 +1526,7 @@ function installBipedCompanionPreview() {
   }
   function refreshCargo(){
     const names=["Robô bípede","Buster","Drone de combate"];
-    const module=droneImplants[equipmentDrone];
+    const module=robotImplantDef(equipmentDrone);
     const equipped=droneImplantSlots[equipmentDrone];
     const editing=canEquipDrone();
     inventory.querySelector("[data-drone-equipment-title]").textContent=(workshopMode?"Equipar · ":"Inventário · ")+names[equipmentDrone];
@@ -1533,14 +1542,21 @@ function installBipedCompanionPreview() {
     unlockSlot.disabled=!editing||!previewDroneOwned[0]||!nextPrice||save.credits<nextPrice;
     inventory.querySelector("[data-drone-workshop-note]").hidden=editing;
     implantSlot.replaceChildren();
-    if(equipped||editing){
+    if(module){
       const image=new Image(56,56);
       image.src=module.art;image.alt=module.name;
       implantSlot.append(image);
     }
-    implantSlot.append(document.createTextNode(equipped||editing?module.name+" · "+module.effect:"Vazio"));
-    equipImplant.disabled=!editing||Boolean(equipped);
-    removeImplant.disabled=!editing||!equipped;
+    implantSlot.append(document.createTextNode(module?module.name:"Vazio"));
+    if(module){
+      const bonus=fxText(robotImplantFx(equipmentDrone));
+      if(bonus)implantSlot.append(document.createTextNode(" · "+bonus));
+    }
+    implantChoice.replaceChildren(...player.bag.flatMap((item,index)=>IMP[item?.id]?
+      [new Option(implantName(item),index)]:[]));
+    implantChoice.hidden=!editing||Boolean(equipped);
+    equipImplant.disabled=!editing||Boolean(equipped)||!implantChoice.options.length;
+    removeImplant.disabled=!editing||!equipped||(!equipped.legacy&&player.bag.length>=BAG_MAX);
     const cells=Math.floor(player.reserve[energyItem]||0);
     energy.textContent="Bateria "+Math.floor(100*battery/maxBattery)+"% · Células de energia "+cells;
     recharge.disabled=!(canOpenCargo()||editing)||!cells||battery>=maxBattery;
@@ -1626,14 +1642,22 @@ function installBipedCompanionPreview() {
   });
   equipImplant.addEventListener("click",()=>{
     if(!canEquipDrone()||droneImplantSlots[equipmentDrone])return;
-    droneImplantSlots[equipmentDrone]=true;
+    if(!implantChoice.options.length)return;
+    const index=Number(implantChoice.value), item=player.bag[index];
+    if(!IMP[item?.id])return;
+    droneImplantSlots[equipmentDrone]=player.bag.splice(index,1)[0];
     saveDronePreview();
+    checkpoint("equipar implante no robô");
     refreshCargo();
   });
   removeImplant.addEventListener("click",()=>{
     if(!canEquipDrone())return;
-    droneImplantSlots[equipmentDrone]=false;
+    const item=droneImplantSlots[equipmentDrone];
+    if(!item||(!item.legacy&&player.bag.length>=BAG_MAX))return;
+    if(!item.legacy)player.bag.push(item);
+    droneImplantSlots[equipmentDrone]=null;
     saveDronePreview();
+    checkpoint("retirar implante do robô");
     refreshCargo();
   });
   inventory.querySelector("[data-drone-equipment-close]").addEventListener("click",()=>inventory.close());
@@ -1686,7 +1710,7 @@ function installBipedCompanionPreview() {
     game.previewDroneRepair=repairDrone;
     game.previewDroneStatus=()=>({hp,maxHp,armor,repairScrap,battery,maxBattery,permanentSlots:permanentSlots()});
     game.previewDroneEquipment=openDroneEquipment;
-    game.previewBipedWeapon=()=>({damage:weapon.dmg*(droneImplantSlots[0]?droneDamageBoost:1),projectiles:3,interval:donor.delay*1.4/.8});
+    game.previewBipedWeapon=()=>({damage:weapon.dmg*robotDamageMultiplier(0),projectiles:3,interval:donor.delay*1.4/.8});
     game.previewDroneDrawEntry=drawDroneEntry;
     game.previewDroneDrawHub=()=>{
       if(!art||!isWorkshopDroneActive(0))return;
@@ -1754,7 +1778,7 @@ function installBipedCompanionPreview() {
     for(const variation of [-.045,0,.045]){
       const a=angle+variation;
       bullets.push({x:barrel.x,y:barrel.y,px:barrel.x,py:barrel.y,barrel,
-        vx:Math.cos(a)*16,vy:Math.sin(a)*16,life:480,max:480,dmg:weapon.dmg*(droneImplantSlots[0]?droneDamageBoost:1),hit:[],fx:weapon});
+        vx:Math.cos(a)*16,vy:Math.sin(a)*16,life:480,max:480,dmg:weapon.dmg*robotDamageMultiplier(0),hit:[],fx:weapon});
     }
     drone.nextShot=now+donor.delay*(1.4+.3*Math.sin(now*.001))/.8;
     drone.flashUntil=now+55;
@@ -1913,9 +1937,20 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
   };
   function roll(){
     const zone=rowAt();
-    let value=Math.random()*10000;
-    const [kind]=weights.find(([,n])=>(value-=n)<0);
-    if(kind==="vest")return lootVest(zone);
+    const fx=robotImplantFx(1);
+    const adjusted=weights.map(([kind,weight])=>{
+      const bonus={vest:fx.armorFind,blueprint:(fx.blueprintFind||0)+(fx.miscBlueprintFind||0),implant:fx.implantLoot,mat:(fx.miscFind||0)+(fx.scavenger||0),food:fx.scavenger,water:fx.scavenger,med:fx.scavenger}[kind];
+      return [kind,weight*robotStatMultiplier(Number(kind)?fx.hunter:bonus)];
+    });
+    const total=adjusted.reduce((sum,[,weight])=>sum+weight,0);
+    let value=Math.random()*total;
+    const [kind]=(adjusted.find(([,weight])=>(value-=weight)<0)||adjusted[0]);
+
+    if(kind==="vest")return {...lootVest(zone),mcArmor:0};
+    if(kind==="ammo"){
+      const ammo=randomAmmoDrop(zone);
+      return {type:"ammo",ammo,amt:Math.max(1,Math.round(lootAmt(REGULAR_LOOT.ammo)*AMMO[ammo].box*robotStatMultiplier(fx.ammoLoot)))};
+    }
     if(kind==="blueprint"){
       const pool=Object.keys(MATS).filter(id=>MATS[id].blueprint&&!(id.includes("vulcao")));
       return pool.length?{type:"mat",id:pick(pool),amt:1}:null;
@@ -1948,12 +1983,13 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
   function refresh(){
     const implant=dialog.querySelector("[data-buster-implant]");
     implant.replaceChildren();
-    if(droneImplantSlots[1]){
+    const module=robotImplantDef(1);
+    if(module){
       const icon=new Image(42,42);
-      icon.src="img/implantes_t/t2_salvage.webp";icon.alt="";
+      icon.src=module.art;icon.alt="";
       implant.append(icon);
     }
-    implant.setAttribute("aria-label",droneImplantSlots[1]?"Módulo de busca equipado":"Encaixe de implante vazio");
+    implant.setAttribute("aria-label",module?module.name:"Encaixe de implante vazio");
     refreshFuel();
     const slots=dialog.querySelector("[data-slots]");
     slots.replaceChildren();
@@ -2029,11 +2065,11 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
       searchTime+=dt;
       if(target?.opened)target=null;
       target??=world.lootList.find(spot=>spot.table&&["comum","car","trash"].includes(spot.table)&&!spot.opened&&spot.searchable!==false&&!searched.has(spot)&&Math.hypot(spot.x-outsideRoger.x,spot.y-outsideRoger.y)>100);
-      if(target&&flyTo(target.x,target.y,dt)&&searchTime>=searchInterval*(droneImplantSlots[1]?busterSearchBoost:1)){
+      if(target&&flyTo(target.x,target.y,dt)&&searchTime>=searchInterval/Math.max(.1,robotStatMultiplier(robotImplantFx(1).searchSpeed))){
         target.opened=true;
         target.openedAt=game.time;
         searched.set(target,target.openedAt);target=null;searchTime=0;
-        const item=Math.random()<findChance?roll():null;
+        const item=Math.random()<Math.min(1,findChance*robotStatMultiplier(robotImplantFx(1).lootSpots))?roll():null;
         if(item){
           cargo.push(item);
           saveDronePreview();
@@ -2132,9 +2168,10 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("drone-combate")
   function refresh(){
     ammo.forEach((amount,i)=>{cells[i].textContent=".50 · "+amount+"/"+stack;});
     cells[3].replaceChildren();
-    if(droneImplantSlots[2]){
+    const module=robotImplantDef(2);
+    if(module){
       const icon=new Image(42,42);
-      icon.src="img/implantes_t/t2_violence.webp";icon.alt="Módulo de combate";
+      icon.src=module.art;icon.alt=module.name;
       cells[3].append(icon);
     }else cells[3].textContent="Implante · vazio";
     ammoStock.textContent="Mochila .50 · "+(player.reserve[ammoType]||0);
@@ -2206,7 +2243,7 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("drone-combate")
       const index=ammo.findIndex(amount=>amount>0);
       ammo[index]--;
       bullets.push({x:m.x,y:m.y,px:m.x,py:m.y,barrel:m,
-        vx:Math.cos(angle)*18,vy:Math.sin(angle)*18,life:155,max:155,dmg:weapon.dmg*(droneImplantSlots[2]?droneDamageBoost:1),hit:[],fx:weapon});
+        vx:Math.cos(angle)*18,vy:Math.sin(angle)*18,life:155,max:155,dmg:weapon.dmg*robotDamageMultiplier(2),hit:[],fx:weapon});
     }
     burst=(burst+1)%sciFiDroneSpecs.burst;
     nextShot=game.time+(burst?donor.delay:burstGap)/sciFiDroneSpecs.cadenceMultiplier;
@@ -2405,7 +2442,7 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
       ];
     }else{
       const spec=sciFiDroneSpecs, rifle=WDEF.ak47;
-      const damage=rifle.dmg*spec.damageMultiplier*(droneImplantSlots[2]?droneDamageBoost:1);
+      const damage=rifle.dmg*spec.damageMultiplier*robotDamageMultiplier(2);
       const period=((spec.burst-1)*rifle.delay+spec.burstGap)/spec.cadenceMultiplier;
       rows=[
         "Rajada de "+spec.burst+" disparos · dois bocais",
