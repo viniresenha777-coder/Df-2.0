@@ -28,5 +28,10 @@
     "publishedAt": "2026-12-08T19:03:19.892Z",
     "title": "Hordas guardam os zumbis restantes",
     "text": "Volte ao setor ou recarregue no mesmo ciclo para continuar com os zumbis que faltavam. Eles continuam perseguindo você e contornam obstáculos. O próximo ciclo volta a ter 500 zumbis por setor."
+  },
+  {
+    "title": "Painel de atualizações desobstruído",
+    "text": "Removemos o indicador flutuante do robô que cobria as novidades do jogo.",
+    "publishedAt": "2026-12-08T19:08:56.532Z"
   }
 ]

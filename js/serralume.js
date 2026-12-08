@@ -2509,24 +2509,16 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
     game.money=combatCraftPrice;
     for(const [id,qty] of Object.entries(combatRecipe))addMat(id,Math.max(0,qty-matCount(id)));
   }
-  const hud=document.createElement("div");
-  hud.dataset.droneStatus="";
-  hud.style.cssText="position:fixed;right:15px;top:82px;z-index:25;pointer-events:none;padding:7px 10px;background:#171f18e8;border:1px solid #a18752;border-radius:6px;color:#f0e6c9;font:13px 'Trebuchet MS',sans-serif";
-  document.body.append(hud);
   let previousWarning="";
-  function drawCompanionStatus(){
+  function notifyCompanionWarning(){
     const status=dronePreviewStatus[workshopEquippedDrone]?.();
-    hud.hidden=!status||game.hub||Boolean(game.menu)||game.over||Boolean(document.querySelector("dialog[open]"));
-    if(hud.hidden)return;
+    if(!status||game.hub||game.menu||game.over||document.querySelector("dialog[open]"))return;
     const warning=status.warning?names[workshopEquippedDrone]+" · "+status.warning:"";
-    const text=names[workshopEquippedDrone]+" · "+status.detail+(status.warning?" · "+status.warning:"");
-    if(hud.textContent!==text)hud.textContent=text;
-    hud.style.color=warning?"#ffb27e":"#f0e6c9";
     if(warning&&warning!==previousWarning)toast(warning);
     previousWarning=warning;
   }
-  drawCompanionStatus();
-  setInterval(drawCompanionStatus,300);
+  notifyCompanionWarning();
+  setInterval(notifyCompanionWarning,300);
   setInterval(saveDronePreview,5000);
   window.addEventListener("pagehide",saveDronePreview);
 }
