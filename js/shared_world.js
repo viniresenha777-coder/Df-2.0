@@ -408,8 +408,14 @@ const fmWorld = (() => {
     if (!game.inside && cell.boss === "capataz") restoreCapatazCorpses(cell);
     if (game.inside) game.inside.zombies = next;
     else {
+      const hordeSlot=data.weekendHordeSlot??null;
+      if(hordeSlot!=null){
+        if(next.some(z=>z.weekendHordeSlot===hordeSlot)){
+          if(dailyHordeCleared(hordeSlot))for(let i=next.length-1;i>=0;i--)if(next[i].weekendHordeSlot===hordeSlot)next.splice(i,1);
+        }else registerClearedDailyHorde(hordeSlot);
+      }
       zombies = next;
-      world.weekendHordeSlot = data.weekendHordeSlot ?? null;
+      world.weekendHordeSlot = hordeSlot;
       world.weekendHordeEnemies = null;
     }
     if (!game.inside) world.pop = true; // evita recriar zumbis locais diferentes após entrar na área

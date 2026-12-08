@@ -9,7 +9,7 @@ const save = {
   giftVests: {}, passBackpacks: {}, passBackpackEquipped: null, vest: -1, fmInventoryOrder: [], clothing: { jacket: "cl_moletom", pants: "cl_pants_cargo_futurista", boots: "cl_boots_sapatos_couro" }, roupaInicial: true, outposts: OUTPOSTS.map((o, i) => i === 0), muted: false, hud: 0, skin: 0, cape: 0, prof: null, name: "", classicChar: false, vestDur: {}, vestUpgrades: {}, vestShow: true, music: true, gfx: 2, ambientVolume: 0.55, brightness: 1.0,
   costuraInverno: 0,
   brasaIgnitionProgress: 0,
-  stats: {}, serralumeAccessCard: false, serralumeUnlocked: false, bossLootClaims: {}, bossFightAttempts: {}, respawnOutpost: null, story: 0, ach: {}, daily: null, coll: [], collection: { weapons: {}, implants: {}, level: 0, challenge: null }, vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
+  stats: {}, serralumeAccessCard: false, serralumeUnlocked: false, bossLootClaims: {}, bossFightAttempts: {}, clearedDailyHordes: {}, respawnOutpost: null, story: 0, ach: {}, daily: null, coll: [], collection: { weapons: {}, implants: {}, level: 0, challenge: null }, vestsOwned: VESTS.map(() => false), clothesOwned: {}, vestVer: 2,
   char: { level: 1, xp: 0, points: 0, wpoints: 0, weaponPointDebt: 0, skillCurve: WEAPON_CURVE, attrs: defaultAttrs() },
   retVer: 1   // jogo novo: desconta sozinho o dinheiro que o servidor reteve (evita reter duas vezes)
 };
@@ -187,6 +187,7 @@ function loadSave() {
     save.brightness = Number.isFinite(s.brightness) ? clamp(s.brightness, 0.55, 1.6) : 1;
     save.gfx = s.gfx === 0 || s.gfx === 1 ? s.gfx : 2;
     save.stats = s.stats && typeof s.stats === "object" ? s.stats : {};
+    save.clearedDailyHordes = cleanClearedDailyHordes(s.clearedDailyHordes);
     save.bossLootClaims = Object.fromEntries(Object.entries(s.bossLootClaims || {}).filter(([key, items]) =>
       BOSS_CLAIM_KEY.test(key) && Array.isArray(items)));
     save.bossFightAttempts = Object.fromEntries(Object.entries(s.bossFightAttempts || {})

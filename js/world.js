@@ -89,6 +89,28 @@ function weekendHordeRoute() {
 }
 const WEEKEND_HORDE_STARTS = [0, 1, 2, 4, 5, 6];
 const WEEKEND_HORDE_MIN_DISTANCE = 600;
+function cleanClearedDailyHordes(entries, slot=Math.floor(Date.now()/WEEKEND_HORDE_MS)) {
+  return Object.fromEntries(Object.entries(entries||{}).filter(([code,value])=>
+    /^[A-Z]{1,2}[1-9][0-9]?$/.test(code)&&value===slot));
+}
+function dailyHordeStorageKey() {
+  return SAVE_KEY+":hordas:"+(fmCloud.userId()||save.name||"local");
+}
+function dailyHordeCleared(slot,cell=world.cell) {
+  if(save.clearedDailyHordes[cell.code]===slot)return true;
+  try{return JSON.parse(localStorage.getItem(dailyHordeStorageKey())||"{}")[cell.code]===slot;}
+  catch{return false;}
+}
+function registerClearedDailyHorde(slot,cell=world.cell) {
+  if(dailyHordeCleared(slot,cell))return;
+  save.clearedDailyHordes={...cleanClearedDailyHordes(save.clearedDailyHordes,slot),[cell.code]:slot};
+  try{
+    const key=dailyHordeStorageKey();
+    const entries=cleanClearedDailyHordes(JSON.parse(localStorage.getItem(key)||"{}"),slot);
+    localStorage.setItem(key,JSON.stringify({...entries,[cell.code]:slot}));
+  }catch{}
+  checkpoint("horda diária concluída");
+}
 function tickWeekendHordes() {
   const now = bossNow(), event = weekendHordeSchedule(now);
   const sector = event?.sectors.get(world.cell);
@@ -102,6 +124,11 @@ function tickWeekendHordes() {
     world.weekendHordeEnemies = null;
   }
   if (slot == null || now < (world.weekendHordeRetryAt || 0)) return;
+  if(dailyHordeCleared(slot)){
+    world.weekendHordeSlot=slot;
+    world.weekendHordeEnemies=null;
+    return;
+  }
 
   const survivors = [player];
   if (typeof fmSocial !== "undefined") survivors.push(...fmSocial.online().filter(fmSocial.sameLocation));

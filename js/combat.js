@@ -1153,6 +1153,10 @@ function killZombie(z, passWeapon) {
   }
   // Um pacote atrasado não cria corpo, experiência ou recompensa após o fim.
   if (!holidayEnemyActive(z)) return;
+  const hordeSlot=z.weekendHordeSlot;
+  if(hordeSlot!=null&&world.weekendHordeSlot===hordeSlot&&
+    hordeSlot===Math.floor(bossNow()/WEEKEND_HORDE_MS)&&weekendHordeRemaining(hordeSlot)===0)
+    registerClearedDailyHorde(hordeSlot);
   const canCredit = !isLimitedScheduledBoss(z) ||
     (scheduledBossAttempts(z.bossEncounter) < BOSS_ATTEMPT_LIMIT && z.bossFighters?.includes(bossFightPlayerId()));
   if (canCredit && passWeapon?.passInstance && WDEF[passWeapon.id]?.passOnly) {

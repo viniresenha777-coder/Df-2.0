@@ -334,11 +334,13 @@ function bugBossLoot(id, zone) {
   return [Math.random() < .65 ? lootEntry("weapon", TABLES.boss, "boss", zone) : lootVest(zone)];
 }
 const SERRALUME_GOLD_WEAPONS = Object.freeze(["ak_ouro","katana_dragao","besta","pistolalamina","espadaserra"]);
+const SERRALUME_EPIC_WEAPONS = Object.freeze(WLIST.filter(d=>weaponRarity(d)===RARITY[3]&&!d.noLoot&&!d.craftOnly&&!d.fists).map(d=>d.id));
 function bossLoot(id, zone) {
   if (BOSSES[id]?.model) {
-    const items = [{type:"weapon", inst:newInst(pick(SERRALUME_GOLD_WEAPONS))}];
-    if (Math.random() < BOSSES[id].demonHeartChance) items.push({type:"mat", id:"coracao_demonio", amt:1});
-    return items;
+    const roll=Math.random(), heart=BOSSES[id].demonHeartChance;
+    if(roll<heart)return [{type:"mat",id:"coracao_demonio",amt:1}];
+    const pool=roll<(1+heart)/2&&SERRALUME_EPIC_WEAPONS.length?SERRALUME_EPIC_WEAPONS:SERRALUME_GOLD_WEAPONS;
+    return [{type:"weapon",inst:newInst(pick(pool))}];
   }
   if (BOSSES[id]?.bug) return bugBossLoot(id, zone);
   if (BOSSES[id]?.natal && typeof fmNatalActive === "function" && !fmNatalActive()) return [];
