@@ -411,7 +411,9 @@ const fmWorld = (() => {
       const hordeSlot=data.weekendHordeSlot??null;
       if(hordeSlot!=null){
         if(next.some(z=>z.weekendHordeSlot===hordeSlot)){
-          if(dailyHordeCleared(hordeSlot))for(let i=next.length-1;i>=0;i--)if(next[i].weekendHordeSlot===hordeSlot)next.splice(i,1);
+          const killed=dailyHordeKills(hordeSlot,world.cell), cleared=dailyHordeCleared(hordeSlot);
+          for(let i=next.length-1;i>=0;i--)if(next[i].weekendHordeSlot===hordeSlot&&
+            (cleared||killed.has(dailyHordeEnemyIndex(next[i],hordeSlot,world.cell))))next.splice(i,1);
         }else registerClearedDailyHorde(hordeSlot);
       }
       zombies = next;

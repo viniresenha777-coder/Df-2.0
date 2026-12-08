@@ -111,6 +111,43 @@ function registerClearedDailyHorde(slot,cell=world.cell) {
   }catch{}
   checkpoint("horda diária concluída");
 }
+function cleanDailyHordeProgress(data,slot){
+  return Object.fromEntries(Object.entries(data||{}).filter(([code,entry])=>
+    /^[A-Z]{1,2}[1-9][0-9]?$/.test(code)&&entry?.slot===slot&&Array.isArray(entry.killed))
+    .map(([code,entry])=>[code,{slot,killed:[...new Set(entry.killed.filter(id=>Number.isInteger(id)&&id>=0&&id<WEEKEND_HORDE_SIZE))]}]));
+}
+const dailyHordeProgressCache=new Map();
+function dailyHordeKills(slot,cell){
+  const key=dailyHordeStorageKey()+":progresso", identity=key+":"+cell.code;
+  const cached=dailyHordeProgressCache.get(identity);
+  if(cached?.slot===slot)return cached.killed;
+  let stored={};
+  try{stored=cleanDailyHordeProgress(JSON.parse(localStorage.getItem(key)||"{}"),slot);}catch{}
+  const saved=cleanDailyHordeProgress(save.dailyHordeProgress,slot);
+  const killed=new Set([...(stored[cell.code]?.killed||[]),...(saved[cell.code]?.killed||[])]);
+  dailyHordeProgressCache.set(identity,{slot,killed});
+  return killed;
+}
+function dailyHordeEnemyIndex(enemy,slot,cell){
+  const prefix="fim-semana:"+slot+":"+cell.code+":";
+  if(!enemy.netId?.startsWith(prefix))return -1;
+  const suffix=enemy.netId.slice(prefix.length);
+  return /^\d{1,3}$/.test(suffix)&&Number(suffix)<WEEKEND_HORDE_SIZE?Number(suffix):-1;
+}
+function recordDailyHordeKill(enemy,slot,cell){
+  const index=dailyHordeEnemyIndex(enemy,slot,cell);
+  if(index<0)return;
+  const killed=dailyHordeKills(slot,cell);
+  if(killed.has(index))return;
+  killed.add(index);
+  const entry={slot,killed:[...killed]};
+  save.dailyHordeProgress={...cleanDailyHordeProgress(save.dailyHordeProgress,slot),[cell.code]:entry};
+  try{
+    const key=dailyHordeStorageKey()+":progresso";
+    const stored=cleanDailyHordeProgress(JSON.parse(localStorage.getItem(key)||"{}"),slot);
+    localStorage.setItem(key,JSON.stringify({...stored,[cell.code]:entry}));
+  }catch{}
+}
 function tickWeekendHordes() {
   const now = bossNow(), event = weekendHordeSchedule(now);
   const sector = event?.sectors.get(world.cell);
@@ -124,7 +161,7 @@ function tickWeekendHordes() {
     world.weekendHordeEnemies = null;
   }
   if (slot == null || now < (world.weekendHordeRetryAt || 0)) return;
-  if(dailyHordeCleared(slot)){
+  if(dailyHordeCleared(slot)||dailyHordeKills(slot,world.cell).size>=sector.count){
     world.weekendHordeSlot=slot;
     world.weekendHordeEnemies=null;
     return;
@@ -170,7 +207,9 @@ function tickWeekendHordes() {
   }
 
   world.weekendHordeSlot = slot;
+  const killed=dailyHordeKills(slot,world.cell);
   for (let i = 0; i < sector.count; i++) {
+    if(killed.has(i))continue;
     const p = available[i % available.length];
     const enemy = makeZombie(p.x, p.y, pickZType(world.cell.zone), world.cell.zone);
     enemy.netId = "fim-semana:" + slot + ":" + world.cell.code + ":" + i;

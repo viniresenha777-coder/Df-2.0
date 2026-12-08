@@ -1154,9 +1154,10 @@ function killZombie(z, passWeapon) {
   // Um pacote atrasado não cria corpo, experiência ou recompensa após o fim.
   if (!holidayEnemyActive(z)) return;
   const hordeSlot=z.weekendHordeSlot;
-  if(hordeSlot!=null&&world.weekendHordeSlot===hordeSlot&&
-    hordeSlot===Math.floor(bossNow()/WEEKEND_HORDE_MS)&&weekendHordeRemaining(hordeSlot)===0)
-    registerClearedDailyHorde(hordeSlot);
+  if(hordeSlot!=null&&world.weekendHordeSlot===hordeSlot&&hordeSlot===Math.floor(bossNow()/WEEKEND_HORDE_MS)){
+    recordDailyHordeKill(z,hordeSlot,world.cell);
+    if(weekendHordeRemaining(hordeSlot)===0)registerClearedDailyHorde(hordeSlot);
+  }
   const canCredit = !isLimitedScheduledBoss(z) ||
     (scheduledBossAttempts(z.bossEncounter) < BOSS_ATTEMPT_LIMIT && z.bossFighters?.includes(bossFightPlayerId()));
   if (canCredit && passWeapon?.passInstance && WDEF[passWeapon.id]?.passOnly) {
@@ -1538,6 +1539,54 @@ function holidayStrike(z) {
 const ZATK_MS = 560, ZATK_HIT = 0.45;
 function zReach(z) { if (z.reach) return z.reach; if (z.bossId === "ceifador") return REAPER_REACH; return z.r + player.r + (z.type === "dog" ? 12 : 18) * Math.max(1, z.r / 13); }
 
+const hordeStreetNavigation=new WeakMap();
+function hordeStreetTarget(z) {
+  const size=42,radius=Math.ceil(z.r),width=Math.ceil(WORLD_W/size),height=Math.ceil(WORLD_H/size);
+  let grids=hordeStreetNavigation.get(world);
+  if(!grids){grids=new Map();hordeStreetNavigation.set(world,grids);}
+  let grid=grids.get(radius);
+  const clear=(x,y,tx,ty)=>{
+    const steps=Math.max(1,Math.ceil(Math.hypot(tx-x,ty-y)/12));
+    for(let i=0;i<=steps;i++){
+      const px=x+(tx-x)*i/steps,py=y+(ty-y)*i/steps;
+      if(!walkable(px,py,radius)||serralumeSafePoint(px,py,radius))return false;
+    }
+    return true;
+  };
+  if(!grid){
+    const nodes=Array.from({length:width*height},(_,i)=>{
+      const x=(i%width+.5)*size,y=(Math.floor(i/width)+.5)*size;
+      return x<WORLD_W-radius&&y<WORLD_H-radius&&walkable(x,y,radius)&&!serralumeSafePoint(x,y,radius)?{x,y,neighbors:[]}:null;
+    });
+    nodes.forEach((node,i)=>{
+      if(!node)return;
+      for(const next of [i%width<width-1?i+1:-1,i+width]){
+        const neighbor=nodes[next];
+        if(neighbor&&clear(node.x,node.y,neighbor.x,neighbor.y)){node.neighbors.push(next);neighbor.neighbors.push(i);}
+      }
+    });
+    grid={nodes,flows:{}};grids.set(radius,grid);
+  }
+  const nearest=(x,y,flow)=>{
+    const col=Math.floor(x/size),row=Math.floor(y/size);
+    let nearest=-1,best=Infinity;
+    for(let iy=Math.max(0,row-2);iy<=Math.min(height-1,row+2);iy++)
+      for(let ix=Math.max(0,col-2);ix<=Math.min(width-1,col+2);ix++){
+        const index=iy*width+ix,node=grid.nodes[index];
+        if(!node||flow&&flow[index]<0)continue;
+        const distance=(x-node.x)**2+(y-node.y)**2;
+        if(distance>=best||!clear(x,y,node.x,node.y))continue;
+        best=distance;nearest=index;
+      }
+    return nearest;
+  };
+  const goal=nearest(player.x,player.y);
+  if(goal<0)return null;
+  const flow=interiorFlow(grid,"horde",goal),initial=nearest(z.x,z.y,flow);
+  if(initial<0)return null;
+  const following=grid.nodes[flow[initial]];
+  return following&&clear(z.x,z.y,following.x,following.y)?following:grid.nodes[initial];
+}
 function updateZombies(dt, k) {
   const list = Zs();
   for (const z of list) {
@@ -1576,6 +1625,8 @@ function updateZombies(dt, k) {
       z.anim += Math.abs(step) * 0.12;
       continue;
     }
+    const pursuingHorde = z.weekendHordeSlot != null;
+    if(pursuingHorde)alertZombie(z);
     const zt = ZTYPES[z.type];
     const closeLineClear = !game.inside || d >= Math.max(115, zReach(z)) || losClear(z.x, z.y, player.x, player.y);
     if (z.type === "abomination" && abominationAttack(z, dt, d)) continue;
@@ -1615,7 +1666,6 @@ function updateZombies(dt, k) {
       z.puddleCd = (z.puddleCd || 0) - dt * ZOMBIE_ATTACK_RATE;
       if (z.puddleCd <= 0) { addHazard(z.x, z.y, 24, 4000, 4 + diffOf(z.zone) * 2, "poison"); z.puddleCd = 1400; }
     }
-    const pursuingHorde = z.weekendHordeSlot != null;
     if (!game.inside && d > 1400 && !pursuingHorde) continue; // longe demais: parado
     if (z.horde || pursuingHorde) alertZombie(z);
     if (z.alertT > 0) z.alertT -= dt;
@@ -1649,7 +1699,7 @@ function updateZombies(dt, k) {
       if (zt.ranged && !z.boss) {
         z.spitCd -= dt * ZOMBIE_ATTACK_RATE;
         if (d < 330 && losClear(z.x, z.y, player.x, player.y)) {
-          if (d < 170) step = -z.speed * 0.6 * k; else if (d < 290) step = 0;
+          if (!pursuingHorde) { if (d < 170) step = -z.speed * 0.6 * k; else if (d < 290) step = 0; }
           if (z.spitCd <= 0) { spit(z); z.spitCd = z.boss ? 900 : 2200 + Math.random() * 1200; }
         }
       }
@@ -1662,6 +1712,17 @@ function updateZombies(dt, k) {
           ang = Math.atan2(target.y - z.y, target.x - z.x);
           step = Math.min(step, Math.hypot(target.x - z.x, target.y - z.y));
         } else step = 0;
+      }
+      if(pursuingHorde&&!game.inside&&step>0&&!retreating&&!dodging){
+        if(game.time>=(z.hordePathAt||0)){
+          z.hordePathAt=game.time+300+Math.random()*160;
+          z.hordeTarget=z.stuckT>100||!losClear(z.x,z.y,player.x,player.y)?hordeStreetTarget(z):null;
+        }
+        target=z.hordeTarget;
+        if(target&&Math.hypot(target.x-z.x,target.y-z.y)>3){
+          ang=Math.atan2(target.y-z.y,target.x-z.x);
+          step=Math.min(step,Math.hypot(target.x-z.x,target.y-z.y));
+        }
       }
       if (step !== 0) moveZ(z, ang, step);
       z.angle = target && step > 0 ? ang : Math.atan2(dy, dx);

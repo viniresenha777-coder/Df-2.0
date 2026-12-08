@@ -23,5 +23,10 @@
     "publishedAt": "2026-12-08T18:59:13.216Z",
     "title": "Hordas de 500 no mapa de Serralume",
     "text": "Os setores com horda ficam destacados em vermelho no mapa de Serralume. São 500 zumbis por setor e a rotação é de 10 minutos. Se você já eliminou a horda, ela não volta no mesmo ciclo ao recarregar ou retornar ao setor."
+  },
+  {
+    "publishedAt": "2026-12-08T19:03:19.892Z",
+    "title": "Hordas guardam os zumbis restantes",
+    "text": "Volte ao setor ou recarregue no mesmo ciclo para continuar com os zumbis que faltavam. Eles continuam perseguindo você e contornam obstáculos. O próximo ciclo volta a ter 500 zumbis por setor."
   }
 ]
