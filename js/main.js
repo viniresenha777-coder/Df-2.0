@@ -621,6 +621,8 @@ function draw() {
   if (game.hub && !game.over) {
     ctx = mainCtx; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawHub();
+    game.previewDroneDrawHub?.();
+    game.previewFlyingCompanionDrawHub?.();
     if (game.shop || game.menu || game.found) game.clicks = [];   // com um menu aberto, a base atrás não recebe clique
     if (game.shop) { drawCreditShop(); menuToast(); }
     if (game.menu) drawMenu();
@@ -654,6 +656,7 @@ function drawWorldView(shx, shy) {
     drawProjectiles(); drawNetShots();
     if (game.escort && !game.over) drawSurvivor(game.escort.x, game.escort.y, game.escort.ang, game.escort.stepDist, game.escort.moving);
     if (!game.over && !drawPlayerSprite()) drawPlayer();
+    game.previewDroneDrawEntry?.()?.f();
     drawInteriorWalls("front");   // paredes da frente por cima do personagem
   } else {
     drawSortedScene(); // câmera inclinada: prédios, postes, zumbis e você ordenados pela profundidade (pés)
@@ -675,6 +678,7 @@ function drawWorldView(shx, shy) {
   // números de dano ficam acima da luz, sempre legíveis
   ctx.save();
   ctx.translate(-Math.round(cam.x) + shx, -Math.round(cam.y) + shy);
+  if (!game.inside) { game.previewFlyingCompanionDraw?.(); game.previewCombatDroneDraw?.(); }
   for (const f of game.floats) {
     ctx.globalAlpha = Math.min(1, f.t / 300);
     txt(f.text, f.x, f.y - (700 - f.t) / 20, f.crit ? 16 : 12, f.money ? "#8fe08a" : f.thunderCrit ? "#ff4f4f" : f.crit ? "#ffd96a" : "#ffb0a0", "center", true);

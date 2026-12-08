@@ -1825,7 +1825,8 @@ function craftRecipeAvailable(recipe) {
 // transforma um Enter/clique pendente em fabricação de outro item.
 function craftRecipeIndexes() { return RECIPES.map((_, i) => i).filter(i => craftRecipeAvailable(RECIPES[i])); }
 function craftKey(k) {
-  if (k === "tab") { game.ctab = ((game.ctab || 0) + 1) % 3; game.ccur = 0; game.cstat = 0; return; }
+  if (game.ctab===3 && k!=="tab" && ["w","s","arrowup","arrowdown","enter"].includes(k)) { game.previewDroneWorkshopKey?.(k); return; }
+  if (k === "tab") { game.ctab = ((game.ctab || 0) + 1) % (game.previewDroneEnabled ? 4 : 3); game.ccur = 0; game.cstat = 0; return; }
   if (game.ctab === 0 && ["w", "arrowup", "s", "arrowdown"].includes(k)) {
     const indexes = craftRecipeIndexes(), selected = indexes.indexOf(game.ccur);
     const direction = k === "w" || k === "arrowup" ? -1 : 1;
@@ -2024,12 +2025,15 @@ function drawCraft() {
     btn(W - 276, 20, 236, 30, c ? `V: consertar · $${c}` : "Colete inteiro", repairVest, !!c, !c);
     txt(condition.text, W - 158, 65, 12, condition.color, "center", true, 234);
   }
-  ["Criar equipamentos", "Melhorar armas", "Melhorar coletes"].forEach((t, i) => {
-    const x = 60 + i * 290, sel = game.ctab === i;
+  const tabs=["Criar equipamentos", "Melhorar armas", "Melhorar coletes"];
+  if(game.previewDroneEnabled)tabs.push("Robô");
+  tabs.forEach((t, i) => {
+    const x = tabs.length===4 ? 35+i*225 : 60+i*290, sel = game.ctab === i;
     txt(t, x + 100, 104, 15, sel ? "#ffd96a" : "#6d6a58", "center", true);
     if (sel) { ctx.fillStyle = "#ffd96a"; ctx.fillRect(x + 30, 110, 140, 2); }
     regClick(x, 88, 200, 26, () => { game.ctab = i; game.ccur = 0; game.cstat = 0; });
   });
+  if(game.ctab===3&&game.previewDroneEnabled){game.previewDroneWorkshopDraw?.();return;}
   const px = 600, pw = 320;
   ctx.fillStyle = "rgba(10,14,9,0.32)"; rr(px - 10, 122, pw + 20, 400, 8); ctx.fill();   // painel translúcido (sem fundo preto)
   if (game.ctab === 0) {

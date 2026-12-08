@@ -216,6 +216,8 @@ function drawSortedScene() {
       list.push({ y: online.y + 0.4, f: () => drawOnlinePlayer(online) });
   }
   if (!game.over) list.push({ y: player.y + 0.5, f: () => { if (!drawPlayerSprite()) drawPlayer(); } });
+  const companion=game.previewDroneDrawEntry?.();
+  if(companion)list.push(companion);
   list.sort((a, b) => a.y - b.y);
   for (const it of list) it.f();
 }

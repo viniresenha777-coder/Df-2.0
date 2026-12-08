@@ -87,6 +87,7 @@ function loadSave() {
   try {
     const s = JSON.parse(storeGet());
     if (!s) return;
+    if (canUseMarcosMinigun() && s.marcosDroneTrial && typeof s.marcosDroneTrial==="object") save.marcosDroneTrial=s.marcosDroneTrial;
     save.pendingRewardMaterials = Object.fromEntries(Object.entries(s.pendingRewardMaterials || {}).filter(([id, qty]) =>
       Object.hasOwn(MATS, id) && Number.isSafeInteger(qty) && qty > 0));
     const previouslyEnteredSerralume = s.run?.cx >= 30 ||
