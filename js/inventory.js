@@ -1868,6 +1868,13 @@ function permanentInfernalIngredient() {
   return null;
 }
 function recipeMoney(r) { return r.needCreditInfernal ? r.money : craftMoney(r.money); }
+const SNIPER_RECIPE_BLUEPRINT = {trovao:"blueprint_rifle_trovao",besta:"blueprint_besta",vingador:"blueprint_sniper_vingador"};
+function recipeMaterials(recipe) {
+  const id = SNIPER_RECIPE_BLUEPRINT[recipe.id];
+  if (!id || (!matCount(id) && matCount("blueprint_sniper"))) return recipe.mats;
+  const {blueprint_sniper: count, ...materials} = recipe.mats;
+  return {...materials,[id]:count};
+}
 function craftRecipe(currency = "money") {
   const r = RECIPES[game.ccur], withCredits = currency === "credits";
   if (!r || (withCredits && !r.credits)) return;
@@ -1884,11 +1891,11 @@ function craftRecipe(currency = "money") {
   }
   const ingredient = r.needCreditInfernal ? permanentInfernalIngredient() : null;
   if (r.needCreditInfernal && !ingredient) { toast("Precisa de uma Minigun Infernal original, permanente e destravada."); return; }
-  if (!hasMats(r.mats)) { toast("Faltam materiais"); return; }
+  if (!hasMats(recipeMaterials(r))) { toast("Faltam materiais"); return; }
   if (!hasImps(r.needImp)) { const id = Object.keys(r.needImp)[0]; toast(`Precisa de ${r.needImp[id]}× ${IMP[id].name} na mochila de implantes (não instalados)`); return; }
   if (r.implant && player.bag.length - Object.values(r.needImp || {}).reduce((a, b) => a + b, 0) >= BAG_MAX) { toast("Mochila de implantes cheia"); return; }
   if (!ingredient && !r.implant && r.vest == null && player.slots.indexOf(null) < 0 && packUsed() >= packCapacity()) { toast("Mochila cheia"); return; }
-  for (const m in r.mats) takeMat(m, r.mats[m]);
+  for (const [id,count] of Object.entries(recipeMaterials(r))) takeMat(id,count);
   takeImps(r.needImp);
   if (withCredits) save.credits -= cost;
   else {
@@ -1999,7 +2006,7 @@ function drawBugImplantRecipe(r, x, w) {
   Object.entries(d.fx).forEach(([key, value], i) =>
     txt(sgn(value) + "% " + (FX_LABEL[key] || key), x, 296 + i * 14, 12,
       value < 0 ? "#ff8383" : "#8bed92", "left", true, w));
-  Object.entries(r.mats).forEach(([id, count], i) => {
+  Object.entries(recipeMaterials(r)).forEach(([id, count], i) => {
     const have = matCount(id);
     txt(`${have}/${count}× ${MATS[id].name}`, x, 390 + i * 14, 11,
       have >= count ? "#6fae4f" : "#e05a4a", "left", true, w);
@@ -2033,7 +2040,7 @@ function drawCraft() {
       if (i < roff || i >= roff + RV) return;
       const r = RECIPES[index], y = 120 + (i - roff) * 56, sel = game.ccur === index, cost = recipeMoney(r);
       const canPay = game.money >= cost || (r.credits && save.credits >= r.credits);
-      const ok = (!r.clothing || (save.costuraInverno === 2 && !save.clothesOwned?.[r.clothing])) && player.level >= r.level && canPay && (!r.needCreditInfernal || !!permanentInfernalIngredient()) && hasMats(r.mats) && hasImps(r.needImp) && (r.needVest == null || save.vestsOwned[r.needVest]);
+      const ok = (!r.clothing || (save.costuraInverno === 2 && !save.clothesOwned?.[r.clothing])) && player.level >= r.level && canPay && (!r.needCreditInfernal || !!permanentInfernalIngredient()) && hasMats(recipeMaterials(r)) && hasImps(r.needImp) && (r.needVest == null || save.vestsOwned[r.needVest]);
       rowBox(40, y, 520, 52, sel, ok ? "#6fae4f" : null);
       rowClick(40, y, 520, 52, sel, () => { game.ccur = index; }, craftRecipe);
       itemSpot(96, y + 26, 56, 24);
@@ -2047,8 +2054,8 @@ function drawCraft() {
         txt(have + "/1", 179, y + 41, 13, have ? "#6fae4f" : "#e05a4a", "left", true);
         if (mouse.x >= 146 && mouse.x <= 201 && mouse.y >= y + 27 && mouse.y <= y + 46)
           materialTooltip = "Minigun Infernal original e permanente";
-        materialTooltip = matsLine(r.mats, 204, y + 41, true) || materialTooltip;
-      } else materialTooltip = matsLine(r.mats, 160, y + 41) || materialTooltip;
+        materialTooltip = matsLine(recipeMaterials(r), 204, y + 41, true) || materialTooltip;
+      } else materialTooltip = matsLine(recipeMaterials(r), 160, y + 41) || materialTooltip;
       const moneyLabel = cost ? bankMoney(cost) : "Só materiais";
       txt(r.credits ? `${moneyLabel} ou ${r.credits} cr` : moneyLabel, 548, y + 19, 13, canPay ? "#6fae4f" : "#e05a4a", "right", true);
       if (!r.needCreditInfernal) txt(r.level ? `nível ${r.level}` : "Sem nível mínimo", 548, y + 40, 11, player.level >= r.level ? "#6fae4f" : "#e05a4a", "right", true);
@@ -2068,7 +2075,7 @@ function drawCraft() {
       txt(item.name, px, 285, 17, item.rarity.color, "left", true, pw);
       txt("Especial · slot Capa", px, 308, 12, item.rarity.color);
       txt("+5% de Endurance · 5% de chance de atordoar", px, 329, 12, "#e5e0c8", "left", false, pw);
-      Object.entries(r.mats).forEach(([id, count], i) => {
+      Object.entries(recipeMaterials(r)).forEach(([id, count], i) => {
         const have = matCount(id);
         txt(`${have}/${count}× ${MATS[id].name}`, px, 365 + 19 * i, 12, have >= count ? "#6fae4f" : "#e05a4a");
       });
@@ -2084,16 +2091,16 @@ function drawCraft() {
       if (r.needImp) {
         const id = Object.keys(r.needImp)[0], have = impHave(id);
         txt(`${have}/${r.needImp[id]}× ${IMP[id].name} (na mochila)`, px, 392, 12, have >= r.needImp[id] ? "#6fae4f" : "#e05a4a", "left", true, pw);
-        Object.entries(r.mats).forEach(([mat, count], i) => {
+        Object.entries(recipeMaterials(r)).forEach(([mat, count], i) => {
           const available = matCount(mat);
           txt(`${available}/${count}× ${MATS[mat].name}`, px + (i % 2) * 160, 407 + Math.floor(i / 2) * 15,
             11, available >= count ? "#6fae4f" : "#e05a4a", "left", true, 154);
         });
         txt("O implante e os materiais são consumidos", px, 459, 11, "#a9a58f", "left", false, pw);
-        txt(r.mats.coracao_demonio ? "Coração do Demônio: O Alfa e O Ceifador" : "Componentes: região Vermelha+",
+        txt(recipeMaterials(r).coracao_demonio ? "Coração do Demônio: O Alfa e O Ceifador" : "Componentes: região Vermelha+",
           px, 533, 11, "#ffd96a", "left", false, pw);
       } else {
-        txt(`Gorros de Natal: ${matCount("gorro_natal")}/${r.mats.gorro_natal}`, px, 390, 12, hasMats(r.mats) ? "#6fae4f" : "#e05a4a", "left", true, pw);
+        txt(`Gorros de Natal: ${matCount("gorro_natal")}/${recipeMaterials(r).gorro_natal}`, px, 390, 12, hasMats(recipeMaterials(r)) ? "#6fae4f" : "#e05a4a", "left", true, pw);
         txt("Os Gorros caem nas Caixas de Natal espalhadas pela cidade", px, 410, 11, "#ffd96a", "left", false, pw);
       }
       }
@@ -2111,7 +2118,7 @@ function drawCraft() {
       txt(recipeName(r), px, 256, 18, "#ffd96a", "left", true, pw);
       txt("Consome 1 Minigun Infernal permanente", px, 285, 13,
         permanentInfernalIngredient() ? "#8fd796" : "#f28a77", "left", false, pw);
-      Object.entries(r.mats).forEach(([id,count], i) => {
+      Object.entries(recipeMaterials(r)).forEach(([id,count], i) => {
         const have = matCount(id);
         txt(have + "/" + count + " × " + MATS[id].name, px, 314 + 21 * i, 13,
           have >= count ? "#8fd796" : "#f28a77", "left", false, pw);
