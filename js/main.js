@@ -621,7 +621,6 @@ function draw() {
   if (game.hub && !game.over) {
     ctx = mainCtx; ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     drawHub();
-    game.previewDroneDrawHub?.();
     game.previewFlyingCompanionDrawHub?.();
     if (game.shop || game.menu || game.found) game.clicks = [];   // com um menu aberto, a base atrás não recebe clique
     if (game.shop) { drawCreditShop(); menuToast(); }

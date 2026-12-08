@@ -476,6 +476,7 @@ function drawHubPanel(natal) {
     ctx.fillStyle = shade(cp.color, -0.15); ctx.beginPath(); ctx.moveTo(hx - 26, hy - 58); ctx.lineTo(hx + 26, hy - 58); ctx.lineTo(hx + 44 + sw, hy + 62); ctx.lineTo(hx - 44 + sw, hy + 62); ctx.closePath(); ctx.fill();
     if (cp.trim) { ctx.fillStyle = cp.trim; ctx.fillRect(hx - 44 + sw, hy + 58, 88, 4); }
   };
+  game.previewDroneDrawHub?.(px, hy);
   if (portraitView() === "front") cape();
   if (!drawPortrait(hx, hy + 6, 128, 196, null, 64 + (links.length - 1) * 17 + 5) && !drawSpr(skin.spr, hx, hy, 120, 196)) drawHero(hx, hy, 0.95);
   if (portraitView() === "back") cape();

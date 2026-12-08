@@ -1712,18 +1712,18 @@ function installBipedCompanionPreview() {
     game.previewDroneEquipment=openDroneEquipment;
     game.previewBipedWeapon=()=>({damage:weapon.dmg*robotDamageMultiplier(0),projectiles:3,interval:donor.delay*1.4/.8});
     game.previewDroneDrawEntry=drawDroneEntry;
-    game.previewDroneDrawHub=()=>{
+    game.previewDroneDrawHub=(panelX,heroY)=>{
       if(!art||!isWorkshopDroneActive(0))return;
       art.portrait();
-      const portraitSize=145, portraitX=207;
+      const portraitSize=145, portraitX=panelX+118, portraitY=heroY-49;
       ctx.save();
       ctx.beginPath();
-      ctx.rect(164,270,87,111);
+      ctx.rect(panelX+88,portraitY,66,137);
       ctx.clip();
-      ctx.drawImage(art.image,portraitX-portraitSize/2,253,portraitSize,portraitSize);
+      ctx.drawImage(art.image,portraitX-portraitSize/2,portraitY,portraitSize,portraitSize);
       ctx.restore();
       const status=hp>0?"Robô":"Robô quebrado";
-      shadowTxt(status+" · "+Math.ceil(hp)+"/"+maxHp,portraitX,393,9,
+      shadowTxt(status+" · "+Math.ceil(hp)+"/"+maxHp,portraitX,heroY+116,9,
         hp>0?"#ffe6ac":"#ffa38b","center",true,98);
     };
   }
