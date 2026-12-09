@@ -439,7 +439,7 @@ function canUse(d) {
 function reqText(d) { if (d.id === "minigun_inf_dupla") return "Sem requisito de proficiência"; return `${d.minLevel ? `Nível ${d.minLevel}+ · ` : ""}Força ${d.req[0] == null ? "a definir" : d.req[0]} · ${CATNAME[d.cat]} ${d.req[1]}`; }
 function dmgMult(d) {
   const m = 1 + (A(d.cat) - 10) * 0.005;
-  return m * (d.melee ? 1 + (A("str") - 10) * 0.01 : 1 + (A("acc") - 10) * 0.003) * collectionMultiplier("damage");
+  return m * (d.melee ? 1 + (A("str") - 10) * 0.01 : 1 + (A("acc") - 10) * 0.003) * collectionMultiplier("damage") * (equipmentPagesUI?.damageMultiplier(d) ?? 1);
 }
 // coloca a arma num slot vazio; senão na mochila
 function addWeapon(inst) {

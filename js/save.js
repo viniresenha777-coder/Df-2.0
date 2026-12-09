@@ -87,6 +87,7 @@ function loadSave() {
   try {
     const s = JSON.parse(storeGet());
     if (!s) return;
+    save.equipmentPages = window.fmEquipmentPages?.normalize(s.equipmentPages);
     if (canUseMarcosMinigun() && s.marcosDroneTrial && typeof s.marcosDroneTrial==="object") save.marcosDroneTrial=s.marcosDroneTrial;
     save.pendingRewardMaterials = Object.fromEntries(Object.entries(s.pendingRewardMaterials || {}).filter(([id, qty]) =>
       Object.hasOwn(MATS, id) && Number.isSafeInteger(qty) && qty > 0));
