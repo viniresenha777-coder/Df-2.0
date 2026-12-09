@@ -209,7 +209,7 @@ function blueprintDrop(table, zone) {
   const roseId = "blueprint_rose_dupla";
   const fixedChance = fixedIds.reduce((sum, id) => sum + MATS[id].chance, 0);
   const roseChance = MATS[roseId].chance;
-  const budget = 0.00544 - fixedChance;
+  const budget = 0.003808 - fixedChance;
   const multiplier = Math.max(0, 1 + ((player.fx.miscBlueprintFind || 0) + (player.fx.blueprintFind || 0)) / 100);
   const pool = Object.entries(MATS).filter(([id, item]) => !fixedIds.includes(id) && id !== roseId && item.blueprint && item.chance > 0);
   const poolChance = pool.reduce((sum, [, item]) => sum + item.chance, 0);
