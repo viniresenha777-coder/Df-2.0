@@ -525,6 +525,14 @@ function requestInventoryDiscard(entry) {
   INV.confirm = { discard: { ...entry, max }, name: fmStashSourceTitle(entry), amountText: "" };
 }
 
+function commitInventoryDiscard(){
+  const confirmation=INV.confirm;
+  if(!confirmation?.discard)return;
+  const amount=Number(confirmation.amountText||1);
+  if(!Number.isInteger(amount)||amount<1||amount>confirmation.discard.max)return;
+  INV.confirm=null;
+  confirmInventoryDiscard(confirmation.discard,amount);
+}
 function confirmInventoryDiscard(entry, amount) {
   if (!inventoryDiscardable(entry) || entry.max !== inventoryDiscardQuantity(entry) || amount < 1 || amount > entry.max || !Number.isInteger(amount)) {
     toast("O item ou a quantidade mudou. Confira o inventário.");
@@ -1034,12 +1042,12 @@ function drawInventory() {
       btn(W / 2 + 125, H / 2 + 9, 54, 26, "Tudo", () => { INV.confirm.amountText = String(max); });
     }
     const actionY = H / 2 + (stack ? 48 : 16);
-    btn(W / 2 - 150, actionY, 140, 30, INV.confirm.token ? "Ativar" : INV.confirm.trindade ? "Consumir" : INV.confirm.resetStats ? "Resetar" : "Descartar", () => {
+    btn(W / 2 - 150, actionY, 140, 30, INV.confirm.token ? "Ativar" : INV.confirm.trindade ? "Consumir" : INV.confirm.resetStats ? "Resetar" : "Descartar (Enter)", () => {
       const confirmed = INV.confirm;
       if (!confirmed) return;
+      if(confirmed.discard){commitInventoryDiscard();return;}
       INV.confirm = null;
-      if (confirmed.discard) confirmInventoryDiscard(confirmed.discard, quantity);
-      else if (confirmed.token) useTokenLoja(confirmed.token);
+      if (confirmed.token) useTokenLoja(confirmed.token);
       else if (confirmed.trindade) useTrindadeItem(confirmed.trindade);
       else if (confirmed.resetStats) useResetStatsCard();
     }, true, !valid);

@@ -33,5 +33,10 @@
     "title": "Painel de atualizações desobstruído",
     "text": "Removemos o indicador flutuante do robô que cobria as novidades do jogo.",
     "publishedAt": "2026-12-08T19:08:56.532Z"
+  },
+  {
+    "title": "Enter confirma o descarte",
+    "text": "Na confirmação de descarte do inventário, pressione Enter para descartar a quantidade selecionada.",
+    "publishedAt": "2026-12-09T03:21:09.862Z"
   }
 ]

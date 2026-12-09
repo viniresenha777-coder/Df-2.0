@@ -181,7 +181,7 @@ window.addEventListener("keydown", (e) => {
   if (["tab", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "backspace", "f2"].includes(k)) e.preventDefault();
   if (game.trans) return;
   keys[k] = true;
-  if (e.repeat && !game.menu) return;
+  if (e.repeat && (!game.menu || (k === "enter" && game.menu === "pack"))) return;
   if (game.marketBusy || game.updateSaving) return;
   if (k === "f2") { toggleAdmin(); return; }
   if (game.over) { if (k === "enter") respawnPlayer(); return; }

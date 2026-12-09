@@ -15,6 +15,7 @@ function menuKey(k) {
   }
   if (game.menu === "pack" && INV.confirm) {
     if (k === "escape") INV.confirm = null;
+    else if(k==="enter"&&INV.confirm.discard) commitInventoryDiscard();
     else if (INV.confirm.discard?.max > 1) {
       if (k === "backspace") INV.confirm.amountText = INV.confirm.amountText.slice(0, -1);
       else if (/^[0-9]$/.test(k) && INV.confirm.amountText.length < String(INV.confirm.discard.max).length) {
