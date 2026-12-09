@@ -44,7 +44,7 @@
 
   window.fmEquipmentPages = { normalize, install };
   function install(api) {
-    const {save,player,game,canvas}=api;
+    const {save,canvas}=api;
     const open=document.createElement("button");
     open.type="button";
     open.textContent="Páginas de equipamentos";
@@ -55,7 +55,7 @@
     document.body.append(open,dialog);
     const q=id=>dialog.querySelector("#equipment-"+id);
     const data=()=>save.equipmentPages ||= normalize();
-    const candidates=()=>[...player.slots,...player.pack,...save.vault].filter(item=>item?.kind==="weapon");
+    const candidates=()=>[...api.player.slots,...api.player.pack,...save.vault].filter(item=>item?.kind==="weapon");
     const recent=()=>data().swaps.filter(t=>t>api.now()-WINDOW_MS);
     let index=0, busy=false, wasPaused=false;
 
@@ -78,13 +78,13 @@
       q("remaining").textContent="Trocas na rua: "+(STREET_LIMIT-recent().length)+" de 4 nas últimas 2 horas.";
       q("slots").replaceChildren(...[0,1,2].map(i=>{
         const li=document.createElement("li");
-        const item=page ? available.find(w=>w.loadoutKey===page.slots[i]) : base ? player.slots[i] : null;
+        const item=page ? available.find(w=>w.loadoutKey===page.slots[i]) : base ? api.player.slots[i] : null;
         if(base){
           const label=document.createElement("label");
           label.textContent="Arma "+(i+1)+" ";
           const select=document.createElement("select");
           select.add(new Option("Escolher arma",""));
-          for(const [j,weapon] of available.entries()) select.add(new Option(api.name(weapon)+" · "+(player.slots.includes(weapon)?"Equipada":save.vault.includes(weapon)?"Baú da base":"Mochila"),String(j)));
+          for(const [j,weapon] of available.entries()) select.add(new Option(api.name(weapon)+" · "+(api.player.slots.includes(weapon)?"Equipada":save.vault.includes(weapon)?"Baú da base":"Mochila"),String(j)));
           select.value=item&&available.includes(item)?String(available.indexOf(item)):"";
           select.equipmentWeapons=available;
           label.append(select);li.append(label);
@@ -127,49 +127,49 @@
     q("apply").onclick=async()=>{
       if(busy||!api.authenticated())return;
       const base=api.atBase(),state=data();
-      if(!base&&game.inside){q("status").textContent="Use na base ou na rua.";return;}
+      if(!base&&api.game.inside){q("status").textContent="Use na base ou na rua.";return;}
       const chosen=base?readPage():state.pages[index];
       if(!chosen)return;
-      const pending=planSwap(chosen.slots,player.slots,player.pack,save.vault,api.packFree(),api.vaultMax());
+      const pending=planSwap(chosen.slots,api.player.slots,api.player.pack,save.vault,api.packFree(),api.vaultMax());
       if(!pending){q("status").textContent="Confira as armas salvas e libere espaço na mochila ou no baú.";return;}
-      const changed=state.active!==index||pending.slots.some((w,i)=>w!==player.slots[i]);
+      const changed=state.active!==index||pending.slots.some((w,i)=>w!==api.player.slots[i]);
       const swaps=recent();
       if(!base&&!changed)return;
       if(!base&&swaps.length>=STREET_LIMIT){q("status").textContent="Limite de 4 trocas atingido. Aguarde para trocar de novo.";return;}
-      const previous={slots:player.slots,pack:player.pack,vault:save.vault,cur:player.cur,page:state.pages[index],active:state.active,swaps:state.swaps};
-      player.slots=pending.slots;player.pack=pending.pack;save.vault=pending.vault;
+      const previous={slots:api.player.slots,pack:api.player.pack,vault:save.vault,cur:api.player.cur,page:state.pages[index],active:state.active,swaps:state.swaps};
+      api.player.slots=pending.slots;api.player.pack=pending.pack;save.vault=pending.vault;
       state.pages[index]=chosen;state.active=index;
       if(!base)state.swaps=[...swaps,api.now()];
       api.selectFirst();
       await commit("equipou página de equipamentos","Página equipada e salva.",()=>{
-        player.slots=previous.slots;player.pack=previous.pack;save.vault=previous.vault;player.cur=previous.cur;
+        api.player.slots=previous.slots;api.player.pack=previous.pack;save.vault=previous.vault;api.player.cur=previous.cur;
         state.pages[index]=previous.page;state.active=previous.active;state.swaps=previous.swaps;
       });
     };
     q("close").onclick=()=>{if(!busy)dialog.close();};
     q("guide").querySelector("button").onclick=()=>{q("guide").hidden=true;};
     dialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
-    dialog.addEventListener("close",()=>{game.paused=wasPaused;});
+    dialog.addEventListener("close",()=>{api.game.paused=wasPaused;});
     for(const type of ["keydown","keyup"])dialog.addEventListener(type,event=>event.stopPropagation());
     open.onclick=()=>{
-      if(!api.authenticated()||game.menu!=="pack")return;
+      if(!api.authenticated()||api.game?.menu!=="pack")return;
       index=data().active??0;q("status").textContent="";render();
       const key="fm.equipment-pages-guide."+api.userId();
       try{q("guide").hidden=!!localStorage.getItem(key);localStorage.setItem(key,"1");}catch{q("guide").hidden=false;}
-      wasPaused=game.paused;game.paused=true;dialog.showModal();
+      wasPaused=api.game.paused;api.game.paused=true;dialog.showModal();
     };
     open.hidden=true;
     return {
       layout(){
-        open.hidden=game.menu!=="pack"||!api.authenticated();
+        open.hidden=api.game?.menu!=="pack"||!api.authenticated();
         if(open.hidden)return;
         const rect=canvas.getBoundingClientRect();
         const x=rect.width/960,y=rect.height/600;
         Object.assign(open.style,{left:(rect.left+735*x)+"px",top:(rect.top+449*y)+"px",width:155*x+"px",height:21*y+"px",fontSize:11*y+"px"});
       },
       damageMultiplier(def){
-        const state=save.equipmentPages,current=player.slots[player.cur];
-        if(!state||state.active==null||player.cur!==0||!current||current.id!==def.id)return 1;
+        const state=save.equipmentPages,current=api.player?.slots[api.player.cur];
+        if(!state||state.active==null||api.player.cur!==0||!current||current.id!==def.id)return 1;
         return current.loadoutKey===state.pages[state.active]?.slots[0]?1.0844:1;
       },
     };
