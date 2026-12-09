@@ -1820,7 +1820,7 @@ function drawSkins() {
 function craftWeapons() { return allMyWeapons().filter((it) => !WDEF[it.id].fists && !WDEF[it.id].passOnly); }
 function craftVests() { return VESTS.map((v, i) => i).filter(i => !VESTS[i].passOnly && save.vestsOwned[i]); }
 function craftRecipeAvailable(recipe) {
-  return !!recipe;
+  return !!recipe && !recipe.disabled;
 }
 // Conserva os índices originais: uma receita retirada pelo administrador nunca
 // transforma um Enter/clique pendente em fabricação de outro item.

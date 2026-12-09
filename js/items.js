@@ -120,7 +120,7 @@ const WLIST = [
   // só na Loja de Créditos (300 créditos). Modelo: "Candy Shotgun" por Yogensia (sketchfab.com/yogensia), CC-BY-NC-SA-4.0
   { id: "heritage_dupla", name: "Heritage Rough Rider Dupla", short: "Rough Rider Dupla", cat: "pistols", look: "revolver", dmg: 50, delay: 500 / (1.5 * 1.25), knock: true, mag: 20, reload: 1000, ammo: "9mm", price: 0, req: [50, 50], len: 14, color: "#593b29", noLoot: true, dual: true, dualVolley: true },
   { id: "rose_dupla", name: "Pistola Rose Dupla", short: "Rose Dupla", cat: "pistols", look: "revolver", dmg: 150, speed: 15, delay: 500 / (1.5 * 1.25 * 1.25), knock: true, knockMultiplier: 1.2, mag: 40, reload: 1000, ammo: "9mm", price: 0, req: [100, 120], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
-  { id: "destiny_dupla", name: "Destiny Dupla", short: "Destiny Dupla", rarity: SUPREME_RARITY, special: true, cat: "pistols", look: "revolver", dmg: 230, alwaysCrit: true, pellets: 2, speed: 16.5, delay: 500 / (1.5 * 1.25 * 1.25 * 1.1), knock: true, knockMultiplier: 1.2 * 1.1, mag: 40, reload: 1000 / 1.2, ammo: "9mm", price: 0, req: [100, 135], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
+  { id: "destiny_dupla", name: "Destiny Dupla", short: "Destiny Dupla", rarity: SUPREME_RARITY, special: true, cat: "pistols", look: "revolver", dmg: 230, alwaysCrit: true, pellets: 2, speed: 16.5, delay: 500 / (1.5 * 1.25 * 1.25 * 1.1), knock: true, knockMultiplier: 1.2 * 1.1, mag: 40, reload: 1000 / 1.2, ammo: "9mm", price: 0, credits: 2000, req: [100, 135], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
   { id: "escopeta_mt30", name: "Escopeta MT 30", short: "MT 30", cat: "shotguns", look: "shotgun", dmg: 20,
     pellets: 40, randomPelletSpread: 20 * Math.PI / 180, delay: 500 / 1.45, speed: 20.625, mag: 20, reload: 1000, ammo: "cartucho",
     price: 0, req: [50, 0], len: 30, color: "#9be1ff", life: 380, noLoot: true, knock: true, cryo: .2, cryoMs: 1000, cryoChance: .1,
@@ -163,7 +163,7 @@ const W_TINT = { ak_ouro: "sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.
   p90: "hue-rotate(60deg) saturate(0.8)", aa12: "grayscale(0.8) brightness(0.7)", glock: "grayscale(0.9) brightness(0.7)", deagle: "grayscale(0.6) brightness(1.15)" };
 // ícone de cada munição
 const AMMO_SPR = { "9mm": "o_mag", ".45": "o_mag2", "5.56": "o_mag3", "7.62": "o_bullet_l", ".50": "o_bullet_l", "12.7mm Rifle": "o_bullet_l", "granada": "o_grenade", "virote": "crossbow" };
-const CRAFT_ONLY = ["escopeta_mt30", "destiny_dupla", "rose_dupla", "heritage_dupla", "lancachamas_natalino", "besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina", "brasa_fantasma"];
+const CRAFT_ONLY = ["escopeta_mt30", "rose_dupla", "heritage_dupla", "lancachamas_natalino", "besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina", "brasa_fantasma"];
 WLIST.push({
   ...WLIST.find(weapon => weapon.id === "mp5"),
   id: "brasa_fantasma", name: "Brasa-Fantasma", categoryLabel: "Submetralhadora",
@@ -264,7 +264,7 @@ function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.t
 const NATAL_CAPE_RECIPE = { clothing: "capa_natalina", mats: { manto_veludo: 1, fecho_dourado: 1 }, money: 0, level: 0 };
 const RECIPES = [
   { id: "escopeta_mt30", mats: { blueprint_escopeta: 4, sucata: 150, pecas: 150, coracao_demonio: 1 }, money: 5000000, level: 0 },
-  { id: "destiny_dupla", needWeapon: "rose_dupla", mats: { blueprint_destiny_dupla: 4, sucata: 350, nucleo: 35, pecas: 250 }, money: 6000000, level: 0 },
+  { id: "destiny_dupla", disabled: true, needWeapon: "rose_dupla", mats: { blueprint_destiny_dupla: 4, sucata: 350, nucleo: 35, pecas: 250 }, money: 6000000, level: 0 },
   { id: "rose_dupla", needWeapon: "heritage_dupla", mats: { blueprint_rose_dupla: 5, sucata: 200, nucleo: 35, pecas: 250 }, money: 4000000, level: 0 },
   { id: "heritage_dupla", mats: { blueprint_pistola: 5, sucata: 100, nucleo: 25, pecas: 100 }, money: 2000000, level: 0 },
   {id:"minigun_inf_dupla", needCreditInfernal:true, mats:{blueprint_vulcao_gemeo:2,nucleo:150,eletronicos:170,pecas:510,coracao_demonio:3},money:25000000,level:0},
