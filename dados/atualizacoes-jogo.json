@@ -43,5 +43,10 @@
     "title": "Mapa e multiplayer em Serralume",
     "text": "Jogadores no mesmo setor e local agora se veem e acompanham os movimentos uns dos outros. O mapa mostra os dados do setor selecionado, incluindo criaturas, economia, raridade das armas e jogadores online.",
     "publishedAt": "2026-12-09T03:30:43.524Z"
+  },
+  {
+    "title": "Saque das casas de Serralume",
+    "text": "O jogo salva quais pontos você já saqueou nas casas de Serralume. Recarregar a página mantém esses pontos vazios até o próximo ciclo de saque, como no mapa original.",
+    "publishedAt": "2026-12-09T03:40:37.961Z"
   }
 ]

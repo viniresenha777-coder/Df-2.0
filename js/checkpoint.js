@@ -48,7 +48,10 @@ function runSnapshot() {
     g: { money: game.money, clock: game.clock, kills: game.kills, best: game.best, time: game.time },
     map: typeof MAP !== "undefined" && MAP ? {
       outposts: OUTPOSTS.map(({ cx, cy }) => cellCode(cx, cy)),
-      cells: allCells().map((cell) => ({
+      // Serralume keeps its sectors outside the original map grid.
+      cells: allCells().concat([...serralumeParts.values()].filter(cell =>
+        cell.visited || cell.w || cell._savedLoot || cell._savedIn
+      )).map((cell) => ({
         cx: cell.cx, cy: cell.cy, layout: cell._legacyHospitalLoot ? undefined : cell.layout,
         ...(cell.bossEncounter && (cell.bossXp || cell.bossHp || cell.bossLifeId || cell.reindeer || cell.capatazes || cell.bossRespawnAt || cell.cleared) ? {
           bossEncounter: cell.bossEncounter, bossXp: cell.bossXp, bossHp: cell.bossHp, bossLifeId: cell.bossLifeId, reindeer: cell.reindeer, capatazes: cell.capatazes,
