@@ -425,7 +425,13 @@ function instName(inst) {
   const s = upSum(inst);
   return d.name + (inst.gc && inst.up.acc === 8 && inst.up.dmg === 8 && inst.up.rel === 8 ? " (GC)" : (s ? ` +${s}` : ""));
 }
-function canUse(d) { if (d.id === "minigun_inf_dupla") {
+function canUse(d) {
+  if (d.id === "destiny_dupla") {
+    const item = curInst();
+    if (item?.id==="destiny_dupla"&&item.presente==="55b59855-cdcb-421b-995d-f1b23c003c56"&&fmCloud.isActive()&&fmCloud.userId()==="b73f4107-4b55-4171-926d-7959aa1a747f"&&fmWorld.nowMs()<Math.min(Date.parse("2026-12-12T07:24:34.228Z"),Number(item.expiraEm)||Infinity))
+      return !d.minLevel || player.level >= d.minLevel;
+  }
+  if (d.id === "minigun_inf_dupla") {
   const item = curInst();
   if (item?.id === d.id && item.validadeDias && item.expiraEm && item.expiraEm <= fmWorld.nowMs()) return false;
   return (canUseMarcosMinigun() || (fmCloud.isActive() && item?.id === d.id && item.semTroca && (item.presente || item.workshopVulcao === true || item.creditShopOrigin === true)));
