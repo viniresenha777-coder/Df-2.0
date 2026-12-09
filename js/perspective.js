@@ -337,6 +337,7 @@ const WEAPON_3D = {
   marreta: { m: "w_marreta" }, machado: { m: "w_machado" }, faca: { m: "w_utility", grip: 0.26 }, facao: { m: "w_ps1_machete", grip: 0.17 }, serra: { m: "w_serra" },
   lancachamas: { m: "w_flamer" },
   // evento de Natal (modelos 3D enviados pelo criador, fotografados de lado)
+  escopeta_mt30: { m: "w_escopeta_mt30", heldVersion: "gelo", iconVersion: "gelo", grip: .43, gripY: .49, heldScale: 1.25, foregroundGrip: true, mirrorLeft: true, muzzleX: .93, muzzleY: .38, heldView: true },
   heritage_dupla: { m: "w_heritage_rough_rider", grip: .21, gripY: .51, muzzleX: .93, muzzleY: .23, dualScale: 3, hideGrip: true, dualAim: true },
   destiny_dupla: { m: "w_destiny_dupla", iconVersion: "dourado", grip: .18, gripY: .53, muzzleX: .91, muzzleY: .28, dualScale: 2.85, dualOffsetY: 3, hideGrip: true, dualAim: true },
   rose_dupla: { m: "w_pistola_rose", iconVersion: "textura", grip: .18, gripY: .53, muzzleX: .91, muzzleY: .23, dualScale: 2.85, dualOffsetY: 3, hideGrip: true, dualAim: true },
@@ -708,7 +709,39 @@ function hasRotatingHeldArt(w) {
     art?.grip != null && !!weaponIcon(w, true);
 }
 function canUseMarcosMinigun() { return typeof fmCloud !== "undefined" && fmCloud.isActive() && fmCloud.userId() === "83e41a6d-c0b1-490b-8aa6-0b797dce3cba"; }
-function heldBarrelOffset(w, grip, alternate = false) {
+function mt30BarrelTilt(angle) {
+  return angle - Math.cos(angle) * 8 * Math.PI / 180;
+}
+function mt30GripFit(w, angle, rear, support, axisStart, axisEnd, recoil = 0) {
+  const art = WEAPON_3D[w.id], ca = Math.cos(angle), sa = Math.sin(angle);
+  const lateral = clamp(((support.y - rear.y) * ca - (support.x - rear.x) * sa) * .32, -4, 4);
+  const width = Math.hypot(axisEnd.x - axisStart.x, axisEnd.y - axisStart.y) * weaponMeters(w) * art.heldScale;
+  const height = width / 2;
+  const facing = heldFacing(w, angle);
+  const advance = 4 - recoil;
+  const x = rear.x - sa * lateral + ca * advance, y = rear.y + ca * lateral + sa * advance;
+  const tilt = mt30BarrelTilt(angle), tc = Math.cos(tilt), ts = Math.sin(tilt);
+  const forward = width * (art.muzzleX - art.grip);
+  const across = height * (art.muzzleY - art.gripY) * facing;
+  return { x, y, width, height, facing, angle: tilt, muzzle: { x: x + tc * forward - ts * across, y: y + ts * forward + tc * across } };
+}
+function drawMt30Grip(w, fit, frontOnly = false) {
+  const icon = weaponIcon(w, true);
+  if (!icon) return false;
+  const art = WEAPON_3D[w.id], x = -fit.width * art.grip, y = -fit.height * art.gripY;
+  ctx.save(); ctx.translate(fit.x, fit.y); ctx.rotate(fit.angle); ctx.scale(1, fit.facing);
+  if (frontOnly) {
+    ctx.beginPath(); ctx.rect(0, y, x + fit.width, fit.height); ctx.clip();
+  }
+  ctx.drawImage(icon, x, y, fit.width, fit.height);
+  drawWeaponEnergy(ctx, w.id, x, y, fit.width, true);
+  ctx.restore();
+  return true;
+}
+function heldFacing(w, angle) {
+  return WEAPON_3D[w.id]?.mirrorLeft && Math.cos(angle) < 0 ? -1 : 1;
+}
+function heldBarrelOffset(w, grip, alternate = false, angle = player.gunAngle ?? player.angle) {
   if (w.id === "minigun_inf_dupla") {
     const width = (w.len + 18);
     const scale = Math.max(.2, grip.length / (w.len + 20));
@@ -717,9 +750,10 @@ function heldBarrelOffset(w, grip, alternate = false) {
   }
   const art = WEAPON_3D[w.id], pistol = w.look === "pistol" || w.look === "revolver";
   const model = (w.len || 20) + 20, start = pistol ? 10 : 0;
-  const scale = Math.max(.2, grip.length / (model - start));
+  const heldScale = art.heldScale ?? 1;
+  const scale = Math.max(.2, grip.length / (model - start)) * heldScale;
   return { x: (model - 2) * ((art.muzzleX ?? .98) - art.grip) * scale + (pistol ? PISTOL_FWD : 0),
-    y: (model - 2) / 2 * ((art.muzzleY ?? .5) - .5) * grip.thickness };
+    y: (model - 2) / 2 * ((art.muzzleY ?? .5) - .5) * grip.thickness * heldScale * heldFacing(w, angle) };
 }
 function aimFromPoint(x, y, aim, minForward, barrelSide = 0) {
   const dx = viewMouseX() + cam.x - x, dy = viewMouseY() + cam.y - y;
@@ -736,7 +770,7 @@ function updateWeaponAim() {
   player.gunAngle = player.angle;
   if (w.melee || w.dual || w.passOnly || art?.poseLayer || !sprite) return;
   const grip = gunGripAndLength(w);
-  const barrel = hasRotatingHeldArt(w) ? heldBarrelOffset(w, grip) : { x: grip.length, y: 0 };
+  const barrel = hasRotatingHeldArt(w) ? heldBarrelOffset(w, grip, false, player.angle) : { x: grip.length, y: 0 };
   player.gunAngle = aimFromPoint(grip.x, grip.y, player.angle, barrel.x + 12, barrel.y);
 }
 // duas armas (uma em cada mão): escala da arma e ponta do cano de cada mão
@@ -815,8 +849,12 @@ function muzzlePoint(recoil = player.flashT > 0 ? 2 : 0, alternate = false, side
   const a = isBrasa ? brasaPoseAngle(weaponSpritePose(w)) : fixedGrip
     ? twistBaseAngle(weaponSpritePose(w), player.sRow | 0, spriteFrame())
     : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle);
+  if (w.id === "escopeta_mt30") {
+    const frame = weaponSpritePose(w);
+    return mt30GripFit(w, a, posePt("hr", frame), posePt("hl", frame), posePt("a", frame), posePt("b", frame), recoil).muzzle;
+  }
   const held = hasRotatingHeldArt(w);
-  const barrel = held ? heldBarrelOffset(w, grip, alternate) :
+  const barrel = held ? heldBarrelOffset(w, grip, alternate, a) :
     { x: grip.length + (!fixedGrip && pose === "pistola" ? PISTOL_FWD : 0), y: 0 };
   const x = barrel.x - (held && !isBrasa ? recoil : 0), ca = Math.cos(a), sa = Math.sin(a);
   const kick = isBrasa ? brasaKickRecoil() : 0;
@@ -971,7 +1009,7 @@ function drawSupportHand(info, sheet, col, row, cell, x, y, size, tx, ty, elbowX
   ctx.restore();
   return true;
 }
-function drawPassForeground(info, sheet, col, row, cell, x, y, size, supportMoved) {
+function drawPassForeground(info, sheet, col, row, cell, x, y, size, supportMoved, forearms = false, sleeve = null) {
   // Repõe as mãos e o trecho visível da manga usando os pixels da própria pose.
   const scale = size / cell;
   ctx.save();
@@ -981,6 +1019,18 @@ function drawPassForeground(info, sheet, col, row, cell, x, y, size, supportMove
     ctx.moveTo(px + 4 * scale, py);
     ctx.arc(px, py, 4 * scale, 0, Math.PI * 2);
   }
+  if (forearms) for (const [hx, hy] of [info.hl, info.hr]) {
+    const [cx, cy] = info.c;
+    const dx = hx - cx, dy = hy - cy, length = Math.hypot(dx, dy);
+    if (!length) continue;
+    const nx = -dy / length * 4, ny = dx / length * 4;
+    const sx = hx - dx * .58, sy = hy - dy * .58;
+    ctx.moveTo(x + (hx + nx) * scale, y + (hy + ny) * scale);
+    ctx.lineTo(x + (sx + nx) * scale, y + (sy + ny) * scale);
+    ctx.lineTo(x + (sx - nx) * scale, y + (sy - ny) * scale);
+    ctx.lineTo(x + (hx - nx) * scale, y + (hy - ny) * scale);
+    ctx.closePath();
+  }
   const [hx, hy] = info.hr, [cx, cy] = info.c;
   ctx.moveTo(x + (hx - 3) * scale, y + (hy + 1) * scale);
   ctx.lineTo(x + (hx + 2) * scale, y + (hy + 2.5) * scale);
@@ -989,9 +1039,14 @@ function drawPassForeground(info, sheet, col, row, cell, x, y, size, supportMove
   ctx.closePath();
   ctx.clip();
   ctx.drawImage(sheet, col * cell, row * cell, cell, cell, x, y, size, size);
+  if (sleeve) ctx.drawImage(sleeve, col * cell, row * cell, cell, cell, x, y, size, size);
   ctx.restore();
 }
-function drawHeldWeapon(w, pose) {
+function drawHeldWeapon(w, pose, frontOnly = false) {
+  if (w.id === "escopeta_mt30") {
+    const angle = Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle;
+    if (drawMt30Grip(w, mt30GripFit(w, angle, posePt("hr", pose), posePt("hl", pose), posePt("a", pose), posePt("b", pose), player.flashT > 0 ? 2 : 0), frontOnly)) return true;
+  }
   if (w.id === "brasa_fantasma") {
     const fit = brasaGripFit(pose);
     if (fit) { drawBrasaGrip(fit); return true; }
@@ -1036,11 +1091,13 @@ function drawHeldWeapon(w, pose) {
       const kick = brasaKickRecoil();
       ctx.translate(-Math.cos(player.angle) * kick, -Math.sin(player.angle) * kick);
     }
-    ctx.rotate(isBrasa ? brasaPoseAngle(pose) : fixedGrip ? ang : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle));
+    const weaponAngle = isBrasa ? brasaPoseAngle(pose) : fixedGrip ? ang : (Number.isFinite(player.gunAngle) ? player.gunAngle : player.angle);
+    ctx.rotate(weaponAngle);
     if (!isBrasa && hasRotatingHeldArt(w) && player.flashT > 0) ctx.translate(-2, 0);
     if (!fixedGrip && (w.look === "pistol" || w.look === "revolver")) ctx.translate(PISTOL_FWD, 0);
     const model = (w.len || 20) + 20, start = w.look === "pistol" || w.look === "revolver" ? 10 : 0;
-    ctx.scale(Math.max(0.2, lenPx / (model - start)), thick); ctx.translate(-start, 0);
+    const heldScale = WEAPON_3D[w.id]?.heldScale ?? 1;
+    ctx.scale(Math.max(0.2, lenPx / (model - start)) * heldScale, thick * heldScale * heldFacing(w, weaponAngle)); ctx.translate(-start, 0);
     if (w.tint) ctx.filter = w.tint;
     drawWeaponShape(w, 0);
     ctx.filter = "none";
@@ -1101,6 +1158,7 @@ function drawEyeTrails() {
 }
 
 function renderedBarrelAngle(weapon, pose) {
+  if (weapon.id === "escopeta_mt30") return mt30BarrelTilt(player.gunAngle ?? player.angle);
   if (weapon.id === "brasa_fantasma") return brasaPoseAngle(pose);
   if (weapon.dual) return dualBarrelAngle(weapon, pose);
   if (WEAPON_3D[weapon.id]?.poseLayer)
@@ -1132,7 +1190,7 @@ function drawPlayerSprite() {
   const basePose = weaponPose(w);
   let w3 = weapon3dImg(w, pose), w3Base = false;
   if (!w3 && pose !== basePose && !w.thunder) { w3 = weapon3dImg(w, basePose); w3Base = !!w3; }
-  if (info.bh && !w3) drawHeldWeapon(w, pose);       // arma atrás do corpo (de costas)
+  if (!w3 && (info.bh || w.id === "escopeta_mt30")) drawHeldWeapon(w, pose);       // arma atrás do corpo (de costas)
   drawEyeTrails();                                    // rastro dos olhos fica atrás do corpo
   const ox = o.x - Math.cos(p.angle) * kick, oy = o.y - Math.sin(p.angle) * kick;
   const bodySheet = tintedSheet(pose);
@@ -1192,8 +1250,10 @@ function drawPlayerSprite() {
     });
   }
   if (w3 && !info.bh) drawW3();
-  else if (!w3 && !info.bh && drawHeldWeapon(w, pose)) {
-    drawPassForeground(info, bodySheet, col, row, c, ox, oy, S, supportMoved);
+  else if (!w3 && !info.bh) {
+    const drawn = drawHeldWeapon(w, pose, w.id === "escopeta_mt30"), foreground = WEAPON_3D[w.id]?.foregroundGrip;
+    if (drawn || foreground) drawPassForeground(info, bodySheet, col, row, c, ox, oy, S, supportMoved, foreground,
+      foreground && jacket?.layer ? clothingSprite(jacket.layer, pose, basePose) : null);
   }
   // Indicador da lanterna no colete.
   if (info.cb == null ? row >= 1 && row <= 7 : !info.cb) {

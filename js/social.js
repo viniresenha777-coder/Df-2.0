@@ -446,7 +446,7 @@ function drawOnlinePlayer(p) {
   // arma: camada 3D (da pose girada ou levada da pose normal até a mão) ou o desenho da arma
   let w3 = weapon3dImg(w, pose), w3Base = false;
   if (!w3 && pose !== base && !w.thunder) { w3 = weapon3dImg(w, base); w3Base = !!w3; }
-  const drawGun = () => {
+  const drawGun = (frontOnly = false) => {
     if (w.fists) return;
     if (w.vindicator) { const mp = THUNDER_MUZZLES[pose]?.[row]?.[col]; if (mp && drawVindicatorGrip(w, pt("a"), { x: o.x + mp[0] * k, y: o.y + mp[1] * k })) return; }
     const d = WEAPON_3D[w.id];
@@ -470,6 +470,7 @@ function drawOnlinePlayer(p) {
       for (const key of ["hl", "hr"]) { const H = pt(key); ctx.save(); ctx.translate(H.x, H.y + dualBarrelOffsetY(w)); ctx.rotate(aim); ctx.scale(0.8 * scale, 0.72 * scale * dualBarrelFacing(w, aim)); drawWeaponShape(w, 0); ctx.restore(); }
       return;
     }
+    if (w.id === "escopeta_mt30" && drawMt30Grip(w, mt30GripFit(w, aim, pt("hr"), pt("hl"), pt("a"), pt("b"), flash ? 2 : 0), frontOnly)) return;
     const A = pt("a"), B = pt("b"), m = weaponMeters(w), lenPx = Math.hypot(B.x - A.x, B.y - A.y) * m;
     ctx.save(); ctx.translate(A.x, A.y);
     if (w.melee) { ctx.rotate(Math.atan2(B.y - A.y, B.x - A.x)); const model = (w.len || 20) + 18; ctx.scale(Math.max(0.25, lenPx / model), 1); ctx.translate(-8, -6); drawWeaponShape(w, 0); }
@@ -477,13 +478,14 @@ function drawOnlinePlayer(p) {
       ctx.rotate(aim);
       const pist = w.look === "pistol" || w.look === "revolver", model = (w.len || 20) + 20, start = pist ? 10 : 0;
       if (pist) ctx.translate(PISTOL_FWD, 0);
-      ctx.scale(Math.max(0.2, lenPx / (model - start)), 1); ctx.translate(-start, 0);
+      const heldScale = WEAPON_3D[w.id]?.heldScale ?? 1;
+      ctx.scale(Math.max(0.2, lenPx / (model - start)) * heldScale, heldScale * heldFacing(w, aim)); ctx.translate(-start, 0);
       if (w.tint) ctx.filter = w.tint;
       drawWeaponShape(w, 0);
     }
     ctx.restore();
   };
-  if (info.bh) drawGun();                                   // de costas: arma atrás do corpo
+  if (info.bh || w.id === "escopeta_mt30") drawGun();                                   // de costas: arma atrás do corpo
   ctx.drawImage(sprite, col * cell, row * cell, cell, cell, o.x, o.y, S, S);
   // camadas (botas, calça, moletom, colete, capa, máscara) que o outro jogador está usando
   for (const id of gearOrder(layers, row !== 3 && row !== 4 && row !== 5)) {
@@ -494,7 +496,10 @@ function drawOnlinePlayer(p) {
       if (lights) drawEquipmentGlow(lights, col * cell, row * cell, cell, cell, o.x, o.y, S, S, false, .75);
     }
   }
-  if (!info.bh) drawGun();
+  if (!info.bh) {
+    drawGun(w.id === "escopeta_mt30");
+    if (WEAPON_3D[w.id]?.foregroundGrip) drawPassForeground(info, sprite, col, row, cell, o.x, o.y, S, false, true);
+  }
   if (p.fl && (info.cb == null ? row >= 1 && row <= 7 : !info.cb)) {        // lanterna acesa no peito
     const L = pt("c");
     ctx.save(); ctx.globalCompositeOperation = "lighter";
@@ -517,11 +522,11 @@ function netShot(x, y, a, w, n, silent = false) {
   // usa as mesmas balas do jogo (chamas, virotes, granadas, rastros), marcadas como "ghost": sem dano
   if (w.thunder) fireThunder(x, y, a);
   else for (let i = 0; i < n; i++) {
-    const aa = w.vindicator || w.dualVolley ? a : a + (Math.random() - 0.5) * 2 * (w.spread || 0.05) * (n > 1 ? 1 : 0.5);
+    const aa = w.vindicator || w.dualVolley ? a : w.randomPelletSpread ? a + rand(-w.randomPelletSpread, w.randomPelletSpread) : w.pelletSpread ? pelletFanAngle(a, w.pelletSpread, i, n) : a + (Math.random() - 0.5) * 2 * (w.spread || 0.05) * (n > 1 ? 1 : 0.5);
     const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
     bullets.push({ x, y, px: x, py: y, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, life: w.life || 900, max: w.life || 900, ghost: true,
       dmg: 0, pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
-      grenade: !!w.grenade, fx: w, knock: false, color: w.rar >= 3 ? RARITY[w.rar].color : null });
+      grenade: !!w.grenade, fx: w, knock: false, color: w.cryo && w.id === "escopeta_mt30" ? "#a7e9ff" : w.rar >= 3 ? RARITY[w.rar].color : null });
   }
   if (ejectsCasing(w)) casing(x - Math.cos(a) * 18, y - Math.sin(a) * 18, a);
   if (!silent && player && Math.hypot(x - player.x, y - player.y) < 650 && (!w.fire || Math.random() < 0.3)) sfx.shot(w, true);

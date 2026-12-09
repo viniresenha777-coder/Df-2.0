@@ -596,12 +596,20 @@ function attack() {
   const volley = w.dualVolley ? [] : null;
   for (const side of sides) {
     const barrel = muzzlePoint(2, false, side);
-    const origin = shotOrigin(barrel, aim);
+    const mt30 = w.id === "escopeta_mt30";
+    const barrelAngle = mt30 ? mt30BarrelTilt(player.gunAngle ?? aim) : aim;
+    let origin = shotOrigin(barrel, aim);
+    if (mt30) {
+      const chest = chestPoint();
+      const barrelClear = muzzlePathClear(chest.x, chest.y, barrel.x, barrel.y);
+      origin = { ...barrel, blocked: !barrelClear, close: !!origin.closeTarget, closeTarget: origin.closeTarget };
+    }
     const { x: mx, y: my } = origin;
     const straightShot = w.dualVolley || w.id === 'lancachamas_natalino';
-    const bulletAim = straightShot ? aim : brasa ? player.gunAngle : shotDirection(origin, aim);
+    const bulletAim = mt30 ? barrelAngle : straightShot ? aim : brasa ? player.gunAngle : shotDirection(origin, aim);
     player.shotAng = bulletAim;
     const n = w.pellets || 1;
+    const shotTargets = w.enhancedKnockback ? new Set() : null;
     clearBarrel ||= !origin.blocked;
     if (origin.blocked) {
       blockedMuzzleImpact(origin);
@@ -617,12 +625,12 @@ function attack() {
       player.shotAng = a;
     }
     else for (let i = 0; i < n; i++) {
-      const a = straightShot ? bulletAim : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
+      const a = straightShot ? bulletAim : w.randomPelletSpread ? bulletAim + rand(-w.randomPelletSpread, w.randomPelletSpread) : w.pelletSpread ? pelletFanAngle(bulletAim, w.pelletSpread, i, n) : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
       const speed = w.id === "minigun_inf_dupla" ? 19 : (w.speed || 12);
       const sp = speed * (w.fire ? rand(0.8, 1.2) : 1);
       bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, closeTarget: origin.closeTarget, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
         dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
-        grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
+        grenade: !!w.grenade, fx: w, shotTargets, knock: !!w.knock, color: w.cryo && w.id === "escopeta_mt30" ? "#a7e9ff" : w.rar >= 3 ? RARITY[w.rar].color : null });
     }
     if (!origin.blocked && w.id === 'lancachamas_natalino') noteNatalJetShot();
     if (!origin.blocked && volley) volley.push([mx, my]);
@@ -1365,10 +1373,12 @@ function updateBullets(dt, k) {
         const first = !enhanced || !b.shotTargets.has(z);
         if (enhanced && first) b.shotTargets.add(z);
         const infernalMinigun = ["minigun_inf", "minigun_inf_oficina", "minigun_inf_dupla"].includes(b.fx?.id);
-        const kb = enhanced ? (first ? .9 : 0) : infernalMinigun ? .45 : b.knock ? 1.2 * (b.fx.knockMultiplier == null ? 1 : b.fx.knockMultiplier * 12 / Math.hypot(b.vx, b.vy)) : .3;
+        const weaponPush = b.fx?.knockMultiplier == null ? 1.2 : 14.4 * b.fx.knockMultiplier / Math.hypot(b.vx, b.vy);
+        const kb = enhanced ? (first ? (b.fx.knockMultiplier == null ? .9 : weaponPush) : 0) : infernalMinigun ? .45 : b.knock ? weaponPush : .3;
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
+        const effects = b.fx?.cryoChance != null && (!first || Math.random() >= b.fx.cryoChance) ? { ...b.fx, cryo: 0 } : b.fx;
         const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
-        hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 },
+        hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? effects : { ...effects, stun: 0 },
           kb ? { x: b.vx * kb, y: b.vy * kb } : null, enhanced && !isBossXpTarget(z) ? knockbacks : null);
         if (b.explode) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg * 0.5); break; }
         if (b.pierce) { b.hit.push(z); b.dmg *= 0.8; } else { b.life = 0; break; }

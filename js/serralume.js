@@ -526,6 +526,7 @@ attack = function () {
 };
 
 function renderedBarrelAngle(weapon, pose) {
+  if (weapon.id === "escopeta_mt30") return mt30BarrelTilt(player.gunAngle ?? player.angle);
   if (weapon.dual) return dualBarrelAngle(weapon, pose);
   if (WEAPON_3D[weapon.id]?.poseLayer)
     return twistBaseAngle(pose, player.sRow | 0, spriteFrame());

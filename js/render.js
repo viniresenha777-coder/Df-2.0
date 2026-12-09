@@ -1365,6 +1365,15 @@ function drawBulletTracer(bullet) {
   if (infernalTracer) ctx.restore();
 }
 function drawMuzzleFlash(w, x, y, angle, time) {
+  if (w.id === "escopeta_mt30") {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+    ctx.globalAlpha *= clamp(time / 60, 0, 1);
+    ctx.globalCompositeOperation = "lighter";
+    poly([[0, -2], [8, -8], [7, -3], [18, 0], [7, 3], [8, 8], [0, 2]], "#75d5ff");
+    poly([[0, -1], [11, 0], [0, 1]], "#ecfbff");
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.translate(x, y); ctx.rotate(angle);

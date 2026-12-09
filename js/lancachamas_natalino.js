@@ -111,8 +111,8 @@ muzzlePoint = function(recoil, alternate, side) {
   return (natalDirectionalFit(pose) || natalFlamerGrip(pose)).muzzle;
 };
 const originalNatalHeldWeapon = drawHeldWeapon;
-drawHeldWeapon = function(w,pose) {
-  if (w !== natalFlamer || !natalFlamerArt.naturalWidth) return originalNatalHeldWeapon(w,pose);
+drawHeldWeapon = function(w,pose,frontOnly) {
+  if (w !== natalFlamer || !natalFlamerArt.naturalWidth) return originalNatalHeldWeapon(w,pose,frontOnly);
   const fixed = natalDirectionalFit(pose);
   if (fixed) {
     drawNatalDirectional(fixed);
