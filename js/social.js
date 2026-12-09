@@ -8,7 +8,7 @@ const fmSocial = (() => {
   let moveChannel = null, moveTopic = "", moveReady = false, sendingMove = false;
   let lastPresenceKey = "", lastPresenceAt = 0, lastMoveKey = "", lastMoveAt = 0;
   const MOVE_INTERVAL = 180; // ~5,5 atualizações por segundo apenas enquanto se move
-  const BLEND_TIME = 175; // suavização curta, sem os 2 segundos de atraso anteriores
+  const BLEND_TIME = 110; // suavização curta, sem os 2 segundos de atraso anteriores
   let friends = [], profiles = new Map(), busy = false, connecting = null;
   const db = () => (typeof fmCloud !== "undefined" && fmCloud.socialClient ? fmCloud.socialClient() : null);
   const myself = () => (typeof fmCloud !== "undefined" && fmCloud.userId ? fmCloud.userId() : null);
@@ -227,7 +227,7 @@ const fmSocial = (() => {
     if (!Number.isInteger(p.cx) || !Number.isInteger(p.cy) ||
         !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.angle) ||
         !Number.isFinite(p.sent)) return;
-    if (p.cx < 0 || p.cx >= MAP_W || p.cy < 0 || p.cy >= MAP_H ||
+    if (!cellAt(p.cx,p.cy) ||
         p.x < 0 || p.x > Math.max(WORLD_W, W * 2) || p.y < 0 || p.y > Math.max(WORLD_H, H * 1.8)) return;
     if (p.sent < (prev.sent || 0)) return; // descarta pacotes antigos
     if (moveTopic !== topicFor(p)) return;
@@ -254,7 +254,7 @@ const fmSocial = (() => {
       if (!p || typeof p.uid !== "string" || p.uid === userId || !p.name) continue;
       if (!Number.isInteger(p.cx) || !Number.isInteger(p.cy) ||
           !Number.isFinite(p.x) || !Number.isFinite(p.y) || !Number.isFinite(p.angle)) continue;
-      if (p.cx < 0 || p.cx >= MAP_W || p.cy < 0 || p.cy >= MAP_H) continue;
+      if (!cellAt(p.cx,p.cy)) continue;
       const prev = peers.get(p.uid);
       // Presence periódica não deve voltar a posição para trás quando já recebemos
       // um movimento mais novo pelo canal Broadcast.

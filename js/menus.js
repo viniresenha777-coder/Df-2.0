@@ -2349,9 +2349,15 @@ function drawMap() {
   txt("⌂ base  ☠ vermelho = chefe comum  ☠ verde = Natal  H hospital  P prisão  B bunker", gx, ly + 66, 11, "#a9a58f");
   txt("Amarelo = você  ·  Azul = jogador online  ·  Verde = amigo", gx, ly + 81, 11, "#a9a58f");
   // área escolhida
-  const sel = cellAt(game.mapSel.cx, game.mapSel.cy), lx = 540;
+  drawMapSectorDetails(cellAt(game.mapSel.cx, game.mapSel.cy), here, event, 540);
+  hint(canUseAdmin() ? "Clique numa área para teletransportar · clique num jogador para abrir as ações · N, E ou Esc fecha"
+                     : "Clique num jogador para inspecionar · C volta para a sua área · N, E ou Esc fecha");
+  drawMapAsk();
+}
+
+function drawMapSectorDetails(sel, here, event, lx) {
   let rosterY = 430;
-  const sectorOnline = fmSocial.online().filter(p => p.cx === game.mapSel.cx && p.cy === game.mapSel.cy);
+  const sectorOnline = fmSocial.online().filter(p => p.cx === sel?.cx && p.cy === sel?.cy);
   txt("ONLINE: " + sectorOnline.length + (sectorOnline.length ? " · " + sectorOnline.map(p => p.name).join(", ") : ""), lx, 87, 12, "#73ceff", "left", true, 370);
   if (!sel) {
     txt(`${cellCode(game.mapSel.cx, game.mapSel.cy)} · sem passagem`, lx, 120, 20, "#6d6a58", "left", true);
@@ -2369,6 +2375,11 @@ function drawMap() {
     }
     if (isSerralumeGateSector(sel)) {
       txt("Portão de Serralume · " + SERRALUME_GATE_MESSAGE, lx, y, 13, "#90d7ff", "left", true);
+      y += 18;
+    }
+    if (sel.serralumeBossArena) {
+      const names = sel.serralumeBossIds.map(id => BOSSES[id].name).join(" · ");
+      txt("☠ " + names, lx, y, 13, "#e04a4a", "left", true, 380);
       y += 18;
     }
     if (sel.op != null) { txt(`⌂ ${save.outposts[sel.op] ? OUTPOSTS[sel.op].name : "Base ainda não descoberta"}`, lx, y, 13, save.outposts[sel.op] ? "#6fd08a" : "#6d6a58", "left", true); y += 18; }
@@ -2404,9 +2415,6 @@ function drawMap() {
     rosterY = Math.max(rosterY, y + RARITY.length * 18 + 15);
   }
   drawMapPlayers(lx, Math.min(rosterY, 500));
-  hint(canUseAdmin() ? "Clique numa área para teletransportar · clique num jogador para abrir as ações · N, E ou Esc fecha"
-                     : "Clique num jogador para inspecionar · C volta para a sua área · N, E ou Esc fecha");
-  drawMapAsk();
 }
 
 // ---------- Mapa: jogadores online (rolagem com a roda do mouse) e ações do administrador ----------

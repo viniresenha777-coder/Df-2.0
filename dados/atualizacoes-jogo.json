@@ -38,5 +38,10 @@
     "title": "Enter confirma o descarte",
     "text": "Na confirmação de descarte do inventário, pressione Enter para descartar a quantidade selecionada.",
     "publishedAt": "2026-12-09T03:21:09.862Z"
+  },
+  {
+    "title": "Mapa e multiplayer em Serralume",
+    "text": "Jogadores no mesmo setor e local agora se veem e acompanham os movimentos uns dos outros. O mapa mostra os dados do setor selecionado, incluindo criaturas, economia, raridade das armas e jogadores online.",
+    "publishedAt": "2026-12-09T03:30:43.524Z"
   }
 ]

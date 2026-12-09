@@ -216,10 +216,25 @@ const originalDrawMap = drawMap;
 const originalMapKey = mapKey;
 drawMap = function () {
   if (world.cell.cx < firstColumn) return originalDrawMap();
-  menuFrame("Mapa de Serralume", "884 setores · dificuldade crescente do sul para o norte");
-  const event=weekendHordeSchedule(), now=performance.now();
-  const step = Math.floor(Math.min((H - 134) / 31, (W - 265) / 31));
-  const left = 36, top = 77;
+  const event = weekendHordeSchedule(), now = performance.now();
+  const here = world.cell;
+  if (!isSerralumeArea(cellAt(game.mapSel?.cx, game.mapSel?.cy))) game.mapSel = {cx: here.cx, cy: here.cy};
+  const online = fmSocial.online();
+  const localOnline = online.filter(p => isSerralumeArea(cellAt(p.cx, p.cy)));
+  const sectors = [...serralumeParts.values()];
+  const bosses = sectors.filter(cell => cell.serralumeBossArena).length;
+  menuFrame("Mapa de Serralume", "");
+  txt(`${sectors.length} setores · ${localOnline.length + 1} jogador(es) online · ☠ = área de chefe (${bosses})`, 34, 67, 13, "#c9c4ad");
+  const clock = bossNow();
+  const countdown = seconds => Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  txt("Próximo ciclo dos chefes em " + countdown(Math.ceil((BOSS_CYCLE_MS - clock % BOSS_CYCLE_MS) / 1000)), W - 34, 46, 14, "#ffd96a", "right", true);
+  if (event) {
+    const pending = clock < event.spawnAt;
+    const left = Math.max(0, Math.ceil(((pending ? event.spawnAt : event.ends) - clock) / 1000));
+    txt((pending ? "Hordas chegam em " : "Hordas mudam de setor em ") + countdown(left), W - 34, 68, 14, "#ff615b", "right", true);
+  }
+  const step = Math.floor(Math.min(490 / regionSize, (H - 202) / regionSize));
+  const left = 24, top = 82;
   for (let i = 0; i < regionSize; i++) {
     txt(cellCode(firstColumn + i, 0).slice(0,-1), left + (i + 1.5) * step, top + step - 4, 9, "#e3d9b9", "center", true);
     txt(String(i + 1), left + step / 2, top + (i + 1.75) * step, 9, "#e3d9b9", "center", true);
@@ -249,32 +264,29 @@ drawMap = function () {
       requestSerralumeTeleport(cell);
     });
   }
-  const selected = cellAt(game.mapSel?.cx, game.mapSel?.cy) || world.cell;
-  const region = REGIONS[selected.tier];
-  const side = left + 31 * step + 23;
-  txt(selected.code + " · " + region.name, side, top + 31, 15, "#fff0c7", "left", true);
-  if (selected.code === "AI1") txt("E · Entrada e saída de Serralume", side, top + 48, 12, "#ffdf99");
-  else if (selected.op != null) txt("⌂ " + OUTPOSTS[selected.op].name + " · Zona segura", side, top + 48, 12, "#a9db90", "left", true, W-side-15);
-  else if (selected.serralumeBossArena) txt(selected.serralumeBossIds.length === 1 ? "☠ " + BOSSES[selected.serralumeBossIds[0]].name : "☠ Encontro dos quatro chefes", side, top + 48, 12, "#ff7465");
-  else if (selected.landmark) txt(BTYPES[selected.landmark].name, side, top + 48, 12, "#fff0c7");
-  for (const [index, [name, color]] of serralumeTiers.entries()) {
-    const y = top + 58 + index * 22;
+  const groups = new Map();
+  for (const player of localOnline) {
+    const key = player.cx + "," + player.cy;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(player);
+  }
+  for (const group of groups.values()) {
+    const {cx, cy} = group[0];
+    const x = left + (cx - firstColumn + 1.5) * step, y = top + (cy + 1.5) * step;
+    ctx.fillStyle = group.some(p => fmSocial.isFriend(p.uid)) ? "#8fe0a8" : "#73ceff";
+    circle(x, y, 5);
+    txt(String(group.length), x, y + 3, 8, "#101613", "center", true);
+  }
+  const legendY = top + (regionSize + 1) * step + 14;
+  serralumeTiers.forEach(([name, color], i) => {
+    const x = left + (i % 3) * 160, y = legendY + Math.floor(i / 3) * 16;
     ctx.fillStyle = color;
-    ctx.fillRect(side, y - 11, 12, 12);
-    txt(name, side + 20, y, 12, "#e3d9b9", "left");
-  }
-  txt("⌂ Base segura · ☠ Chefes · P Prisão · H Hospital · B Bunker", side, top + 270, 11, "#e3d9b9", "left");
-  txt("N ou Esc fecha", side, top + 293, 12, "#e3d9b9", "left");
-  if (canTeleportInSerralume()) txt("Clique ou Enter para teletransportar", side, top + 314, 11, "#ffe08e", "left");
-  if(event){
-    const pending=bossNow()<event.spawnAt;
-    const seconds=Math.max(0,Math.ceil(((pending?event.spawnAt:event.ends)-bossNow())/1000));
-    const time=Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");
-    txt("Vermelho piscando · Horda de 500 zumbis",side,top+335,12,"#ff7465","left");
-    txt((pending?"Hordas chegam em ":"Próxima rotação em ")+time,side,top+356,12,"#ff7465","left");
-    if(event.sectors.has(selected)&&dailyHordeCleared(event.slot,selected))
-      txt("Horda concluída neste setor",side,top+377,12,"#a9db90","left");
-  }
+    ctx.fillRect(x, y - 9, 11, 11);
+    txt(name, x + 16, y, 11, "#e3d9b9", "left", true, 142);
+  });
+  txt("⌂ Base · ☠ Chefe · P Prisão · H Hospital · B Bunker", left, legendY + 52, 11, "#e3d9b9");
+  drawMapSectorDetails(cellAt(game.mapSel.cx, game.mapSel.cy), here, event, 540);
+  hint(canTeleportInSerralume() ? "Clique numa área para teletransportar · N ou Esc fecha" : "N ou Esc fecha");
   drawMapAsk();
 };
 mapKey = function (key) {
