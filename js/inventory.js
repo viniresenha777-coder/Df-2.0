@@ -55,7 +55,7 @@ function weaponInfoRows(d, inst) {
       ...bossPierce,
       ["Ferro-Velho", "Venda indisponível"]];
   }
-  const attacks = 1000 / st.delay, projectiles = d.dualVolley ? 2 : d.pellets || 1;
+  const attacks = 1000 / st.delay, projectiles = (d.pellets || 1) * (d.dualVolley ? 2 : 1);
   const damage = d.alwaysCrit ? st.dmg * criticalDamageMultiplier(d) : st.dmg;
   const reload = inst && (d.thunder || d.vindicator) ? thunderReloadTime(st) : st.reload;
   const unavailable = !weaponSellable(item);
@@ -83,6 +83,7 @@ function weaponInfoRows(d, inst) {
     ["Dano", `${format(damage)}${projectiles > 1 ? ` × ${projectiles}` : ""}`],
     ["Ataques/s", format(attacks)],
     ["DPS teórico", format(damage * projectiles * attacks)],
+    ...(d.id === "escopeta_mt30" ? [["Crítico no tiro único", "70%"]] : d.id === "destiny_dupla" ? [["Chance de crítico", "100%"]] : []),
     ["Carregador", d.melee ? "—" : format(d.mag)],
     ["Recarga", d.melee ? "—" : `${format(reload / (d.id === "caca" ? d.mag : 1) / 1000)} s${d.id === "caca" ? " por munição" : ""}`],
     ...bossPierce,

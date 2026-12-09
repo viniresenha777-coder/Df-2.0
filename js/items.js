@@ -119,12 +119,12 @@ const WLIST = [
   { id: "pistola_natal", name: "Pistola Natalina", short: "P. Natalina", cat: "pistols", look: "pistol", dmg: 100, delay: 666.67, mag: 18, reload: 1750, ammo: ".50", price: 0, req: [0, 0], len: 18, color: "#b02a2a", noCrit: true, cryo: 0.5, cryoMs: 1000, scrap: 100, scrapMC: 100, upCost: 81000, eventOnly: true, noTrade: true },
   // só na Loja de Créditos (300 créditos). Modelo: "Candy Shotgun" por Yogensia (sketchfab.com/yogensia), CC-BY-NC-SA-4.0
   { id: "heritage_dupla", name: "Heritage Rough Rider Dupla", short: "Rough Rider Dupla", cat: "pistols", look: "revolver", dmg: 50, delay: 500 / (1.5 * 1.25), knock: true, mag: 20, reload: 1000, ammo: "9mm", price: 0, req: [50, 50], len: 14, color: "#593b29", noLoot: true, dual: true, dualVolley: true },
-  { id: "rose_dupla", name: "Pistola Rose Dupla", short: "Rose Dupla", cat: "pistols", look: "revolver", dmg: 80, speed: 15, delay: 500 / (1.5 * 1.25 * 1.25), knock: true, knockMultiplier: 1.2, mag: 40, reload: 1000, ammo: "9mm", price: 0, req: [50, 50], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
-  { id: "destiny_dupla", name: "Destiny Dupla", short: "Destiny Dupla", rarity: SPECIAL_RARITY, special: true, cat: "pistols", look: "revolver", dmg: 130, speed: 16.5, delay: 500 / (1.5 * 1.25 * 1.25 * 1.1), knock: true, knockMultiplier: 1.2 * 1.1, mag: 40, reload: 1000 / 1.2, ammo: "9mm", price: 0, req: [50, 50], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
+  { id: "rose_dupla", name: "Pistola Rose Dupla", short: "Rose Dupla", cat: "pistols", look: "revolver", dmg: 150, speed: 15, delay: 500 / (1.5 * 1.25 * 1.25), knock: true, knockMultiplier: 1.2, mag: 40, reload: 1000, ammo: "9mm", price: 0, req: [100, 120], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
+  { id: "destiny_dupla", name: "Destiny Dupla", short: "Destiny Dupla", rarity: SUPREME_RARITY, special: true, cat: "pistols", look: "revolver", dmg: 230, alwaysCrit: true, pellets: 2, speed: 16.5, delay: 500 / (1.5 * 1.25 * 1.25 * 1.1), knock: true, knockMultiplier: 1.2 * 1.1, mag: 40, reload: 1000 / 1.2, ammo: "9mm", price: 0, req: [100, 135], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
   { id: "escopeta_mt30", name: "Escopeta MT 30", short: "MT 30", cat: "shotguns", look: "shotgun", dmg: 20,
     pellets: 40, randomPelletSpread: 20 * Math.PI / 180, delay: 500 / 1.45, speed: 20.625, mag: 20, reload: 1000, ammo: "cartucho",
     price: 0, req: [50, 0], len: 30, color: "#9be1ff", life: 380, noLoot: true, knock: true, cryo: .2, cryoMs: 1000, cryoChance: .1,
-    enhancedKnockback: true, knockMultiplier: 3.3 },
+    enhancedKnockback: true, knockMultiplier: 4.95 },
   { id: "dose", noLoot: true, name: "Shotgun Sweet", short: "Sweet", cat: "shotguns", look: "shotgun", dmg: 12, pellets: 20, delay: 500, mag: 35, reload: 3250, ammo: "cartucho", price: 0, req: [50, 0], minLevel: 25, len: 27, color: "#c8323c", spread: 0.33, life: 380, noCrit: true, cryo: 0.2, cryoMs: 1000, scrap: 57650, scrapMC: 115300, upCost: 126830, credits: 750, eventOnly: true, dual: true },
   // sem arma na mão
   { id: "empaladora_rr10", rarity: { name: "Mítica", color: "#fa60dd" }, name: "Empaladora RR-10", short: "Empaladora", cat: "rifles", look: "crossbow", dmg: 175, delay: 1000 / 7.5, mag: 16, reload: 4250, reloadMin: 290, req: [null, 120], minLevel: 25, ammo: "virote", len: 30, speed: 15, life: 1300, color: "#ff6533", sound: [0, 0], spread: 39.6 * Math.PI / 360, armorPenetration: .5, passOnly: "emergente", infernal: true, muzzleFlash: false, burst: 4, mastery: 5000, fixedUp: [9, 8, 9], noTrade: true },
@@ -205,8 +205,8 @@ const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "snip
 const FIELD_HAMMER_ID = "martelo_campo";
 const BRASA_BLUEPRINT = "blueprint_brasa_fantasma";
 const MATS = {
-  blueprint_destiny_dupla: { name: "Blueprint Destiny Dupla", price: 0, chance: 0.0005, rar: 4, blueprint: true, short: "DESTINY DUPLA" },
-  blueprint_rose_dupla: { name: "Blueprint Rose Dupla", price: 0, chance: 0.00067, rar: 4, blueprint: true, short: "ROSE DUPLA" },
+  blueprint_destiny_dupla: { name: "Blueprint Destiny Dupla", price: 0, chance: 0.0006, rar: 4, blueprint: true, short: "DESTINY DUPLA" },
+  blueprint_rose_dupla: { name: "Blueprint Rose Dupla", price: 0, chance: 0.001, rar: 4, blueprint: true, short: "ROSE DUPLA" },
   blueprint_vulcao_gemeo: {name:"Blueprint Minigun Vulcão Gêmeo",price:0,chance:0.0006,rar:4,blueprint:true,short:"VULCÃO GÊMEO"},
         blueprint_lancachamas_natalino: { name:"Blueprint Lança-chamas Natalino", price:0, chance:.00067,
           rar:4, blueprint:true, short:"LANÇA-CHAMAS NATALINO", art:"img/mats/blueprint_lancachamas_natalino.png" },

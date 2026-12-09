@@ -515,10 +515,10 @@ interact = function () {
 
 const shotBarrels = new WeakMap();
 const normalAttack = attack;
-attack = function () {
+attack = function (mt30Focused) {
   const first = bullets.length;
   const barrel = muzzlePoint(2);
-  const result = normalAttack();
+  const result = normalAttack(mt30Focused);
   if (barrel) {
     for (let i = first; i < bullets.length; i++) shotBarrels.set(bullets[i], curW().dualVolley ? bullets[i].barrel : barrel);
   }

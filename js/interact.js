@@ -205,19 +205,27 @@ function implantPartsDrop(table, t, zone) {
 }
 function blueprintDrop(table, zone) {
   if (regionOf(zone) < 4 || ["boss","airdrop","natal"].includes(table)) return [];
-  const fixedId = "blueprint_vulcao_gemeo", fixedChance = MATS[fixedId].chance;
+  const fixedIds = ["blueprint_vulcao_gemeo", "blueprint_destiny_dupla"];
+  const roseId = "blueprint_rose_dupla";
+  const fixedChance = fixedIds.reduce((sum, id) => sum + MATS[id].chance, 0);
+  const roseChance = MATS[roseId].chance;
+  const budget = 0.00544 - fixedChance;
   const multiplier = Math.max(0, 1 + ((player.fx.miscBlueprintFind || 0) + (player.fx.blueprintFind || 0)) / 100);
-  const pool = Object.entries(MATS).filter(([id,item]) => id !== fixedId && item.blueprint && item.chance > 0);
-  const baseChance = pool.reduce((total,[,item]) => total + item.chance, 0);
-  const scaled = baseChance ? Math.min(multiplier, (1 - fixedChance) / baseChance) : 0;
-  const total = fixedChance + baseChance * scaled;
+  const pool = Object.entries(MATS).filter(([id, item]) => !fixedIds.includes(id) && id !== roseId && item.blueprint && item.chance > 0);
+  const poolChance = pool.reduce((sum, [, item]) => sum + item.chance, 0);
+  const scaled = Math.min(multiplier, (1 - fixedChance) / budget);
+  const total = fixedChance + budget * scaled;
   if (Math.random() >= total) return [];
-  let pick = Math.random() * total;
-  if (pick < fixedChance) return [{type:"mat",id:fixedId,amt:1}];
-  pick -= fixedChance;
-  for (const [id,item] of pool) {
-    pick -= item.chance * scaled;
-    if (pick < 0) return [{type:"mat",id,amt:1}];
+  let roll = Math.random() * total;
+  for (const id of fixedIds) {
+    roll -= MATS[id].chance;
+    if (roll < 0) return [{type:"mat",id,amt:1}];
+  }
+  roll -= roseChance * scaled;
+  if (roll < 0) return [{type:"mat",id:roseId,amt:1}];
+  for (const [id, item] of pool) {
+    roll -= item.chance / poolChance * (budget - roseChance) * scaled;
+    if (roll < 0) return [{type:"mat",id,amt:1}];
   }
   return [];
 }

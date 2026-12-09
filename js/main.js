@@ -223,6 +223,12 @@ window.addEventListener("keydown", (e) => {
   }
   if (k === "f" && fieldShelterKey()) return;
   if (k === "k" && !game.hub) { toggleFlashlight(); return; }
+  if (k === "q" && !game.hub && curW().id === "escopeta_mt30") {
+    if (e.repeat || game.paused || game.trans) return;
+    player.mt30Focused = !player.mt30Focused;
+    toast(player.mt30Focused ? "MT 30 · Tiro concentrado" : "MT 30 · Tiro espalhado");
+    return;
+  }
   if (k === "q" && !game.hub && curW().id === "glock") {
     player.glockMode = player.glockMode === "single" ? "burst" : "single";
     player.glockBurstLeft = 0;
@@ -553,7 +559,7 @@ function update(dt) {
       startReload();
     }
     else if (w.melee || inst.ammo > 0) {
-      attack();
+      attack(w.id === "escopeta_mt30" && player.mt30Focused);
       if (w.id === "glock") player.glockBurstLeft = Math.max(0, player.glockBurstLeft - 1);
       if (player.passBurst && --player.passBurst.left <= 0) player.passBurst = null;
     }

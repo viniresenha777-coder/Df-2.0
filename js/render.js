@@ -1343,26 +1343,25 @@ function drawBulletTracer(bullet) {
       y -= bullet.vy * trail / speedSquared;
     }
   }
-  const infernalTracer = bullet.fx?.id === "minigun_inf_dupla";
-  if (infernalTracer) {
-    const distance = Math.hypot(bullet.x - x, bullet.y - y);
-    const tail = Math.min(1, 22 / Math.max(1, distance));
-    x = bullet.x + (x - bullet.x) * tail;
-    y = bullet.y + (y - bullet.y) * tail;
-    ctx.save();
-    const heat = ctx.createLinearGradient(x, y, bullet.x, bullet.y);
-    heat.addColorStop(0, "rgba(234,67,11,0)");
-    heat.addColorStop(.66, "#ff7622");
-    heat.addColorStop(1, "#fff4ba");
-    ctx.strokeStyle = heat;
-    ctx.lineWidth = 1.25;
-    ctx.globalCompositeOperation = "lighter";
-  }
+  const ice = bullet.fx?.id === "escopeta_mt30";
+  const distance = Math.hypot(bullet.x - x, bullet.y - y);
+  if (!distance) return;
+  const tail = Math.min(1, 22 / distance);
+  x = bullet.x + (x - bullet.x) * tail;
+  y = bullet.y + (y - bullet.y) * tail;
+  ctx.save();
+  const light = ctx.createLinearGradient(x, y, bullet.x, bullet.y);
+  light.addColorStop(0, "transparent");
+  light.addColorStop(.66, ice ? "#75d5ff" : "#ff7622");
+  light.addColorStop(1, ice ? "#ecfbff" : "#fff4ba");
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 1.25;
+  ctx.globalCompositeOperation = "lighter";
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(bullet.x, bullet.y);
   ctx.stroke();
-  if (infernalTracer) ctx.restore();
+  ctx.restore();
 }
 function drawMuzzleFlash(w, x, y, angle, time) {
   if (w.id === "escopeta_mt30") {
@@ -2231,7 +2230,7 @@ function drawHudWeapon(w, x, y) {
       return;
     }
   }
-  drawWeaponSide(w, x, y, 0.5);
+  drawWeaponSide(w, x, y, w.id === "escopeta_mt30" ? 0.82 : 0.5);
 }
 
 function drawCashExitWarning(now = performance.now()) {
@@ -2351,6 +2350,9 @@ function drawHUD() {
   else if (infiniteReserve(w, inst)) ammoTxt = `${inst.ammo} / ∞`;
   else { ammoTxt = `${inst.ammo} / ${player.reserve[w.ammo]}`; if (inst.ammo === 0) ammoCol = "#e05a4a"; }
   hudT(ammoTxt, 122, H - 20, 18, ammoCol, "left", true);
+  if (w.id === "escopeta_mt30") {
+    hudT(player.mt30Focused ? "APERTE Q PARA TIRO ESPALHADO" : "APERTE Q PARA TIRO ÚNICO", 122, H - 40, 11, "#a7e9ff", "left", true);
+  }
   if (w.id === "glock") {
     hudT(`Q: ${player.glockMode === "burst" ? "RAJADA 3" : "TIRO ÚNICO"}`, 240, H - 20, 12, "#a9e5ac", "left", true);
   }

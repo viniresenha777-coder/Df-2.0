@@ -522,7 +522,7 @@ function netShot(x, y, a, w, n, silent = false) {
   // usa as mesmas balas do jogo (chamas, virotes, granadas, rastros), marcadas como "ghost": sem dano
   if (w.thunder) fireThunder(x, y, a);
   else for (let i = 0; i < n; i++) {
-    const aa = w.vindicator || w.dualVolley ? a : w.randomPelletSpread ? a + rand(-w.randomPelletSpread, w.randomPelletSpread) : w.pelletSpread ? pelletFanAngle(a, w.pelletSpread, i, n) : a + (Math.random() - 0.5) * 2 * (w.spread || 0.05) * (n > 1 ? 1 : 0.5);
+    const aa = w.vindicator || w.dualVolley || (w.id === "escopeta_mt30" && n === 1) ? a : w.randomPelletSpread && n > 1 ? a + rand(-w.randomPelletSpread, w.randomPelletSpread) : w.pelletSpread ? pelletFanAngle(a, w.pelletSpread, i, n) : a + (Math.random() - 0.5) * 2 * (w.spread || 0.05) * (n > 1 ? 1 : 0.5);
     const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
     bullets.push({ x, y, px: x, py: y, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, life: w.life || 900, max: w.life || 900, ghost: true,
       dmg: 0, pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",

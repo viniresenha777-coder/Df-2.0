@@ -559,7 +559,7 @@ function advanceBrasaBurst(instance) {
     side: rounds ? brasaRecoil.side : Math.cos(player.angle) >= 0 ? -1 : 1,
   };
 }
-function attack() {
+function attack(mt30Focused = false) {
   const w = curW(), it = curInst(), st = wStat(it);
   if (w.passOnly) return firePassWeapon(w, it, st, player.passBurst?.single && !!w.burst);
   const previousCooldown = player.cooldown;
@@ -608,7 +608,7 @@ function attack() {
     const straightShot = w.dualVolley || w.id === 'lancachamas_natalino';
     const bulletAim = mt30 ? barrelAngle : straightShot ? aim : brasa ? player.gunAngle : shotDirection(origin, aim);
     player.shotAng = bulletAim;
-    const n = w.pellets || 1;
+    const n = mt30Focused ? 1 : w.pellets || 1;
     const shotTargets = w.enhancedKnockback ? new Set() : null;
     clearBarrel ||= !origin.blocked;
     if (origin.blocked) {
@@ -625,12 +625,12 @@ function attack() {
       player.shotAng = a;
     }
     else for (let i = 0; i < n; i++) {
-      const a = straightShot ? bulletAim : w.randomPelletSpread ? bulletAim + rand(-w.randomPelletSpread, w.randomPelletSpread) : w.pelletSpread ? pelletFanAngle(bulletAim, w.pelletSpread, i, n) : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
+      const a = straightShot || mt30Focused ? bulletAim : w.randomPelletSpread ? bulletAim + rand(-w.randomPelletSpread, w.randomPelletSpread) : w.pelletSpread ? pelletFanAngle(bulletAim, w.pelletSpread, i, n) : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
       const speed = w.id === "minigun_inf_dupla" ? 19 : (w.speed || 12);
       const sp = speed * (w.fire ? rand(0.8, 1.2) : 1);
       bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, closeTarget: origin.closeTarget, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
-        dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
-        grenade: !!w.grenade, fx: w, shotTargets, knock: !!w.knock, color: w.cryo && w.id === "escopeta_mt30" ? "#a7e9ff" : w.rar >= 3 ? RARITY[w.rar].color : null });
+        dmg: st.dmg * (mt30Focused ? 70 : 1) * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
+        grenade: !!w.grenade, fx: mt30Focused ? { ...w, shotCrit: Math.random() < .7 } : w, shotTargets, knock: !!w.knock, color: w.cryo && w.id === "escopeta_mt30" ? "#a7e9ff" : w.rar >= 3 ? RARITY[w.rar].color : null });
     }
     if (!origin.blocked && w.id === 'lancachamas_natalino') noteNatalJetShot();
     if (!origin.blocked && volley) volley.push([mx, my]);
