@@ -231,7 +231,7 @@ const MATS = {
   blueprint_besta: {name:"Blueprint de Besta",price:0,chance:0.0005/3,rar:4,blueprint:true,short:"BESTA"},
   blueprint_sniper_vingador: {name:"Blueprint Sniper do Vingador",price:0,chance:0.0005/3,rar:4,blueprint:true,short:"VINGADOR"},
   reset_stats: { name: "Cartão Reset de Stats", price: 5000 },
-  trindade_eterna: { name: "Trindade · 100 anos", price: 20000000 },
+  trindade_eterna: { name: "Trindade · 100 anos", price: 70000000 },
   token_loja: { name: "Token da Loja", price: 0 },
   gorro_natal: { name: "Gorro de Natal", price: 0 },
   horror_cup_inicial: { name: "Horror Cup — Inicial", price: 0, event: "bug", eventTheme: "halloween", eventTier: "inicial", art: "img/mats/horror_cup.png", description: "Halloween · material Inicial · chefes das regiões Azul, Verde, Amarela e Laranja" },

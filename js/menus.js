@@ -506,10 +506,10 @@ function applyClinicImplantConfirm() {
 
 // Loja do refúgio: 29 implantes novos (preço individual em créditos) e
 // Trindade consumível (dinheiro do jogo, não é implante).
-const TRINDADE_PRICE = 20000000;
+const TRINDADE_PRICE = MATS.trindade_eterna.price;
 function buyTrindade() {
   if (!inSafe()) { toast("Compre a Trindade na base."); return; }
-  if (game.money < TRINDADE_PRICE) { toast("É preciso $20.000.000."); return; }
+  if (game.money < TRINDADE_PRICE) { toast("É preciso " + bankMoney(TRINDADE_PRICE) + "."); return; }
   if (!addMat("trindade_eterna", 1)) { toast("Mochila cheia."); return; }
   game.money -= TRINDADE_PRICE; logMoney("Compra", "Trindade", -TRINDADE_PRICE);
   sfx.buy(); checkpoint("compra de Trindade");
