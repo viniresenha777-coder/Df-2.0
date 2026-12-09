@@ -1094,6 +1094,8 @@ function fmBalãoDetalhes(it) {
       const base = WDEF[obj.id],
         up = obj.up || { acc: 0, dmg: 0, rel: 0 };
       if (base.id !== "minigun_inf_dupla") add("Categoria: " + weaponCategoryLabel(base), "#8bc9f5");
+      const rarity = weaponRarity(base);
+      add("Raridade: " + rarity.name, rarity.color);
       for (const [label, value] of weaponInfoRows(base, obj)) add(`${label}: ${value}`, label === "Ferro-Velho" ? "#f4c44d" : "#eee1d2");
       const sum = (up.acc || 0) + (up.dmg || 0) + (up.rel || 0);
       if (sum) {
@@ -1196,7 +1198,7 @@ function fmBalãoDetalhes(it) {
     add("Detalhes indisponíveis", "#e4dfd1");
   }
   const vest = kind === "vest" ? vestDefinition(obj.i) : null;
-  const color = kind === "implant" ? impColor(obj) : vest?.wear ? rarColor(vest) : vest?.rarity?.color
+  const color = kind === "weapon" ? rarColor(WDEF[obj.id]) : kind === "implant" ? impColor(obj) : vest?.wear ? rarColor(vest) : vest?.rarity?.color
     || (kind === "clothing" ? clothingRarity(obj)?.color : null);
   drawDetailedItemTooltip(title, rows, color);
 }

@@ -105,7 +105,7 @@ function drawLibraryList() {
     drawWeaponSide(d, 90, y + (RH - 4) / 2, 0.55);
     ctx.restore();
     txt(d.short || d.name, 144, y + 18, 14, rarColor(d), "left", true, 190);
-    txt(weaponRarity(d).name + (WEAPON_3D[d.id] ? " · 3D" : ""), 144, y + 33, 11, "#a9a58f");
+    txt(weaponRarity(d).name + (WEAPON_3D[d.id] ? " · 3D" : ""), 144, y + 33, 11, rarColor(d));
     regClick(40, y, 300, RH - 4, () => { LIB.sel = i; });
   }
   if (LIB.scroll > 0) txt("▲", 190, top - 4, 12, "#ffd96a", "center");
@@ -118,7 +118,7 @@ function drawLibraryList() {
   ctx.strokeStyle = "rgba(192,57,43,0.45)"; ctx.lineWidth = 1.5; ctx.stroke();
   drawWeaponSide(d, px + pw / 2, 176, 2.3);
   txt(d.name, px + 20, 278, 22, rarColor(d), "left", true, pw - 40);
-  txt(`${weaponRarity(d).name} · ${CAT_LABEL[d.cat]}${WEAPON_3D[d.id] ? " · modelo 3D" : ""}`, px + 20, 300, 13, "#ffd96a");
+  txt(`${weaponRarity(d).name} · ${CAT_LABEL[d.cat]}${WEAPON_3D[d.id] ? " · modelo 3D" : ""}`, px + 20, 300, 13, rarColor(d));
   // tabela de atributos em duas colunas
   const rows = weaponInfoRows(d);
   if (d.melee) rows.push(["Alcance", `${d.range}`]);

@@ -2318,7 +2318,7 @@ function drawHUD() {
   for (let i = 0; i < SLOT_N; i++) {
     const it = player.slots[i], sel = i === player.cur;
     const name = it ? instName(it).toUpperCase() : "—";
-    const col = sel ? "#ff6a4a" : it && !canUse(WDEF[it.id]) ? "#8a6a5a" : "#e5e0c8";
+    const col = it ? rarColor(WDEF[it.id]) : "#e5e0c8";
     hudT(`${i + 1}. ${name}`, 12, ly + i * 15, 12, col, "left", sel);
   }
   if (inst) {

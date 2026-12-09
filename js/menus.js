@@ -1087,7 +1087,7 @@ function drawCreditShopCatalog(section) {
     const chosen = index + top === game.creditCur;
     creditShopPanel(257, y, 335, 37, chosen ? "#422821" : "#25201c", chosen ? "#ce735c" : "#45372f");
     creditShopArt(row, 285, y + 18, row.kind === "weapon" ? 0.38 : 0.45);
-    txt(row.title, 311, y + 23, 12, chosen ? "#ffe4cd" : "#eee0d2", "left", true, 186);
+    txt(row.title, 311, y + 23, 12, row.kind === "weapon" ? rarColor(row.item) : chosen ? "#ffe4cd" : "#eee0d2", "left", true, 186);
     txt(creditShopCost(row), 584, y + 23, 11, row.owned ? "#b0c197" : "#e6b37b", "right", true, 80);
     regClick(257, y, 335, 37, () => {
       game.creditCur = top + index;
@@ -1125,7 +1125,7 @@ function drawCreditShopCatalog(section) {
     "#c4b5a4",
     "center",
   );
-  const selectedRarity = selected.kind === "clothing" ? clothingRarity(selected.item) : null;
+  const selectedRarity = selected.kind === "weapon" ? weaponRarity(selected.item) : selected.kind === "clothing" ? clothingRarity(selected.item) : null;
   txt(selected.title, 631, 282, 18, selectedRarity?.color || "#f5e7d5", "left", true, 282);
   if (selected.kind === "weapon") {
     if (!drawVingadorMenuArt(selected.item, 774, 326, 220)) creditShopArt(selected, 774, 326, 1.15);

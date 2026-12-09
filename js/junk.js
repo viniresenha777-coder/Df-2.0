@@ -290,7 +290,7 @@ function drawLegendarySale(pending) {
   ctx.strokeStyle = "#ffd96a"; ctx.lineWidth = 2; ctx.stroke();
   txt("Venda de item lendário", cx, top + 34, 20, "#ffd96a", "center", true);
   drawJunkItemIcon(e, cx, top + 77, 1.25);
-  txt(`${e.name}${pending.quantity > 1 ? ` ×${pending.quantity}` : ""}`, cx, top + 121, 17, "#f2eedc", "center", true, 420);
+  txt(`${e.name}${pending.quantity > 1 ? ` ×${pending.quantity}` : ""}`, cx, top + 121, 17, e.kind === "weapon" ? rarColor(WDEF[e.it.id]) : "#f2eedc", "center", true, 420);
   txt(`Valor da venda: $${total.toLocaleString("pt-BR")}`, cx, top + 147, 15, "#8fd08a", "center", true);
   txt("A venda é irreversível.", cx, top + 174, 13, "#f2b185", "center");
   txt("Digite o código 132 para confirmar", cx, top + 202, 13, "#f2eedc", "center");
@@ -322,7 +322,7 @@ function drawJunk() {
   ctx.fillStyle = "rgba(0,0,0,0.3)"; rr(px - 10, 92, pw + 20, 458, 8); ctx.fill();
   if (e) {
     drawJunkItemIcon(e, px + pw / 2, 160, 1.5);
-    txt(e.name, px, 240, 18, "#f2eedc", "left", true, pw);
+    txt(e.name, px, 240, 18, e.kind === "weapon" ? rarColor(WDEF[e.it.id]) : "#f2eedc", "left", true, pw);
     txt(e.qty > 1 ? `Você tem ${e.qty} · $${Math.round(e.unit * 100) / 100} cada · tudo por $${Math.round(e.unit * e.qty)}` : `Vende por $${Math.round(e.unit)}`, px, 262, 13, "#8fd08a", "left", true, pw);
     if (junkLegendary(e)) txt("★ Item lendário: venda protegida por código", px, 282, 12, "#ffd96a", "left", true);
     else if (e.rare) txt("★ Item raro: pede confirmação antes de vender", px, 282, 12, "#ffd96a", "left", true);

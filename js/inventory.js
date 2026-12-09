@@ -792,7 +792,7 @@ function drawItemCell(it, x, y, w, h, sel, label) {
     if (rarity !== RARITY[0]) drawEquipmentRarity(x + 2, y + 2, w - 4, h - 4, rarity,
       d.id === "trovao" || d.id === "vingador");
     drawWeaponSide(d, x + w / 2, y + h / 2 - 4, Math.min(0.55, (w - 12) / 125));
-    txt(d.short || d.name, x + w / 2, y + h - 8, 10, !canUse(d) ? "#e07b5a" : rarity.color, "center", true, w - 8);
+    txt(d.short || d.name, x + w / 2, y + h - 8, 10, rarity.color, "center", true, w - 8);
     const s = upSum(it);
     if (s) txt(`+${s}`, x + w - 6, y + 13, 10, "#ffd96a", "right", true);
   } else if (it.kind === "vest") {
@@ -1280,7 +1280,7 @@ function stashKey(key) {
 }
 function drawListItem(it, x, y, w, sel, sub) {
   rowBox(x, y, w, 34, sel);
-  if (it.kind === "weapon") { drawWeaponSide(WDEF[it.id], x + 34, y + 17, 0.22); txt(instName(it), x + 70, y + 22, 13, canUse(WDEF[it.id]) ? rarColor(WDEF[it.id]) : "#e07b5a", "left", true, w - 160); }
+  if (it.kind === "weapon") { drawWeaponSide(WDEF[it.id], x + 34, y + 17, 0.22); txt(instName(it), x + 70, y + 22, 13, rarColor(WDEF[it.id]), "left", true, w - 160); }
   else { drawMatIcon(it.id, x + 34, y + 17, 0.4); txt(`${it.qty}x ${MATS[it.id].name}`, x + 70, y + 22, 13, "#e5e0c8", "left", true, w - 160); }
   if (sub) txt(sub, x + w - 10, y + 22, 11, "#a9a58f", "right");
 }
@@ -2156,7 +2156,7 @@ function drawCraft() {
       ctx.fillStyle = "rgba(0,0,0,0.35)"; rr(px, 130, pw, 90, 8); ctx.fill();
       if (isVest) drawVestIcon(it, px + pw / 2, 175, 1);
       else drawWeaponSide(d, px + pw / 2, 175, Math.min(1.6, (pw - 30) / 125));
-      txt(isVest ? d.name : instName(it), px, 244, 17, "#f2eedc", "left", true, pw);
+      txt(isVest ? d.name : instName(it), px, 244, 17, isVest ? "#f2eedc" : rarColor(d), "left", true, pw);
       (isVest ? VEST_UP_STATS : UP_STATS).forEach((s, i) => {
         const y = 262 + i * 48, lv = up[s.id];
         rowBox(px, y, pw, 44, false);

@@ -16,6 +16,10 @@ function marketCategory(item) {
   return Object.hasOwn(MARKET_SUPPLIES, item.kind) ? "supplies" : item.kind;
 }
 
+function marketItemTextColor(item, fallback) {
+  const weapon = item?.kind === "weapon" ? WDEF[item.id] : null;
+  return weapon ? rarColor(weapon) : fallback;
+}
 function marketItemName(item) {
   if (item.kind === "credits") return `${Number(item.qty).toLocaleString("pt-BR")} créditos`;
   if (item.kind === "weapon" && WDEF[item.id]) return instName(item);
@@ -342,7 +346,7 @@ function drawMarket() {
     ctx.stroke();
     ctx.restore();
     const condition = row.item.kind === "vest" ? vestDurDisplay(row.item.id, row.item.dur ?? 100) : null;
-    txt(marketItemName(row.item), 78, y + 25, 15, condition?.color || "#f2eedc", "left", true, published ? W / 2 - 160 : W - 390);
+    txt(marketItemName(row.item), 78, y + 25, 15, marketItemTextColor(row.item, condition?.color || "#f2eedc"), "left", true, published ? W / 2 - 160 : W - 390);
     if (published) {
       const x = W / 2 - 64, canInspect = !!(marketSellerName(row) && row.id) && !locked && !market.filterOpen;
       const hover = canInspect && mouse.x >= x && mouse.x <= x + 156 && mouse.y >= y + 5 && mouse.y <= y + 35;
@@ -374,7 +378,7 @@ function drawMarket() {
     const by = 258 + avisos.length * 22 + 10;
     ctx.fillRect(W / 2 - 250, 176, 500, by + 33 + 18 - 176);
     txt("Atenção: preço baixo", W / 2, 204, 18, "#ff8a5a", "center", true);
-    txt(`${marketItemName(item)} · ${bankMoney(price)}`, W / 2, 230, 15, "#f2eedc", "center", true, 460);
+    txt(`${marketItemName(item)} · ${bankMoney(price)}`, W / 2, 230, 15, marketItemTextColor(item, "#f2eedc"), "center", true, 460);
     avisos.forEach((a, i) => txt(a, W / 2, 258 + i * 22, 14, i === 0 ? "#ffb08a" : "#e5d9a8", "center", false, 470));
     btn(W / 2 - 235, by, 140, 33, "Mudar preço", () => { market.aviso = null; marketAskPrice(row, qty); });
     btn(W / 2 - 85, by, 110, 33, "Voltar", () => { market.aviso = null; });
@@ -396,7 +400,7 @@ function drawMarket() {
     btn(W / 2 + 15, 310, 140, 33, game.input.unit === "" ? "Continuar (Enter)" : "Anunciar (Enter)", () => inputKey("enter"), true);
   } else {
     const { action, label, row } = market.confirm;
-    txt(`${label} · ${marketItemName(row.item)}`, W / 2, 235, 16, "#f2eedc", "center", true, 375);
+    txt(`${label} · ${marketItemName(row.item)}`, W / 2, 235, 16, marketItemTextColor(row.item, "#f2eedc"), "center", true, 375);
     if (action === "comprar" && row.vendedor)
       txt("Anunciado por " + row.vendedor, W / 2, 254, 12, "#c6bda4", "center", false, 375);
     txt(bankMoney(row.price), W / 2, 275, 21, "#ffd96a", "center");
@@ -474,7 +478,7 @@ function drawSaleMail() {
   if (!saleMailState.rows.length) txt(saleMailEmpty(), W / 2, 225, 16, "#c9c4ad", "center");
   saleMailState.rows.forEach((row, i) => {
     const y = 139 + 39 * i;
-    txt(marketItemName(row.item) + " vendido", 55, y, 15, "#eee5cb", "left", true, 355);
+    txt(marketItemName(row.item) + " vendido", 55, y, 15, marketItemTextColor(row.item, "#eee5cb"), "left", true, 355);
     txt(bankMoney(row.price) + " no banco", 440, y, 14, "#a5c481", "left");
     txt(new Date(row.sold_at).toLocaleString("pt-BR"), W - 60, y, 12, "#b6af9a", "right");
   });
@@ -488,7 +492,7 @@ function drawSaleStatement() {
   if (!saleMailState.rows.length) txt(saleMailEmpty(), x + 9, y + 45, 11, "#b6af9a", "left");
   saleMailState.rows.forEach((row, i) => {
     const line = y + 38 + 15 * i;
-    txt(marketItemName(row.item), x + 9, line, 11, "#e4ddcd", "left", false, 98);
+    txt(marketItemName(row.item), x + 9, line, 11, marketItemTextColor(row.item, "#e4ddcd"), "left", false, 98);
     txt("+" + bankMoney(row.price), x + 180, line, 11, "#a5c481", "right", true, 72);
   });
 }

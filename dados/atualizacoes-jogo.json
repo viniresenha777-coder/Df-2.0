@@ -58,5 +58,10 @@
     "title": "Proteção contra a explosão do Gordão",
     "text": "Em Serralume, um colete em bom estado protege mais a vida contra a explosão do Gordão. O desgaste por explosão continua limitado a 10% da durabilidade máxima do colete.",
     "publishedAt": "2026-12-09T03:58:58.819Z"
+  },
+  {
+    "title": "Cores de raridade das armas",
+    "text": "O nome das armas e a linha de raridade nas fichas agora usam a cor da própria raridade. As cores também foram alinhadas nas listas de armas, na Oficina, nas lojas e no Mercado Negro.",
+    "publishedAt": "2026-12-09T05:43:13.370Z"
   }
 ]
