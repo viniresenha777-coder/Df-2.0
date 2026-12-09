@@ -8,9 +8,9 @@ import { adminKey, prazoDoPedido } from "../_shared/pagamentos.ts";
 const PACOTES: Record<string, { creditos: number; valor: number; nome: string }> = {
   // promoção de inauguração: 40% de desconto (preço cheio: 9,90 · 24,90 · 49,90 · 99,90)
   p200: { creditos: 500, valor: 5.9, nome: "500 créditos" },
-  p550: { creditos: 1400, valor: 14.9, nome: "1.400 créditos (+12%)" },
-  p1200: { creditos: 3000, valor: 29.9, nome: "3.000 créditos (+20%)" },
-  p2600: { creditos: 6500, valor: 59.9, nome: "6.500 créditos (+30%)" },
+  p550: { creditos: 1400, valor: 14.9, nome: "1.250 créditos + 12% de bônus" },
+  p1200: { creditos: 3000, valor: 29.9, nome: "2.500 créditos + 20% de bônus" },
+  p2600: { creditos: 6500, valor: 59.9, nome: "5.000 créditos + 30% de bônus" },
 };
 const SITE = "https://fronteiramorta.pages.dev/";
 const cors = {
