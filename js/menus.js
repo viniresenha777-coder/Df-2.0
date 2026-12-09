@@ -1031,6 +1031,7 @@ function creditShopDescription(row) {
   if (row.kind === "mat" && MATS[row.id]?.cashProtection)
     return safeDescription(row.id) + " Carregue no inventário ou na mochila. Vale o cofre de maior capacidade.";
   if (row.kind === "mat" && MATS[row.id]?.description) return MATS[row.id].description;
+  if (row.kind === "mat" && row.id === "blueprint_destiny_dupla") return "Lendário · Consumido na Oficina. Disponível na Loja de Créditos. Negociável no Mercado Negro.";
   if (row.kind === "mat" && MATS[row.id]?.blueprint) return "Lendário · Consumido na Oficina. Drop comum a partir da região vermelha. Negociável no Mercado Negro.";
   switch (row.kind) {
     case "trindade":

@@ -1976,7 +1976,7 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
       return {type:"ammo",ammo,amt:Math.max(1,Math.round(lootAmt(REGULAR_LOOT.ammo)*AMMO[ammo].box*robotStatMultiplier(fx.ammoLoot)))};
     }
     if(kind==="blueprint"){
-      const pool=Object.keys(MATS).filter(id=>MATS[id].blueprint&&!(id.includes("vulcao")));
+      const pool=Object.keys(MATS).filter(id=>MATS[id].blueprint && id !== "blueprint_destiny_dupla" && !id.includes("vulcao"));
       return pool.length?{type:"mat",id:pick(pool),amt:1}:null;
     }
     if(Number(kind)){
