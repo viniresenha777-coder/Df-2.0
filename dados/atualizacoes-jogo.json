@@ -53,5 +53,10 @@
     "title": "Permissões do Baú do Clã e Gordão de Serralume",
     "text": "Líderes podem definir por cargo quem pode depositar e quem pode retirar itens do Baú do Clã. Em Serralume, cada explosão do Gordão desgasta até 10% da durabilidade máxima do colete.",
     "publishedAt": "2026-12-09T03:49:32.427Z"
+  },
+  {
+    "title": "Proteção contra a explosão do Gordão",
+    "text": "Em Serralume, um colete em bom estado protege mais a vida contra a explosão do Gordão. O desgaste por explosão continua limitado a 10% da durabilidade máxima do colete.",
+    "publishedAt": "2026-12-09T03:58:58.819Z"
   }
 ]

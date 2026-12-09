@@ -1286,23 +1286,26 @@ function creeperAlarm(z, list, dt, distance) {
     if (other.hp > 0 && !ZTYPES[other.type].screams && Math.hypot(other.x - z.x, other.y - z.y) <= SCREAM_RADIUS) alertZombie(other);
   }
 }
-function damageAfterVest(raw, acid = false, hazard = false, maxWearFraction = Infinity) {
+function damageAfterVest(raw, acid = false, hazard = false, maxWearFraction = Infinity, healthDamage = raw) {
   if (!Number.isFinite(raw) || raw <= 0) return 0;
   const scale = hazard ? .5 : 1;
   const unarmored = 1 - armorRed(false) * scale;
-  if (!vestEff()) return raw * unarmored;
+  if (!vestEff()) return healthDamage * unarmored;
   const vest = vestDefinition(save.vest);
   const acidFactor = acid && (hazard || vest.acidOnHit) ? 1 - (vest.acid || 0) / 100 : 1;
   const ownProtection = 1 - (1 - vestArmorProtection(vest) * scale) * acidFactor;
   const armored = (1 - armorRed(true) * scale) * acidFactor;
   const covered = wearVest(Math.min(raw * ownProtection, vestMaxDur(save.vest) * maxWearFraction));
-  return raw * (covered * armored + (1 - covered) * unarmored);
+  return healthDamage * (covered * armored + (1 - covered) * unarmored);
 }
 function damagePlayer(dmg, acid = false, maxWearFraction = Infinity) {
   if (serralumeSafePoint(player.x, player.y)) return;
   if (zombieTargetHidden() || adm.god || performance.now() < (player.defyUntil || 0)) return;
   // Teto por ataque evita morte instantânea mesmo na Zona Morta.
-  const d = Math.min(damageAfterVest(dmg, acid, false, maxWearFraction), Math.max(6, player.maxHp * 0.28));
+  const limit = Math.max(6, player.maxHp * 0.28);
+  // A explosão limitada de Serralume aplica a proteção ao dano já limitado.
+  const healthDamage = Number.isFinite(maxWearFraction) ? Math.min(dmg, limit) : dmg;
+  const d = Math.min(damageAfterVest(dmg, acid, false, maxWearFraction, healthDamage), limit);
   player.hp -= d;
   game.hurtT = 350; game.shake = Math.min(12, game.shake + 3 + d * 0.15);
   sfx.hurt();
