@@ -462,6 +462,7 @@ const IMP = {
     fx: { ammoLoot: 10, greed: 5, hunter: 13, armorFind: 13, miscBlueprintFind: 4, firepower: -2 },
     text: "Também pode ser fabricado na Oficina.",
   },
+  nucleo_de_sobrecarga: {"name":"Núcleo de Sobrecarga","price":3500,"kind":1,"noClinicSale":true,"art":"img/implantes_t/nucleo_de_sobrecarga.png","fx":{"firepower":100,"exp":-35,"thick":-20}},
 };
 const IMP_IDS = Object.keys(IMP);
 const IMP_COLOR = ["#d4af37", "#e07b5a", "#c58bff"];     // comum · com penalidade · especial
