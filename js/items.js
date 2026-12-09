@@ -377,8 +377,11 @@ function recordVulcaoGrenadeKill(item) {
   if (hasInfiniteVulcaoGrenades(item)) toast("Maestria concluída · Granadas infinitas");
   checkpoint("maestria do lança-granadas Vulcão Gêmeo");
 }
+function vulcaoSerralumeMultiplier(item) {
+  return item?.id === "minigun_inf_dupla" && isSerralumeArea(world?.cell) ? 2 : 1;
+}
 function vulcaoGrenadeDamage(item) {
-  return WDEF.lancador.dmg * (usesBoostedVulcaoDamage(item) ? 1.10 : 1);
+  return WDEF.lancador.dmg * (usesBoostedVulcaoDamage(item) ? 1.10 : 1) * vulcaoSerralumeMultiplier(item);
 }
 function wStat(inst) {
   const d = WDEF[inst ? inst.id : "punhos"], u = inst ? inst.up : { acc: 0, dmg: 0, rel: 0 };
@@ -388,7 +391,7 @@ function wStat(inst) {
       reload: Math.max(d.reloadMin, d.reload * (1 - .035 * up.rel)), delay: d.delay, range: 0 };
   }
   return {
-    dmg: d.dmg * (1 + 0.06 * u.dmg) * (usesBoostedVulcaoDamage(inst) ? 1.25 : 1),
+    dmg: d.dmg * (1 + 0.06 * u.dmg) * (usesBoostedVulcaoDamage(inst) ? 1.25 : 1) * vulcaoSerralumeMultiplier(inst),
     spread: (d.spread || 0.03) * (1 - 0.09 * u.acc),
     // Rifles: recarga 15% mais lenta, mantendo upgrades e atributos ativos.
     reload: (d.reload || 0) * (1 - 0.06 * u.rel) * (d.cat === "rifles" && !d.thunder && !d.vindicator ? 1.15 : 1),

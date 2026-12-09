@@ -115,7 +115,14 @@ const MAX_ZONE = REGIONS.length * REGION_ROWS - 1;
 function regionOf(zone) { return Math.max(0, Math.min(REGIONS.length - 1, Math.floor(zone / REGION_ROWS))); }
 const BOSS_ARMOR_BY_REGION = [5, 8, 12, 16, 20, 24, 28, 32, 36];
 const ZOMBIE_ARMOR_BY_REGION = [2.2, 4.4, 6.6, 8.8, 11, 13.2, 15.4, 17.6, 19.8];
+const SERRALUME_ZOMBIE_ARMOR = [19.8, 22, 24, 26, 28, 30, 32, 34, 36];
+const SERRALUME_BOSS_ARMOR = [36, 38.5, 41, 43.5, 46, 48.5, 51, 53.5, 56];
 function enemyArmorForZone(zone, boss) {
+  const region = regionOf(zone);
+  if (REGIONS[region]?.serralume) {
+    const index = region - REGIONS[region].serralumeBaseRegion - 1;
+    return (boss ? SERRALUME_BOSS_ARMOR : SERRALUME_ZOMBIE_ARMOR)[index] ?? 0;
+  }
   return (boss ? BOSS_ARMOR_BY_REGION : ZOMBIE_ARMOR_BY_REGION)[regionOf(zone)] ?? 0;
 }
 // "peso" da dificuldade na escala antiga de 0 a ~4,4 (usado em fórmulas de dano e saque)

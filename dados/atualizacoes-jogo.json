@@ -88,5 +88,10 @@
     "publishedAt": "2026-12-09T08:04:12Z",
     "title": "Páginas de equipamentos",
     "text": "Salve conjuntos de três armas com itens da mochila ou do baú da base. Libere a página extra por 3.500 créditos. Na rua, alterne entre páginas salvas até quatro vezes a cada duas horas. A arma do slot 1 da página equipada recebe +8,44% de dano."
+  },
+  {
+    "publishedAt": "2026-12-09T08:13:45Z",
+    "title": "Balanceamento de Serralume",
+    "text": "A armadura dos zumbis e dos chefes aumenta a cada faixa, da Cinza forte à Magenta. Em Serralume, a Vulcão Gêmeo causa o dobro de dano com o tiro principal e a granada."
   }
 ]

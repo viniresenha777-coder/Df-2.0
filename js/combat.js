@@ -325,7 +325,7 @@ function explode(x, y, r, dmg, showDamage = false, vulcaoWeapon = null) {
   for (const z of Zs()) if (z.hp > 0 && Math.hypot(z.x - x, z.y - y) < r + z.r) {
     const angle = Math.atan2(z.y - y, z.x - x);
     const wasAlive = !z.dead;
-    hurt(z, dmg, angle, !showDamage, null, isBossXpTarget(z) ? { x: Math.cos(angle) * 30, y: Math.sin(angle) * 30 } : null);
+    hurt(z, dmg, angle, !showDamage, vulcaoWeapon?.id === "minigun_inf_dupla" ? { id: vulcaoWeapon.id } : null, isBossXpTarget(z) ? { x: Math.cos(angle) * 30, y: Math.sin(angle) * 30 } : null);
     if (wasAlive && z.dead && !z.friendly && holidayEnemyActive(z)) recordVulcaoGrenadeKill(vulcaoWeapon);
   }
   if (!game.inside) for (const o of world.obs.query(x - r, y - r, x + r, y + r)) if (o.kind === "car") carHit(o, dmg * 2);
