@@ -205,7 +205,7 @@ const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "snip
 const FIELD_HAMMER_ID = "martelo_campo";
 const BRASA_BLUEPRINT = "blueprint_brasa_fantasma";
 const MATS = {
-  blueprint_destiny_dupla: { name: "Blueprint Destiny Dupla", price: 0, chance: 0.0006, rar: 4, blueprint: true, short: "DESTINY DUPLA" },
+  blueprint_destiny_dupla: { name: "Blueprint Destiny Dupla", price: 0, credits: 990, chance: 0, rar: 4, blueprint: true, short: "DESTINY DUPLA" },
   blueprint_rose_dupla: { name: "Blueprint Rose Dupla", price: 0, chance: 0.001, rar: 4, blueprint: true, short: "ROSE DUPLA" },
   blueprint_vulcao_gemeo: {name:"Blueprint Minigun Vulcão Gêmeo",price:0,chance:0.0006,rar:4,blueprint:true,short:"VULCÃO GÊMEO"},
         blueprint_lancachamas_natalino: { name:"Blueprint Lança-chamas Natalino", price:0, chance:.00067,
@@ -223,7 +223,7 @@ const MATS = {
     description: "Material da Operação Brasa-Fantasma, encontrado no loot comum das zonas Laranja e Vermelha."
   },
   [FIELD_HAMMER_ID]: { name: "Martelo de Campo", price: 200000, description: "Ferramenta reutilizável para montar a Vedação de Campo. Leve na mochila." },
-  blueprint_pistola: {"name":"Blueprint Heritage Rough Rider Dupla","price":0,"credits":1300,"chance":0.001,"rar":4,"blueprint":true,"short":"ROUGH RIDER"},
+  blueprint_pistola: {"name":"Blueprint Heritage Rough Rider Dupla","price":0,"chance":0.001,"rar":4,"blueprint":true,"short":"ROUGH RIDER"},
   blueprint_escopeta: {"name":"Blueprint Escopeta MT 30","price":0,"credits":750,"chance":0.001,"rar":4,"blueprint":true,"short":"ESCOPETA"},
   blueprint_fuzil: {"name":"Blueprint Minigun Infernal","price":0,"credits":4000,"chance":0.001,"rar":4,"blueprint":true,"short":"FUZIL"},
   blueprint_sniper: {name:"Blueprint de Sniper",price:0,credits:4000,chance:0,rar:4,blueprint:true,short:"SNIPER"},
@@ -264,7 +264,7 @@ function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.t
 const NATAL_CAPE_RECIPE = { clothing: "capa_natalina", mats: { manto_veludo: 1, fecho_dourado: 1 }, money: 0, level: 0 };
 const RECIPES = [
   { id: "escopeta_mt30", mats: { blueprint_escopeta: 4, sucata: 150, pecas: 150, coracao_demonio: 1 }, money: 5000000, level: 0 },
-  { id: "destiny_dupla", disabled: true, needWeapon: "rose_dupla", mats: { blueprint_destiny_dupla: 4, sucata: 350, nucleo: 35, pecas: 250 }, money: 6000000, level: 0 },
+  { id: "destiny_dupla", needWeapon: "rose_dupla", mats: { blueprint_destiny_dupla: 4, sucata: 350, nucleo: 35, pecas: 250 }, money: 6000000, level: 0 },
   { id: "rose_dupla", needWeapon: "heritage_dupla", mats: { blueprint_rose_dupla: 5, sucata: 200, nucleo: 35, pecas: 250 }, money: 4000000, level: 0 },
   { id: "heritage_dupla", mats: { blueprint_pistola: 5, sucata: 100, nucleo: 25, pecas: 100 }, money: 2000000, level: 0 },
   {id:"minigun_inf_dupla", needCreditInfernal:true, mats:{blueprint_vulcao_gemeo:2,nucleo:150,eletronicos:170,pecas:510,coracao_demonio:3},money:25000000,level:0},

@@ -205,7 +205,7 @@ function implantPartsDrop(table, t, zone) {
 }
 function blueprintDrop(table, zone) {
   if (regionOf(zone) < 4 || ["boss","airdrop","natal"].includes(table)) return [];
-  const fixedIds = ["blueprint_vulcao_gemeo", "blueprint_destiny_dupla"];
+  const fixedIds = ["blueprint_vulcao_gemeo"];
   const roseId = "blueprint_rose_dupla";
   const fixedChance = fixedIds.reduce((sum, id) => sum + MATS[id].chance, 0);
   const roseChance = MATS[roseId].chance;
