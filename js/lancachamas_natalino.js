@@ -105,8 +105,8 @@ drawCrossbowSupport = function(w,pose,info,sheet,col,row,cell,x,y,size,recoil) {
   return drawSupportHand(info,sheet,col,row,cell,x,y,size,fit.support.x+x-origin.x,fit.support.y+y-origin.y);
 };
 const regularNatalMuzzle = muzzlePoint;
-muzzlePoint = function(recoil) {
-  if (curW() !== natalFlamer || !useSpriteChar()) return regularNatalMuzzle(recoil);
+muzzlePoint = function(recoil, alternate, side) {
+  if (curW() !== natalFlamer || !useSpriteChar()) return regularNatalMuzzle(recoil, alternate, side);
   const pose = weaponSpritePose(natalFlamer);
   return (natalDirectionalFit(pose) || natalFlamerGrip(pose)).muzzle;
 };

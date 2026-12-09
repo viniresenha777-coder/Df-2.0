@@ -1413,7 +1413,18 @@ function drawWeaponShape(w, swing) {
       const originX = w.melee ? 8 : w.look === "pistol" ? 10 : 0;
       const originY = w.melee ? 6 : 0;
       if (held.heldView) ctx.filter = "none";
-      ctx.drawImage(icon, originX - width * held.grip, originY - width / 4, width, width / 2);
+      const imageX = originX - width * held.grip;
+      const imageY = originY - width / 2 * (held.gripY ?? .5);
+      if (held.hideGrip) {
+        // O recorte gira junto com a arma e esconde a parte do cabo atrás da mão.
+        const gripEdge = imageX + width * .30;
+        const gripTop = imageY + width * .22;
+        ctx.beginPath();
+        ctx.rect(imageX, imageY, width, gripTop - imageY);
+        ctx.rect(gripEdge, gripTop, imageX + width - gripEdge, imageY + width / 2 - gripTop);
+        ctx.clip();
+      }
+      ctx.drawImage(icon, imageX, imageY, width, width / 2);
       drawWeaponEnergy(ctx, w.id, originX - width * held.grip, originY - width / 4, width, true, player.flashT);
       ctx.restore();
       return;

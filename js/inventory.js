@@ -55,7 +55,7 @@ function weaponInfoRows(d, inst) {
       ...bossPierce,
       ["Ferro-Velho", "Venda indisponível"]];
   }
-  const attacks = 1000 / st.delay, projectiles = d.pellets || 1;
+  const attacks = 1000 / st.delay, projectiles = d.dualVolley ? 2 : d.pellets || 1;
   const damage = d.alwaysCrit ? st.dmg * criticalDamageMultiplier(d) : st.dmg;
   const reload = inst && (d.thunder || d.vindicator) ? thunderReloadTime(st) : st.reload;
   const unavailable = !weaponSellable(item);
@@ -1860,11 +1860,14 @@ function finishCosturaInverno() {
   toast("Capa Natalina recebida! Equipe no slot Capa.");
   checkpoint("Costura de Inverno");
 }
-function permanentInfernalIngredient() {
+function recipeWeaponId(r) { return r.needCreditInfernal ? "minigun_inf" : r.needWeapon; }
+function recipeWeaponIngredient(r) {
+  const id = recipeWeaponId(r);
+  if (!id) return null;
   for (const list of [player.pack, player.slots]) {
-    const index = list.findIndex(item => item?.id === "minigun_inf" && !item.validadeDias && !item.expiraEm &&
-      !item.tokenBound && !itemSaleLocked(item));
-    if (index >= 0) return {list,index};
+    const index = list.findIndex(item => item?.id === id && !item.validadeDias && !item.expiraEm &&
+      !item.tokenBound && !item.clanAssetId && !itemSaleLocked(item));
+    if (index >= 0) return { list, item: list[index] };
   }
   return null;
 }
@@ -1890,8 +1893,9 @@ function craftRecipe(currency = "money") {
     toast(withCredits ? `Precisa de ${cost} créditos` : `Precisa de ${bankMoney(cost)} na mochila`);
     return;
   }
-  const ingredient = r.needCreditInfernal ? permanentInfernalIngredient() : null;
-  if (r.needCreditInfernal && !ingredient) { toast("Precisa de uma Minigun Infernal original, permanente e destravada."); return; }
+  const weaponId = recipeWeaponId(r);
+  const ingredient = recipeWeaponIngredient(r);
+  if (weaponId && !ingredient) { toast("Precisa de 1 " + WDEF[weaponId].name + " permanente e destravada."); return; }
   if (!hasMats(recipeMaterials(r))) { toast("Faltam materiais"); return; }
   if (!hasImps(r.needImp)) { const id = Object.keys(r.needImp)[0]; toast(`Precisa de ${r.needImp[id]}× ${IMP[id].name} na mochila de implantes (não instalados)`); return; }
   if (r.implant && player.bag.length - Object.values(r.needImp || {}).reduce((a, b) => a + b, 0) >= BAG_MAX) { toast("Mochila de implantes cheia"); return; }
@@ -1913,7 +1917,7 @@ function craftRecipe(currency = "money") {
   } else if (r.implant) player.bag.push(newImplant(r.implant));
   else {
     const weapon = newInst(r.id);
-    if (ingredient) ingredient.list[ingredient.index] = {...weapon, workshopVulcao:true, semTroca:true};
+    if (ingredient) ingredient.list[ingredient.list.indexOf(ingredient.item)] = r.needCreditInfernal ? {...weapon, workshopVulcao:true, semTroca:true} : weapon;
     else addWeapon(weapon);
     registerWeapon(r.id);
   }
@@ -2044,7 +2048,7 @@ function drawCraft() {
       if (i < roff || i >= roff + RV) return;
       const r = RECIPES[index], y = 120 + (i - roff) * 56, sel = game.ccur === index, cost = recipeMoney(r);
       const canPay = game.money >= cost || (r.credits && save.credits >= r.credits);
-      const ok = (!r.clothing || (save.costuraInverno === 2 && !save.clothesOwned?.[r.clothing])) && player.level >= r.level && canPay && (!r.needCreditInfernal || !!permanentInfernalIngredient()) && hasMats(recipeMaterials(r)) && hasImps(r.needImp) && (r.needVest == null || save.vestsOwned[r.needVest]);
+      const ok = (!r.clothing || (save.costuraInverno === 2 && !save.clothesOwned?.[r.clothing])) && player.level >= r.level && canPay && (!recipeWeaponId(r) || !!recipeWeaponIngredient(r)) && hasMats(recipeMaterials(r)) && hasImps(r.needImp) && (r.needVest == null || save.vestsOwned[r.needVest]);
       rowBox(40, y, 520, 52, sel, ok ? "#6fae4f" : null);
       rowClick(40, y, 520, 52, sel, () => { game.ccur = index; }, craftRecipe);
       itemSpot(96, y + 26, 56, 24);
@@ -2052,17 +2056,17 @@ function drawCraft() {
       else if (r.implant) drawEntryIcon({ type: "implant", im: { id: r.implant } }, 96, y + 26, 0.62);
       else if (r.vest != null) drawVestIcon(r.vest, 96, y + 26, 0.7); else drawWeaponSide(WDEF[r.id], 96, y + 26, 0.36);
       txt(recipeName(r), 160, y + 19, 14, r.clothing ? CLOTHING_BY_ID[r.clothing].rarity.color : r.implant ? impColor({ id: r.implant }) : r.vest != null ? RARITY[VESTS[r.vest].rar].color : rarColor(WDEF[r.id]), "left", true, 280);
-      if (r.needCreditInfernal) {
-        const have = permanentInfernalIngredient() ? 1 : 0;
-        drawWeaponSide(WDEF.minigun_inf, 160, y + 36, 0.23);
+      if (recipeWeaponId(r)) {
+        const have = recipeWeaponIngredient(r) ? 1 : 0;
+        drawWeaponSide(WDEF[recipeWeaponId(r)], 160, y + 36, 0.23);
         txt(have + "/1", 179, y + 41, 13, have ? "#6fae4f" : "#e05a4a", "left", true);
         if (mouse.x >= 146 && mouse.x <= 201 && mouse.y >= y + 27 && mouse.y <= y + 46)
-          materialTooltip = "Minigun Infernal original e permanente";
+          materialTooltip = WDEF[recipeWeaponId(r)].name + " permanente";
         materialTooltip = matsLine(recipeMaterials(r), 204, y + 41, true) || materialTooltip;
       } else materialTooltip = matsLine(recipeMaterials(r), 160, y + 41) || materialTooltip;
       const moneyLabel = cost ? bankMoney(cost) : "Só materiais";
       txt(r.credits ? `${moneyLabel} ou ${r.credits} cr` : moneyLabel, 548, y + 19, 13, canPay ? "#6fae4f" : "#e05a4a", "right", true);
-      if (!r.needCreditInfernal) txt(r.level ? `nível ${r.level}` : "Sem nível mínimo", 548, y + 40, 11, player.level >= r.level ? "#6fae4f" : "#e05a4a", "right", true);
+      if (!recipeWeaponId(r)) txt(r.level ? `nível ${r.level}` : "Sem nível mínimo", 548, y + 40, 11, player.level >= r.level ? "#6fae4f" : "#e05a4a", "right", true);
     });
     const r = RECIPES[game.ccur];
     if (!craftRecipeAvailable(r)) {
@@ -2117,17 +2121,17 @@ function drawCraft() {
       txt(`Precisa ter: ${VESTS[r.needVest].name}`, px, 340, 12, save.vestsOwned[r.needVest] ? "#6fae4f" : "#e05a4a", "left", true, pw);
       txt("(ela é consumida no craft)", px, 356, 11, "#a9a58f");
       txt("Placa de blindagem: só cai dos chefes de áreas pretas, roxas e cinzas", px, 382, 11, "#ffd96a", "left", false, pw);
-    } else if (r.needCreditInfernal) {
+    } else if (recipeWeaponId(r)) {
       drawWeaponSide(WDEF[r.id], px + pw / 2, 189, 1.65);
       txt(recipeName(r), px, 256, 18, "#ffd96a", "left", true, pw);
-      txt("Consome 1 Minigun Infernal permanente", px, 285, 13,
-        permanentInfernalIngredient() ? "#8fd796" : "#f28a77", "left", false, pw);
+      txt("Consome 1 " + WDEF[recipeWeaponId(r)].name + " permanente", px, 285, 13,
+        recipeWeaponIngredient(r) ? "#8fd796" : "#f28a77", "left", false, pw);
       Object.entries(recipeMaterials(r)).forEach(([id,count], i) => {
         const have = matCount(id);
         txt(have + "/" + count + " × " + MATS[id].name, px, 314 + 21 * i, 13,
           have >= count ? "#8fd796" : "#f28a77", "left", false, pw);
       });
-      txt("Custo fixo: " + bankMoney(recipeMoney(r)), px, 414, 15, "#ffd96a", "left", true, pw);
+      txt((r.needCreditInfernal ? "Custo fixo: " : "Custo: ") + bankMoney(recipeMoney(r)), px, 414, 15, "#ffd96a", "left", true, pw);
       txt("Arma permanente", px, 438, 12, "#c9c4ad", "left", false, pw);
     } else weaponDetail(WDEF[r.id], null, px, 130, pw);
     if (r.credits) {

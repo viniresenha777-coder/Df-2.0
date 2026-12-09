@@ -518,11 +518,13 @@ function shotOrigin(muzzle, angle) {
     const distance = Math.hypot(z.x - player.x, z.y - player.y);
     if (distance > player.r + z.r + 14 || distance >= closest || !enemyBlocksPlayer(z)) continue;
     const point = zCenter(z);
-    const x = point.x - chest.x, y = point.y - chest.y;
+    // O cachorro é baixo: use o mesmo pivô que aponta para o mouse.
+    const x = point.x - (z.type === "dog" ? player.x : chest.x);
+    const y = point.y - (z.type === "dog" ? player.y - 14 : chest.y);
     const forward = x * dx + y * dy, lateral = Math.abs(y * dx - x * dy);
     if (forward <= 0 || lateral > forward * .66 + 4) continue;
     if (!muzzlePathClear(chest.x, chest.y, point.x, point.y)) continue;
-    closest = distance; contact = point;
+    closest = distance; contact = { ...point, closeTarget: z.type === "dog" ? z : null };
   }
   if (contact) return { ...contact, close: true };
   return wallShotOrigin(chest, muzzle, angle);
@@ -588,38 +590,48 @@ function attack() {
     updateWeaponAim();
   }
   if (w.dual) player.dualSide = !player.dualSide;
-  const barrel = muzzlePoint(2);
-  const origin = shotOrigin(barrel, aim);
-  const { x: mx, y: my } = origin;
-  const bulletAim = w.id === 'lancachamas_natalino' ? aim : brasa ? player.gunAngle : shotDirection(origin, aim);
-  player.shotAng = bulletAim;
-  const n = w.pellets || 1;
-  if (origin.blocked) {
-    blockedMuzzleImpact(origin);
-  } else if (w.thunder) {
-    // Cone total de 9,6 graus; a proficiência é requisito, não multiplica novamente o dano base.
-    const shotAngle = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
-    fireThunder(mx, my, shotAngle, st.dmg, w, origin.close);
-    player.shotAng = shotAngle;
+  const sides = w.dualVolley && it.ammo >= 2 ? [false, true] : [player.dualSide];
+  player.dualVolleySides = w.dualVolley ? sides : null;
+  let clearBarrel = false;
+  const volley = w.dualVolley ? [] : null;
+  for (const side of sides) {
+    const barrel = muzzlePoint(2, false, side);
+    const origin = shotOrigin(barrel, aim);
+    const { x: mx, y: my } = origin;
+    const straightShot = w.dualVolley || w.id === 'lancachamas_natalino';
+    const bulletAim = straightShot ? aim : brasa ? player.gunAngle : shotDirection(origin, aim);
+    player.shotAng = bulletAim;
+    const n = w.pellets || 1;
+    clearBarrel ||= !origin.blocked;
+    if (origin.blocked) {
+      blockedMuzzleImpact(origin);
+    } else if (w.thunder) {
+      // Cone total de 9,6 graus; a proficiência é requisito, não multiplica novamente o dano base.
+      const shotAngle = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
+      fireThunder(mx, my, shotAngle, st.dmg, w, origin.close);
+      player.shotAng = shotAngle;
+    }
+    else if (w.vindicator) {
+      const a = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
+      bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, max: w.life, dmg: st.dmg, hit: [], big: true, fx: { ...w, shotCrit: Math.random() * 100 < vindicatorCritChance() }, color: RARITY[w.rar].color });
+      player.shotAng = a;
+    }
+    else for (let i = 0; i < n; i++) {
+      const a = straightShot ? bulletAim : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
+      const speed = w.id === "minigun_inf_dupla" ? 19 : (w.speed || 12);
+      const sp = speed * (w.fire ? rand(0.8, 1.2) : 1);
+      bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, closeTarget: origin.closeTarget, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
+        dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
+        grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
+    }
+    if (!origin.blocked && w.id === 'lancachamas_natalino') noteNatalJetShot();
+    if (!origin.blocked && volley) volley.push([mx, my]);
+    if (!origin.blocked && !volley && typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(mx, my, player.shotAng, w.id, n, player.fx.silence, !!w.vindicator);   // alt=true mantém alvo único nos clientes antigos
   }
-  else if (w.vindicator) {
-    const a = bulletAim + (Math.random() * 2 - 1) * thunderSpread(st);
-    bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, vx: Math.cos(a) * w.speed, vy: Math.sin(a) * w.speed, life: w.life, max: w.life, dmg: st.dmg, hit: [], big: true, fx: { ...w, shotCrit: Math.random() * 100 < vindicatorCritChance() }, color: RARITY[w.rar].color });
-    player.shotAng = a;
-  }
-  else for (let i = 0; i < n; i++) {
-    const a = w.id === 'lancachamas_natalino' ? bulletAim : bulletAim + (Math.random() - 0.5) * 2 * st.spread * Math.max(0.15, 10 / A("acc")) * (1 - Math.min(0.6, player.fx.accImp / 100));
-    const speed = w.id === "minigun_inf_dupla" ? 19 : (w.speed || 12);
-    const sp = speed * (w.fire ? rand(0.8, 1.2) : 1);
-    bullets.push({ x: mx, y: my, px: mx, py: my, barrel, close: origin.close, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: w.life || 900, max: w.life || 900,
-      dmg: st.dmg * dmgMult(w), pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
-      grenade: !!w.grenade, fx: w, knock: !!w.knock, color: w.rar >= 3 ? RARITY[w.rar].color : null });
-  }
-  if (!origin.blocked && w.id === 'lancachamas_natalino') noteNatalJetShot();
-  if (!origin.blocked && typeof fmSocial !== "undefined" && fmSocial.sendShot) fmSocial.sendShot(mx, my, player.shotAng, w.id, n, player.fx.silence, !!w.vindicator);   // alt=true mantém alvo único nos clientes antigos
+  if (volley?.length) fmSocial.sendShot(...volley[0], aim, w.id, 1, player.fx.silence, false, volley[1]);
   if (!w.fire) {
     player.flashT = 60;
-    player.thunderFlash = !!w.thunder || !!origin.blocked;
+    player.thunderFlash = !!w.thunder || !clearBarrel;
     if (ejectsCasing(w)) casing(player.x + Math.cos(player.angle) * 10, player.y + Math.sin(player.angle) * 10, player.angle);
   }
   game.shake = Math.min(10, game.shake + (w.cat === "shotguns" ? 5 : w.cat === "rifles" ? 4 : w.fire ? 0.4 : 1.2));
@@ -627,7 +639,7 @@ function attack() {
   weaponNoise(w, player.x, player.y, player.fx.silence);
   // munição infinita: o pente de 600 só precisa ser recarregado
   if (w.infinite) { if (!adm.infAmmo) it.ammo--; }
-  else if (!adm.infAmmo && Math.random() * 100 >= player.fx.saver) it.ammo--;
+  else if (!adm.infAmmo && Math.random() * 100 >= player.fx.saver) it.ammo -= sides.length;
   if (it.ammo <= 0) { it.ammo = 0; startReload(); }
 }
 
@@ -1346,13 +1358,14 @@ function updateBullets(dt, k) {
         break;
       }
       for (const z of list) {
-        if (!(b.fx?.id === 'lancachamas_natalino' ? natalFlameTouches(b, z, fromX, fromY) : bulletTouchesZombie(b, z, zProjectileHits, fromX, fromY))) continue;
+        const dogContact = close && b.closeTarget === z && z.hp > 0 && !b.hit.includes(z);
+        if (!dogContact && !(b.fx?.id === 'lancachamas_natalino' ? natalFlameTouches(b, z, fromX, fromY) : bulletTouchesZombie(b, z, zProjectileHits, fromX, fromY))) continue;
         if (b.grenade) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg); break; }
         const enhanced = b.fx?.enhancedKnockback;
         const first = !enhanced || !b.shotTargets.has(z);
         if (enhanced && first) b.shotTargets.add(z);
         const infernalMinigun = ["minigun_inf", "minigun_inf_oficina", "minigun_inf_dupla"].includes(b.fx?.id);
-        const kb = enhanced ? (first ? .9 : 0) : infernalMinigun ? .45 : b.knock ? 1.2 : .3;
+        const kb = enhanced ? (first ? .9 : 0) : infernalMinigun ? .45 : b.knock ? 1.2 * (b.fx.knockMultiplier == null ? 1 : b.fx.knockMultiplier * 12 / Math.hypot(b.vx, b.vy)) : .3;
         if (b.fire) { b.hit.push(z); hurt(z, b.dmg, null, Math.random() < 0.7, b.fx); continue; }
         const impact = b.range ? b.dmg * (1 - b.fx.falloff * Math.min(1, b.travel / b.range)) : b.dmg;
         hurt(z, impact, Math.atan2(b.vy, b.vx), false, first ? b.fx : { ...b.fx, stun: 0 },
@@ -1360,6 +1373,7 @@ function updateBullets(dt, k) {
         if (b.explode) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg * 0.5); break; }
         if (b.pierce) { b.hit.push(z); b.dmg *= 0.8; } else { b.life = 0; break; }
       }
+      b.closeTarget = null;
       if (b.range && b.travel >= b.range - 1e-6) b.life = 0;
     }
     b.life -= dt;

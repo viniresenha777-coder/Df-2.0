@@ -520,13 +520,13 @@ attack = function () {
   const barrel = muzzlePoint(2);
   const result = normalAttack();
   if (barrel) {
-    for (let i = first; i < bullets.length; i++) shotBarrels.set(bullets[i], barrel);
+    for (let i = first; i < bullets.length; i++) shotBarrels.set(bullets[i], curW().dualVolley ? bullets[i].barrel : barrel);
   }
   return result;
 };
 
 function renderedBarrelAngle(weapon, pose) {
-  if (weapon.dual) return dualTwist(pose).base;
+  if (weapon.dual) return dualBarrelAngle(weapon, pose);
   if (WEAPON_3D[weapon.id]?.poseLayer)
     return twistBaseAngle(pose, player.sRow | 0, spriteFrame());
   return player.gunAngle ?? player.angle;

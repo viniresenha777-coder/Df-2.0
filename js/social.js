@@ -286,12 +286,12 @@ const fmSocial = (() => {
   }
   // ----- tiros dos outros jogadores: só o visual e o som (o dano no zumbi já vem pelo canal dos zumbis) -----
   let lastShotSent = 0;
-  function sendShot(x, y, a, wid, n, silence = 0, alt = false) {
+  function sendShot(x, y, a, wid, n, silence = 0, alt = false, secondBarrel) {
     if (!moveReady || !moveChannel || !userId || !connected) return;
     const now = Date.now();
     if (now - lastShotSent < 80) return;                        // no máximo ~12 por segundo
     lastShotSent = now;
-    moveChannel.send({ type: "broadcast", event: "shot", payload: { uid: userId, x: Math.round(x), y: Math.round(y), a: Math.round(a * 1000) / 1000, w: wid, n: Math.min(8, n | 0), silence: Math.max(0, Math.min(90, Number(silence) || 0)), alt: !!alt } }).catch(() => {});
+    moveChannel.send({ type: "broadcast", event: "shot", payload: { uid: userId, x: Math.round(x), y: Math.round(y), a: Math.round(a * 1000) / 1000, w: wid, n: Math.min(8, n | 0), silence: Math.max(0, Math.min(90, Number(silence) || 0)), alt: !!alt, ...(secondBarrel ? { secondBarrel: secondBarrel.map(Math.round) } : {}) } }).catch(() => {});
   }
   function receiveShot(event) {
     const p = event && event.payload, prev = p && peers.get(p.uid);
@@ -299,6 +299,9 @@ const fmSocial = (() => {
     if (Math.hypot(p.x - prev.x, p.y - prev.y) > 260) return;    // tiro longe de onde o jogador está: ignora
     const weapon = WDEF[p.w];
     if (!weapon.melee) netShot(p.x, p.y, p.a, weapon, Math.max(1, Math.min(8, p.n | 0)));
+    const second = p.secondBarrel;
+    if (weapon.dualVolley && Array.isArray(second) && second.length === 2 && second.every(Number.isFinite) &&
+        Math.hypot(second[0] - prev.x, second[1] - prev.y) <= 260) netShot(second[0], second[1], p.a, weapon, 1, true);
     weaponNoise(weapon, prev.x, prev.y, p.silence);
     prev.flashAt = performance.now();
   }
@@ -463,7 +466,8 @@ function drawOnlinePlayer(p) {
       return;
     }
     if (w.dual) {
-      for (const key of ["hl", "hr"]) { const H = pt(key); ctx.save(); ctx.translate(H.x, H.y); ctx.rotate(aim); ctx.scale(0.8, 0.72); drawWeaponShape(w, 0); ctx.restore(); }
+      const scale = WEAPON_3D[w.id]?.dualScale ?? 1;
+      for (const key of ["hl", "hr"]) { const H = pt(key); ctx.save(); ctx.translate(H.x, H.y + dualBarrelOffsetY(w)); ctx.rotate(aim); ctx.scale(0.8 * scale, 0.72 * scale * dualBarrelFacing(w, aim)); drawWeaponShape(w, 0); ctx.restore(); }
       return;
     }
     const A = pt("a"), B = pt("b"), m = weaponMeters(w), lenPx = Math.hypot(B.x - A.x, B.y - A.y) * m;
@@ -509,18 +513,18 @@ function drawOnlinePlayer(p) {
 }
 // rastros das balas dos outros jogadores (só visual)
 const NET_SHOTS = [];
-function netShot(x, y, a, w, n) {
+function netShot(x, y, a, w, n, silent = false) {
   // usa as mesmas balas do jogo (chamas, virotes, granadas, rastros), marcadas como "ghost": sem dano
   if (w.thunder) fireThunder(x, y, a);
   else for (let i = 0; i < n; i++) {
-    const aa = w.vindicator ? a : a + (Math.random() - 0.5) * 2 * (w.spread || 0.05) * (n > 1 ? 1 : 0.5);
+    const aa = w.vindicator || w.dualVolley ? a : a + (Math.random() - 0.5) * 2 * (w.spread || 0.05) * (n > 1 ? 1 : 0.5);
     const sp = (w.speed || 12) * (w.fire ? rand(0.8, 1.2) : 1);
     bullets.push({ x, y, px: x, py: y, vx: Math.cos(aa) * sp, vy: Math.sin(aa) * sp, life: w.life || 900, max: w.life || 900, ghost: true,
       dmg: 0, pierce: !!w.pierce, hit: [], big: w.cat === "rifles" || w.rar >= 3, fire: !!w.fire, explode: w.explode || 0, bolt: w.look === "crossbow",
       grenade: !!w.grenade, fx: w, knock: false, color: w.rar >= 3 ? RARITY[w.rar].color : null });
   }
   if (ejectsCasing(w)) casing(x - Math.cos(a) * 18, y - Math.sin(a) * 18, a);
-  if (player && Math.hypot(x - player.x, y - player.y) < 650 && (!w.fire || Math.random() < 0.3)) sfx.shot(w, true);
+  if (!silent && player && Math.hypot(x - player.x, y - player.y) < 650 && (!w.fire || Math.random() < 0.3)) sfx.shot(w, true);
 }
 function drawNetShots() {
   const now = performance.now();

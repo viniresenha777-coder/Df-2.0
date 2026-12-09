@@ -34,6 +34,7 @@ const SUPREME_RARITY = { name: "Suprema", color: "#191970" };
 const CAT_SOUND = { pistols: [0.35, 0.5], machinegun: [1, 1], shotguns: [1, 1], rifles: [0.7, 0.8], melee: [0, 0] };
 // Aggro por ataque: [probabilidade, raio em unidades do mapa, pode atrair reforços].
 function weaponAggro(d) {
+  if (d.id === "rose_dupla" || d.id === "destiny_dupla") return [0, 0, false];
   if (d.grenade || d.explode) return [1, 600, true];
   if (d.look === "chainsaw") return [0.18, 350, true];
   if (d.fire || d.look === "flamer") return [0.18, 400, true];
@@ -117,6 +118,9 @@ const WLIST = [
   // cai só nas Caixas de Natal (1%), intransferível
   { id: "pistola_natal", name: "Pistola Natalina", short: "P. Natalina", cat: "pistols", look: "pistol", dmg: 100, delay: 666.67, mag: 18, reload: 1750, ammo: ".50", price: 0, req: [0, 0], len: 18, color: "#b02a2a", noCrit: true, cryo: 0.5, cryoMs: 1000, scrap: 100, scrapMC: 100, upCost: 81000, eventOnly: true, noTrade: true },
   // só na Loja de Créditos (300 créditos). Modelo: "Candy Shotgun" por Yogensia (sketchfab.com/yogensia), CC-BY-NC-SA-4.0
+  { id: "heritage_dupla", name: "Heritage Rough Rider Dupla", short: "Rough Rider Dupla", cat: "pistols", look: "revolver", dmg: 50, delay: 500 / (1.5 * 1.25), knock: true, mag: 20, reload: 1000, ammo: "9mm", price: 0, req: [50, 50], len: 14, color: "#593b29", noLoot: true, dual: true, dualVolley: true },
+  { id: "rose_dupla", name: "Pistola Rose Dupla", short: "Rose Dupla", cat: "pistols", look: "revolver", dmg: 80, speed: 15, delay: 500 / (1.5 * 1.25 * 1.25), knock: true, knockMultiplier: 1.2, mag: 40, reload: 1000, ammo: "9mm", price: 0, req: [50, 50], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
+  { id: "destiny_dupla", name: "Destiny Dupla", short: "Destiny Dupla", rarity: SPECIAL_RARITY, special: true, cat: "pistols", look: "revolver", dmg: 130, speed: 16.5, delay: 500 / (1.5 * 1.25 * 1.25 * 1.1), knock: true, knockMultiplier: 1.2 * 1.1, mag: 40, reload: 1000 / 1.2, ammo: "9mm", price: 0, req: [50, 50], len: 14, color: "#dbd0bf", noLoot: true, dual: true, dualVolley: true },
   { id: "dose", noLoot: true, name: "Shotgun Sweet", short: "Sweet", cat: "shotguns", look: "shotgun", dmg: 12, pellets: 20, delay: 500, mag: 35, reload: 3250, ammo: "cartucho", price: 0, req: [50, 0], minLevel: 25, len: 27, color: "#c8323c", spread: 0.33, life: 380, noCrit: true, cryo: 0.2, cryoMs: 1000, scrap: 57650, scrapMC: 115300, upCost: 126830, credits: 750, eventOnly: true, dual: true },
   // sem arma na mão
   { id: "empaladora_rr10", rarity: { name: "Mítica", color: "#fa60dd" }, name: "Empaladora RR-10", short: "Empaladora", cat: "rifles", look: "crossbow", dmg: 175, delay: 1000 / 7.5, mag: 16, reload: 4250, reloadMin: 290, req: [null, 120], minLevel: 25, ammo: "virote", len: 30, speed: 15, life: 1300, color: "#ff6533", sound: [0, 0], spread: 39.6 * Math.PI / 360, armorPenetration: .5, passOnly: "emergente", infernal: true, muzzleFlash: false, burst: 4, mastery: 5000, fixedUp: [9, 8, 9], noTrade: true },
@@ -128,6 +132,7 @@ WLIST.push({...craftedVindicator, id:"vingador_saque", name:"Sniper do Vingador 
   rarity:null, dmg:craftedVindicator.dmg * .85, craftOnly:false, noLoot:true});
 // raridade de cada arma: 0 comum · 1 incomum · 2 rara · 3 épica · 4 lendária
 const W_RAR = {
+  heritage_dupla: 3, rose_dupla: 4, destiny_dupla: 4,
   brasa_fantasma: 4,
   pistola: 0, colt: 0, faca: 0, taco: 0, uzi: 0, canoduplo: 0,
   glock: 1, revolver: 1, mp5: 1, escopeta: 1, caca: 1, facao: 1, katana: 1, machado: 1, silenciada: 1,
@@ -154,7 +159,7 @@ const W_TINT = { ak_ouro: "sepia(1) saturate(4) hue-rotate(-12deg) brightness(1.
   p90: "hue-rotate(60deg) saturate(0.8)", aa12: "grayscale(0.8) brightness(0.7)", glock: "grayscale(0.9) brightness(0.7)", deagle: "grayscale(0.6) brightness(1.15)" };
 // ícone de cada munição
 const AMMO_SPR = { "9mm": "o_mag", ".45": "o_mag2", "5.56": "o_mag3", "7.62": "o_bullet_l", ".50": "o_bullet_l", "12.7mm Rifle": "o_bullet_l", "granada": "o_grenade", "virote": "crossbow" };
-const CRAFT_ONLY = ["lancachamas_natalino", "besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina", "brasa_fantasma"];
+const CRAFT_ONLY = ["destiny_dupla", "rose_dupla", "heritage_dupla", "lancachamas_natalino", "besta", "serra", "lancachamas", "lamina", "trovao", "vingador", "minigun_inf_oficina", "brasa_fantasma"];
 WLIST.push({
   ...WLIST.find(weapon => weapon.id === "mp5"),
   id: "brasa_fantasma", name: "Brasa-Fantasma", categoryLabel: "Submetralhadora",
@@ -196,6 +201,8 @@ const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "snip
 const FIELD_HAMMER_ID = "martelo_campo";
 const BRASA_BLUEPRINT = "blueprint_brasa_fantasma";
 const MATS = {
+  blueprint_destiny_dupla: { name: "Blueprint Destiny Dupla", price: 0, chance: 0.0005, rar: 4, blueprint: true, short: "DESTINY DUPLA" },
+  blueprint_rose_dupla: { name: "Blueprint Rose Dupla", price: 0, chance: 0.00067, rar: 4, blueprint: true, short: "ROSE DUPLA" },
   blueprint_vulcao_gemeo: {name:"Blueprint Minigun Vulcão Gêmeo",price:0,chance:0.0006,rar:4,blueprint:true,short:"VULCÃO GÊMEO"},
         blueprint_lancachamas_natalino: { name:"Blueprint Lança-chamas Natalino", price:0, chance:.00067,
           rar:4, blueprint:true, short:"LANÇA-CHAMAS NATALINO", art:"img/mats/blueprint_lancachamas_natalino.png" },
@@ -212,7 +219,7 @@ const MATS = {
     description: "Material da Operação Brasa-Fantasma, encontrado no loot comum das zonas Laranja e Vermelha."
   },
   [FIELD_HAMMER_ID]: { name: "Martelo de Campo", price: 200000, description: "Ferramenta reutilizável para montar a Vedação de Campo. Leve na mochila." },
-  blueprint_pistola: {"name":"Blueprint Dual Glock 9 milímetros","price":0,"credits":1300,"chance":0.001,"rar":4,"blueprint":true,"short":"PISTOLA"},
+  blueprint_pistola: {"name":"Blueprint Heritage Rough Rider Dupla","price":0,"credits":1300,"chance":0.001,"rar":4,"blueprint":true,"short":"ROUGH RIDER"},
   blueprint_escopeta: {"name":"Blueprint Escopeta MT 30","price":0,"credits":750,"chance":0.001,"rar":4,"blueprint":true,"short":"ESCOPETA"},
   blueprint_fuzil: {"name":"Blueprint Minigun Infernal","price":0,"credits":4000,"chance":0.001,"rar":4,"blueprint":true,"short":"FUZIL"},
   blueprint_sniper: {name:"Blueprint de Sniper",price:0,credits:4000,chance:0,rar:4,blueprint:true,short:"SNIPER"},
@@ -252,6 +259,9 @@ function cashProtection(pack = player.pack) {
 function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.toLocaleString("pt-BR")} ao morrer.`; }
 const NATAL_CAPE_RECIPE = { clothing: "capa_natalina", mats: { manto_veludo: 1, fecho_dourado: 1 }, money: 0, level: 0 };
 const RECIPES = [
+  { id: "destiny_dupla", needWeapon: "rose_dupla", mats: { blueprint_destiny_dupla: 4, sucata: 350, nucleo: 35, pecas: 250 }, money: 6000000, level: 0 },
+  { id: "rose_dupla", needWeapon: "heritage_dupla", mats: { blueprint_rose_dupla: 5, sucata: 200, nucleo: 35, pecas: 250 }, money: 4000000, level: 0 },
+  { id: "heritage_dupla", mats: { blueprint_pistola: 5, sucata: 100, nucleo: 25, pecas: 100 }, money: 2000000, level: 0 },
   {id:"minigun_inf_dupla", needCreditInfernal:true, mats:{blueprint_vulcao_gemeo:2,nucleo:150,eletronicos:170,pecas:510,coracao_demonio:3},money:25000000,level:0},
         { id:"lancachamas_natalino", mats:{ blueprint_lancachamas_natalino:2, coracao_demonio:2, nucleo:25, sucata:25 }, money:6000000, level:0 },
   { id: "brasa_fantasma", mats: { [BRASA_BLUEPRINT]: 1, [BRASA_IGNITION_STAGE.item]: 1 }, money: 0, level: 0 },
@@ -616,7 +626,50 @@ function drawSweetLights(g, x, y, width, flash) {
     g.restore();
   }
 }
+let destinyGoldMask, destinyGoldFrame, destinyGoldTick = -1;
+function drawDestinyGoldSweep(g, x, y, width, now = performance.now()) {
+  if (!destinyGoldMask) {
+    const icon = weaponIcon(WDEF.destiny_dupla);
+    if (!icon) return;
+    destinyGoldMask = document.createElement("canvas");
+    destinyGoldMask.width = 128; destinyGoldMask.height = 64;
+    const mask = destinyGoldMask.getContext("2d", { willReadFrequently: true });
+    mask.drawImage(icon, 0, 0, 128, 64);
+    const pixels = mask.getImageData(0, 0, 128, 64);
+    for (let i = 0; i < pixels.data.length; i += 4) {
+      const [r, green, b] = pixels.data.subarray(i, i + 3);
+      const gold = clamp(Math.min(r - green - 7, green - b - 6) / 22, 0, 1);
+      pixels.data[i + 3] *= gold;
+    }
+    mask.putImageData(pixels, 0, 0);
+    destinyGoldFrame = document.createElement("canvas");
+    destinyGoldFrame.width = 128; destinyGoldFrame.height = 64;
+  }
+  const tick = Math.floor(now / 34);
+  if (tick !== destinyGoldTick) {
+    destinyGoldTick = tick;
+    const frame = destinyGoldFrame.getContext("2d");
+    const travel = (tick % 56) / 55 * 158 - 15;
+    frame.globalCompositeOperation = "source-over";
+    frame.clearRect(0, 0, 128, 64);
+    frame.drawImage(destinyGoldMask, 0, 0);
+    frame.globalCompositeOperation = "source-in";
+    const sweep = frame.createLinearGradient(travel - 15, 0, travel + 15, 0);
+    sweep.addColorStop(0, "rgba(255,166,25,0)");
+    sweep.addColorStop(.28, "rgba(255,179,36,.23)");
+    sweep.addColorStop(.5, "rgba(255,226,130,.78)");
+    sweep.addColorStop(.72, "rgba(255,179,36,.23)");
+    sweep.addColorStop(1, "rgba(255,166,25,0)");
+    frame.fillStyle = sweep;
+    frame.fillRect(0, 0, 128, 64);
+  }
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  g.drawImage(destinyGoldFrame, x, y, width, width / 2);
+  g.restore();
+}
 function drawWeaponEnergy(g, id, x, y, width, equipped, flash = 0) {
+  if (id === "destiny_dupla") { drawDestinyGoldSweep(g, x, y, width); return; }
   if (WDEF[id]?.infernal) {
     const t = performance.now() / 900, pulse = .56 + .24 * Math.sin(t * 3) + .2 * Math.min(1, flash / 60);
     const rgb = id === "dominadora_x10" ? "244,63,164" : "255,76,25";
