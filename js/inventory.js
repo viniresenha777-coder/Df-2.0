@@ -83,7 +83,7 @@ function weaponInfoRows(d, inst) {
     ["Dano", `${format(damage)}${projectiles > 1 ? ` × ${projectiles}` : ""}`],
     ["Ataques/s", format(attacks)],
     ["DPS teórico", format(damage * projectiles * attacks)],
-    ...(d.id === "escopeta_mt30" ? [["Crítico no tiro único", "70%"]] : d.id === "destiny_dupla" ? [["Chance de crítico", "100%"]] : []),
+    ...(d.id === "escopeta_mt30" ? [["Crítico no tiro único", "70%"]] : d.fixedCritChance != null ? [["Chance de crítico", d.fixedCritChance + "%"]] : []),
     ["Carregador", d.melee ? "—" : format(d.mag)],
     ["Recarga", d.melee ? "—" : `${format(reload / (d.id === "caca" ? d.mag : 1) / 1000)} s${d.id === "caca" ? " por munição" : ""}`],
     ...bossPierce,

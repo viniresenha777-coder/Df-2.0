@@ -14,7 +14,7 @@ function combatDamage(base, target, angle, effect, attacker, random = Math.rando
   if (effect?.thunder) playerMultiplier = 1 + (playerMultiplier - 1) / 10;
   let damage = base * playerMultiplier * attacker.adminDamage;
   const critical = !!(effect?.alwaysCrit || (effect?.shotCrit ?? (!effect?.noCrit &&
-    random() * 100 < standardCritChance(attacker.critAttribute, attacker.critBonus, effect?.crit || 0))));
+    random() * 100 < (effect?.fixedCritChance ?? standardCritChance(attacker.critAttribute, attacker.critBonus, effect?.crit || 0)))));
   if (critical) damage *= criticalDamageMultiplier(effect, attacker.critDamage);
   if (effect?.damageType === "energy") {
     damage *= 1 - Math.max(0, Math.min(100, target.energyResistance ?? 0)) / 100;
