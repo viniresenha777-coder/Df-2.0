@@ -99,7 +99,7 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
    for(const role of info.cargos)add(version,"option",role.nome).value=role.id;
    const roleName=add(editor,"input");roleName.required=true;roleName.maxLength=32;roleName.placeholder="Nome do cargo";
    const description=add(editor,"input");description.maxLength=120;description.placeholder="Descrição";
-   const checks=[["convidar","Convidar"],["aprovar","Aprovar entradas"],["melhorar","Melhorar construções"]].map(([value,label])=>{
+   const checks=[["depositar","Depositar itens no baú"],["retirar","Retirar itens do baú"],["convidar","Convidar"],["aprovar","Aprovar entradas"],["melhorar","Melhorar construções"]].map(([value,label])=>{
     const box=add(editor,"label");const input=add(box,"input");input.type="checkbox";input.value=value;box.append(" "+label);return input;
    });
    const save=add(editor,"button","Salvar cargo");

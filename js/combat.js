@@ -336,7 +336,7 @@ const ABOMINATION_BLAST_RADIUS = 115, ABOMINATION_WINDUP_MS = 500;
 function abominationBlast(z) {
   explosionEffect(z.x, z.y, 59);
   if (Math.hypot(player.x - z.x, player.y - z.y) < ABOMINATION_BLAST_RADIUS &&
-      losClear(z.x, z.y, player.x, player.y)) damagePlayer(z.dmg * 1.2);
+      losClear(z.x, z.y, player.x, player.y)) damagePlayer(z.dmg * 1.2, false, isSerralumeArea(world.cell) ? 0.10 : Infinity);
 }
 function abominationAttack(z, dt, distance) {
   if (z.blastT > 0) {
@@ -1286,7 +1286,7 @@ function creeperAlarm(z, list, dt, distance) {
     if (other.hp > 0 && !ZTYPES[other.type].screams && Math.hypot(other.x - z.x, other.y - z.y) <= SCREAM_RADIUS) alertZombie(other);
   }
 }
-function damageAfterVest(raw, acid = false, hazard = false) {
+function damageAfterVest(raw, acid = false, hazard = false, maxWearFraction = Infinity) {
   if (!Number.isFinite(raw) || raw <= 0) return 0;
   const scale = hazard ? .5 : 1;
   const unarmored = 1 - armorRed(false) * scale;
@@ -1295,14 +1295,14 @@ function damageAfterVest(raw, acid = false, hazard = false) {
   const acidFactor = acid && (hazard || vest.acidOnHit) ? 1 - (vest.acid || 0) / 100 : 1;
   const ownProtection = 1 - (1 - vestArmorProtection(vest) * scale) * acidFactor;
   const armored = (1 - armorRed(true) * scale) * acidFactor;
-  const covered = wearVest(raw * ownProtection);
+  const covered = wearVest(Math.min(raw * ownProtection, vestMaxDur(save.vest) * maxWearFraction));
   return raw * (covered * armored + (1 - covered) * unarmored);
 }
-function damagePlayer(dmg, acid = false) {
+function damagePlayer(dmg, acid = false, maxWearFraction = Infinity) {
   if (serralumeSafePoint(player.x, player.y)) return;
   if (zombieTargetHidden() || adm.god || performance.now() < (player.defyUntil || 0)) return;
   // Teto por ataque evita morte instantânea mesmo na Zona Morta.
-  const d = Math.min(damageAfterVest(dmg, acid), Math.max(6, player.maxHp * 0.28));
+  const d = Math.min(damageAfterVest(dmg, acid, false, maxWearFraction), Math.max(6, player.maxHp * 0.28));
   player.hp -= d;
   game.hurtT = 350; game.shake = Math.min(12, game.shake + 3 + d * 0.15);
   sfx.hurt();

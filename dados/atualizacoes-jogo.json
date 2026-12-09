@@ -48,5 +48,10 @@
     "title": "Saque das casas de Serralume",
     "text": "O jogo salva quais pontos você já saqueou nas casas de Serralume. Recarregar a página mantém esses pontos vazios até o próximo ciclo de saque, como no mapa original.",
     "publishedAt": "2026-12-09T03:40:37.961Z"
+  },
+  {
+    "title": "Permissões do Baú do Clã e Gordão de Serralume",
+    "text": "Líderes podem definir por cargo quem pode depositar e quem pode retirar itens do Baú do Clã. Em Serralume, cada explosão do Gordão desgasta até 10% da durabilidade máxima do colete.",
+    "publishedAt": "2026-12-09T03:49:32.427Z"
   }
 ]
