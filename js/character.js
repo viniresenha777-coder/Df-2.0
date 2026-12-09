@@ -55,10 +55,11 @@ function cleanImplant(im) {
 function implantFx(im, i, list) {
   const d = IMP[im.id], fx = {};
   if (d.mimic) {
+    Object.assign(fx, d.fx);
     const left = list && i > 0 ? list[i - 1] : null;
-    if (!left || !IMP[left.id] || IMP[left.id].mimic) return fx;
+    if (!left || !IMP[left.id] || (IMP[left.id].mimic && !d.copyDouble)) return fx;
     const src = implantFx(left, i - 1, list);
-    for (const k in src) fx[k] = src[k] < 0 ? src[k] * 2 : src[k];
+    for (const k in src) fx[k] = (fx[k] || 0) + ((d.copyDouble || src[k] < 0) ? src[k] * 2 : src[k]);
     return fx;
   }
   for (const k in d.fx) fx[k] = d.fx[k];
@@ -76,7 +77,7 @@ function implantDesc(im) {
   const d = IMP[im.id], i = save.installed.indexOf(im), parts = [];
   if (d.mimic) {
     const left = i > 0 ? save.installed[i - 1] : null;
-    if (left && !IMP[left.id].mimic) parts.push(`Copiando ${implantName(left)}: ${fxText(implantFx(im, i, save.installed)) || "nada"}`);
+    if (left && IMP[left.id] && (d.copyDouble || !IMP[left.id].mimic)) parts.push(`Copiando ${implantName(left)}: ${fxText(implantFx(im, i, save.installed)) || "nada"}`);
   } else {
     const t = fxText(im.betaGiftId ? implantFx(im, i, save.installed) : d.fx || {});
     if (im.betaGiftId) parts.push("Beta Tester · bônus integral por 60 dias; depois metade permanente");
@@ -93,7 +94,7 @@ function implantDesc(im) {
 // A família exclusiva também impede misturar versões do mesmo implante.
 function fmImplantInstallConflict(first, second) {
   const a = IMP[first], b = IMP[second];
-  return first === second || !!(a?.mimic && b?.mimic) || !!(a?.family && a.family === b?.family);
+  return first === second || !!(a?.mimic && b?.mimic && !a.copyDouble && !b.copyDouble) || !!(a?.family && a.family === b?.family);
 }
 function fmSplitInstalledImplants(list) {
   const installed = [], displaced = [];
@@ -190,6 +191,7 @@ function recalcImplants() {
   const mask = typeof clothingGet === "function" ? clothingGet("mask") : null;
   all.lootSpots += mask?.lootSpots || 0;
   safe.lootSpots += mask?.lootSpots || 0;
+  all.firepower = Math.max(-80, all.firepower);
   player.fxAll = all; player.fxSafe = safe; player.flags = flags; player.fx = all;
   const vest = save.vest >= 0 ? vestDefinition(save.vest) : null;
   // Endurance vale a mesma quantidade em HP. Colete e implantes acrescentam

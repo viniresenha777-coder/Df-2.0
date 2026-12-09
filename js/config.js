@@ -368,7 +368,7 @@ const FX_LABEL = {
 };
 const IMP = {
   "implante_01": {"name":"Urso de Ferro","price":2500,"vipPrice":2000,"scrap":375000,"kind":0,"fx":{"thick":10},"flag":"jugger","text":"Força Imparável: imune a atordoamento, agarrões e lentidão; massa +500%; derruba infectados comuns ao correr; redução total limitada a 80%."},
-  "implante_02": {"name":"Macaco Cibernético","price":7500,"scrap":29000,"kind":2,"mimic":true},
+  "implante_02": {"name":"Macaco Cibernético","price":20000,"scrap":29000,"kind":2,"mimic":true,"copyDouble":true,"fx":{"blueprintFind":15,"implantLoot":15},"text":"Copia em dobro os efeitos do implante à esquerda, inclusive Mímico. +15% de chance de achar blueprints e implantes. +35% de dano recebido de zumbis e chefes após a armadura."},
   "implante_03": {"name":"Lobo Fantasma","price":1600,"vipPrice":1300,"scrap":240000,"kind":0,"fx":{"firepower":5,"agility":7}},
   "implante_04": {"name":"Aracnídeo Mortal","price":3000,"scrap":37500,"kind":0,"fx":{"implantLoot":200},"flag":"hook","text":"Acesso remoto à configuração dos implantes seguindo regras de instalação e remoção."},
   "implante_05": {"name":"Águia Sombria","price":3350,"vipPrice":2700,"scrap":502500,"kind":0,"fx":{"firepower":8,"hunter":25,"searchSpeed":15}},

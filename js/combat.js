@@ -209,7 +209,7 @@ function carExplode(c) {
   }
   game.killSrc = null;
   const pd = Math.hypot(player.x - cx, player.y - cy);
-  if (pd < r) damagePlayer(20 + 70 * (1 - pd / r));
+  if (pd < r) damagePlayer(20 + 70 * (1 - pd / r), false, Infinity, false);
   for (let i = 0; i < 40; i++) { const a = Math.random() * 6.283, s = rand(1, 8); game.parts.push({ x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: rand(300, 800), max: 800, color: pick(["#ffd96a", "#ff8a3a", "#e05a2a", "#3a3a3a"]), size: rand(2, 6), fr: 0.88 }); }
   game.flashes.push({ x: cx, y: cy, r: 300, t: 260 });
   game.hazards.push({ x: cx, y: cy, r: 55, t: 7000, max: 7000, dps: 12, kind: "fire", inside: null });
@@ -1318,14 +1318,15 @@ function damageAfterVest(raw, acid = false, hazard = false, maxWearFraction = In
   const covered = wearVest(Math.min(raw * ownProtection, vestMaxDur(save.vest) * maxWearFraction));
   return healthDamage * (covered * armored + (1 - covered) * unarmored);
 }
-function damagePlayer(dmg, acid = false, maxWearFraction = Infinity) {
+function damagePlayer(dmg, acid = false, maxWearFraction = Infinity, fromZombie = true) {
   if (serralumeSafePoint(player.x, player.y)) return;
   if (zombieTargetHidden() || adm.god || performance.now() < (player.defyUntil || 0)) return;
   // Teto por ataque evita morte instantânea mesmo na Zona Morta.
   const limit = Math.max(6, player.maxHp * 0.28);
   // A explosão limitada de Serralume aplica a proteção ao dano já limitado.
   const healthDamage = Number.isFinite(maxWearFraction) ? Math.min(dmg, limit) : dmg;
-  const d = Math.min(damageAfterVest(dmg, acid, false, maxWearFraction, healthDamage), limit);
+  const mitigated = Math.min(damageAfterVest(dmg, acid, false, maxWearFraction, healthDamage), limit);
+  const d = fromZombie && save.installed.some(im => im.id === "implante_02") ? mitigated * 1.35 : mitigated;
   player.hp -= d;
   game.hurtT = 350; game.shake = Math.min(12, game.shake + 3 + d * 0.15);
   sfx.hurt();
