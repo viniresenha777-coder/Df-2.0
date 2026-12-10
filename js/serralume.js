@@ -1150,21 +1150,22 @@ function installSerralumeConvoy(campaignProgress) {
   missionStyle.textContent = "@keyframes fmSerralumeMissionGlow{50%{box-shadow:0 0 20px #e7a7358c,inset 0 0 12px #8b662b4d}}.fm-serralume-mission-active{box-shadow:0 0 12px #e7a73552,inset 0 0 8px #8b662b38;animation:fmSerralumeMissionGlow 2s ease-in-out infinite}@media(prefers-reduced-motion:reduce){.fm-serralume-mission-active{animation:none}}";
   document.head.append(missionStyle);
   const hud = document.createElement("aside");
-  Object.assign(hud.style, {position:"fixed", top:"12px", right:"14px", zIndex:30, width:"min(330px, 42vw)",
-    background:"#141812ed", border:"1px solid #b08b49", borderRadius:"8px", padding:"9px 12px",
-    color:"#f4e8cc", font:"14px system-ui", pointerEvents:"none"});
+  Object.assign(hud.style, {position:"fixed", zIndex:30, width:"206px", maxHeight:"38px",
+    boxSizing:"border-box", overflowY:"auto", scrollbarWidth:"thin", overscrollBehavior:"contain",
+    transformOrigin:"top left", background:"#141812ed", border:"1px solid #b08b49",
+    borderRadius:"5px", padding:"3px 6px", color:"#f4e8cc", font:"10px/1.25 system-ui"});
   hud.setAttribute("aria-label", "Missão de Serralume");
   document.body.append(hud);
   function positionMissionHud() {
-    const canvas = document.getElementById("game");
-    const box = canvas.getBoundingClientRect();
-    const height = UI_H;
-    const mapBottom = save.hud === 1 ? 154 : 200;
-    hud.style.top = `${box.top + box.height * mapBottom / height}px`;
-    hud.style.right = `${Math.max(0, document.documentElement.clientWidth - box.right) + 8}px`;
-    hud.style.boxSizing = "border-box";
-    hud.style.width = `${Math.min(330, box.width * .38)}px`;
+    const box = document.getElementById("game").getBoundingClientRect();
+    const scale = box.width / UI_W;
+    hud.style.left = (box.left + 523 * scale) + "px";
+    hud.style.top = (box.top + 8 * box.height / UI_H) + "px";
+    hud.style.transform = "scale(" + scale + ")";
   }
+  new ResizeObserver(() => {
+    hud.style.pointerEvents = hud.scrollHeight > hud.clientHeight ? "auto" : "none";
+  }).observe(hud);
   new ResizeObserver(positionMissionHud).observe(document.getElementById("game"));
   window.addEventListener("resize", positionMissionHud);
   const inRegion = () => world?.cell?.cx >= firstColumn;
