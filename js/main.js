@@ -400,6 +400,7 @@ function openWaitDone(kind) {
   else if (!game.paused) togglePause();
 }
 function update(dt) {
+  refreshClanBonuses();
   const isModerator = canUseAdmin();
   if (isModerator) {
     player.hunger = 100;

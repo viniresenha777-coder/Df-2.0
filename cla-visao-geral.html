@@ -10,6 +10,7 @@
 :root{color-scheme:dark}body{background:radial-gradient(ellipse at top,#3b4033,#171b17 54%,#0e100f);color:#f1e6cf}main{max-width:1320px;padding:18px}header{border-color:#8c7956;display:flex;align-items:center;flex-wrap:wrap;gap:14px}header h1{font:700 clamp(1.35rem,3vw,2.3rem) Georgia,serif;margin:8px 0}header p{margin:4px 0 10px;color:#c0b08f}section,.panel{background:linear-gradient(140deg,#22281e,#131813);border:1px solid #867759;border-radius:8px;min-width:0}#content.overview{display:grid;grid-template-columns:1fr 1.12fr .94fr;gap:12px;background:none;border:0;padding:0}.panel{padding:14px}.panel h2{font:700 1.15rem Georgia,serif;text-transform:uppercase;border-bottom:1px solid #695b43;padding-bottom:10px}.panel.buildings{grid-column:1/3}.panel.ranking{grid-column:3;grid-row:2}.row{border-color:#454939}button,select,input{background:#17201a;border-color:#797151}button{background:linear-gradient(#3e5032,#263520)}button:hover,button[aria-selected=true]{background:linear-gradient(#88713e,#4f3a1c);color:#fff3cf}select,input{max-width:100%}small,a,#status{color:#e8c794}nav button{flex:1}fieldset{border-color:#716246}.balance-large{font:bold 2rem Georgia;color:#ecd196;margin:0 0 10px}
 @media(max-width:880px){#content.overview{grid-template-columns:1fr 1fr}.panel.buildings,.panel.ranking{grid-column:auto;grid-row:auto}}
 @media(max-width:590px){#content.overview{grid-template-columns:1fr}.panel.buildings,.panel.ranking{grid-column:auto}}
+.donations table{width:100%;border-collapse:collapse;font-size:.78rem}.donations th,.donations td{text-align:left;padding:4px 2px;border-bottom:1px solid #49503f}
 </style><style id="clan-natal">
 body{background:radial-gradient(ellipse at top,#284235,#101a17 60%,#0f1313)}header{border-bottom:3px solid #f4efe2;box-shadow:0 3px 9px #99713b}header h1{color:#fff0cf}.panel,section{border-color:#9a7852}.panel h2{color:#ffebc8;background:linear-gradient(95deg,#58241e,#341a19);padding:8px;border-top:2px solid #e2e9ee;border-radius:4px}button{background:linear-gradient(#4a633b,#273c29);border-color:#8b9960}button:hover,button[aria-selected=true]{background:linear-gradient(#9a6e3d,#664126);border-color:#e6c28c}.vault-tile{display:grid;place-content:center;gap:7px;text-align:center;width:min(100%,205px);aspect-ratio:1;margin:12px auto;background:radial-gradient(ellipse,#624021,#2a211a 75%);border:2px solid #c4a06f;border-top:4px solid #f0f5fd;border-radius:10px;font-weight:700}.vault-mark{font-size:2.6rem}.stash-actions{justify-content:center}.stash-actions button{flex:1}.stash-actions .withdraw{background:linear-gradient(#825a31,#51331d)}#vault-dialog{color:inherit;background:#1c241e;border:1px solid #be9e6a;border-top:4px solid #f0f5fd;border-radius:10px;width:min(96vw,750px);max-height:86vh;overflow:auto;padding:18px}#vault-dialog::backdrop{background:#090b09bd}.vault-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.vault-column{background:#151b15;border:1px solid #645a42;border-radius:6px;padding:10px;min-width:0}.vault-column h3{border-bottom:1px solid #685837;padding-bottom:7px}.vault-header{display:flex;justify-content:space-between;align-items:center}.vault-column:focus{outline:2px solid #e8c28a;outline-offset:2px}.buildings .row{background:#1a211a;border:1px solid #736047;border-radius:6px;padding:8px}.buildings .row button{margin-left:auto}
 @media(max-width:520px){.vault-grid{grid-template-columns:1fr}}
@@ -263,6 +264,22 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   add(cofre,"p","Saldo do clã: $"+fmt.format(data.saldo));
   const available=Math.max(0,Math.floor(Number(data.dinheiroMochila)||0));
   add(cofre,"p","Dinheiro na mochila: $"+fmt.format(available));
+  if(data.statsDoacao){
+   const stats=data.statsDoacao;
+   add(cofre,"h3","Atributos do clã");
+   add(cofre,"p","Total doado pelos membros: $"+fmt.format(stats.total));
+   const table=add(cofre,"table");
+   table.setAttribute("aria-label","Bônus de saque por total doado");
+   const head=table.createTHead().insertRow();
+   for(const label of ["Total doado","Armas","Coletes","Blueprints","Marco"])add(head,"th",label);
+   const body=table.createTBody();
+   for(const m of stats.marcos){
+    const row=body.insertRow();
+    add(row,"th","$"+fmt.format(m.meta)).scope="row";
+    for(const bonus of [m.armas,m.coletes,m.blueprints])add(row,"td",bonus?"+"+bonus+"%":"—");
+    add(row,"td",stats.ativos?.meta===m.meta?"Ativo":stats.total>=m.meta?"Atingido":"Fechado");
+   }
+  }
   if(data.podeDoar){
    const form=add(cofre,"form");
    const amount=add(form,"input");amount.type="number";amount.min="1";amount.max=String(available);amount.required=true;amount.placeholder="Valor da doação";amount.setAttribute("aria-label","Valor da doação");

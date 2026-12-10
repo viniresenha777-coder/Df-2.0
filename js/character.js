@@ -155,14 +155,16 @@ function refreshClanBonuses(force = false) {
     clanBonusPlayer = account;
     clanBonuses = {};
     clanBonusRefreshAt = 0;
+    if (player?.fxAll) recalcImplants();
   }
   const client = fmCloud.socialClient();
   if (!account || !client || (!force && Date.now() < clanBonusRefreshAt)) return;
   clanBonusRefreshAt = Date.now() + 60000;
   const request = ++clanBonusRequest;
-  client.rpc("fm_cla_estado_cofre").then(({data,error}) => {
+  client.rpc("fm_cla_estado_com_stats").then(({data,error}) => {
     if (error || request !== clanBonusRequest || fmCloud.userId() !== account) return;
     clanBonuses = Object.fromEntries((data?.construcoes || []).map(row => [row.tipo,row.bonus]));
+    clanBonuses.doacoes = data?.statsDoacao?.ativos;
     if (player) recalcImplants();
   }).catch(() => {});
 }
@@ -187,6 +189,13 @@ function recalcImplants() {
     const bonus = holidayBonus[k];
     all[k] = (all[k] || 0) + bonus;
     safe[k] = (safe[k] || 0) + bonus;
+  }
+  const doacoes = clanBonuses.doacoes;
+  if (doacoes && fmCloud.userId() === clanBonusPlayer) {
+    for (const [key, bonus] of [["hunter", doacoes.armas], ["armorFind", doacoes.coletes], ["blueprintFind", doacoes.blueprints]]) {
+      all[key] += bonus;
+      safe[key] += bonus;
+    }
   }
   const mask = typeof clothingGet === "function" ? clothingGet("mask") : null;
   all.lootSpots += mask?.lootSpots || 0;

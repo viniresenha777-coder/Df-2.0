@@ -182,8 +182,12 @@
             if(r.error)throw new Error();
             return r.data;
           },async (action,args)=>{
-            if(action==="doar")return window.fmDonateClanWallet(args.value,args.id);
-            const r=action==="estado"?await client.rpc("fm_cla_estado_cofre"):
+            if(action==="doar"){
+              const receipt=await window.fmDonateClanWallet(args.value,args.id);
+              window.fmRefreshClanBonuses?.();
+              return receipt;
+            }
+            const r=action==="estado"?await client.rpc("fm_cla_estado_com_stats"):
               await client.rpc("fm_cla_melhorar_construcao",args);
             if(r.error)throw new Error(r.error.message);
             if(action==="estado"&&r.data)r.data.dinheiroMochila=window.fmClanWalletBalance?.()??0;
@@ -208,7 +212,7 @@
         window.addEventListener("message",listener);
         cleanup=()=>window.removeEventListener("message",listener);
         windowDialog.style.padding="0";
-        frame.src="/cla-visao-geral.html?v=doacao-cla";
+        frame.src="/cla-visao-geral.html?v=stats-doacao";
         windowDialog.replaceChildren(frame);
       }catch{
         if(windowDialog.open)status.textContent="Não foi possível carregar o clã. Feche e tente novamente.";
