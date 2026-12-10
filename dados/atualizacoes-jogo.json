@@ -93,5 +93,10 @@
     "publishedAt": "2026-12-10T03:00:45.580Z",
     "title": "Baú do Clã, interface e combate de perto",
     "text": "O Baú do Clã agora mostra os ícones dos itens e permite organizar por tipo e nome. A missão de Serralume aparece abaixo do minimapa e os bônus ficam mais acima. É possível atirar sobre camas e macas. Um tiro de perto pode interromper o golpe de um zumbi comum antes do impacto."
+  },
+  {
+    "title": "Doações ao cofre do clã",
+    "text": "Agora qualquer membro pode doar dinheiro da mochila para o cofre do clã. Na tela do clã, escolha o valor e clique em Doar dinheiro ao clã.",
+    "publishedAt": "2026-12-10T03:18:23Z"
   }
 ]

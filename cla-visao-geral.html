@@ -265,10 +265,10 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   add(cofre,"p","Dinheiro na mochila: $"+fmt.format(available));
   if(data.podeDoar){
    const form=add(cofre,"form");
-   const amount=add(form,"input");amount.type="number";amount.min="1";amount.max=String(available);amount.required=true;amount.setAttribute("aria-label","Valor da doação");
-   const submit=add(form,"button","Doar da mochila");submit.disabled=available<1;
+   const amount=add(form,"input");amount.type="number";amount.min="1";amount.max=String(available);amount.required=true;amount.placeholder="Valor da doação";amount.setAttribute("aria-label","Valor da doação");
+   const submit=add(form,"button","Doar dinheiro ao clã");submit.disabled=available<1;
    form.onsubmit=async e=>{
-    e.preventDefault();const value=Number(amount.value);if(!Number.isSafeInteger(value)||value<1||value>available)return;
+    e.preventDefault();if(submit.disabled)return;const value=Number(amount.value);if(!Number.isSafeInteger(value)||value<1||value>available)return;
     if(pendingDonation?.value!==value)pendingDonation={value,id:crypto.randomUUID()};
     submit.disabled=true;amount.disabled=true;
     try{await economy("doar",pendingDonation);pendingDonation=null;status.textContent="Doação registrada.";await economyView();}

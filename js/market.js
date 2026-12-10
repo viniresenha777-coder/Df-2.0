@@ -143,6 +143,24 @@ function openMarket() {
   marketRefresh();
 }
 
+window.fmClanWalletBalance = () => Math.max(0, Math.floor(game?.money || 0));
+window.fmDonateClanWallet = async (amount, operation) => {
+  if (!Number.isSafeInteger(amount) || amount < 1) throw new Error("Informe um valor inteiro positivo.");
+  if (game.marketBusy || game.updateSaving) throw new Error("Aguarde a operação em andamento.");
+  const balance = window.fmClanWalletBalance();
+  if (amount > balance) throw new Error("Saldo insuficiente na mochila.");
+  const saved = checkpoint("Doação ao clã");
+  game.marketBusy = true;
+  try {
+    if (!await saved) throw new Error("Salve a partida antes de doar.");
+    return await fmCloud.clanDonation(amount, operation, confirmed => {
+      game.money = confirmed + (game.money - balance);
+      save.run.g.money = game.money;
+    });
+  } finally {
+    game.marketBusy = false;
+  }
+};
 window.fmMoveClanVault=async(args, expected)=>{
  if(args.p_acao==="depositar"&&JSON.stringify((args.p_origem==="bag"?player.bag:player.pack)?.[args.p_pos])!==JSON.stringify(expected)){const current=(args.p_origem==="bag"?player.bag:player.pack)?.[args.p_pos];if(!current||Object.keys(expected||{}).some(key=>JSON.stringify(current[key])!==JSON.stringify(expected[key])))throw new Error("O item da mochila mudou. Reabra o baú.");}
  if(!game?.hub||game.marketBusy)throw new Error("Use o Baú do Clã na base.");
