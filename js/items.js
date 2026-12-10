@@ -264,7 +264,7 @@ function safeDescription(id) { return `Protege até $${MATS[id].cashProtection.t
 const NATAL_CAPE_RECIPE = { clothing: "capa_natalina", mats: { manto_veludo: 1, fecho_dourado: 1 }, money: 0, level: 0 };
 const RECIPES = [
   { id: "escopeta_mt30", mats: { blueprint_escopeta: 4, sucata: 150, pecas: 150, coracao_demonio: 1 }, money: 5000000, level: 0 },
-  { id: "destiny_dupla", needWeapon: "rose_dupla", mats: { blueprint_destiny_dupla: 4, sucata: 350, nucleo: 35, pecas: 250 }, money: 6000000, level: 0 },
+  { id: "destiny_dupla", disabled: true, needWeapon: "rose_dupla", mats: { blueprint_destiny_dupla: 4, sucata: 350, nucleo: 35, pecas: 250 }, money: 6000000, level: 0 },
   { id: "rose_dupla", needWeapon: "heritage_dupla", mats: { blueprint_rose_dupla: 5, sucata: 200, nucleo: 35, pecas: 250 }, money: 4000000, level: 0 },
   { id: "heritage_dupla", mats: { blueprint_pistola: 5, sucata: 100, nucleo: 25, pecas: 100 }, money: 2000000, level: 0 },
   {id:"minigun_inf_dupla", needCreditInfernal:true, mats:{blueprint_vulcao_gemeo:2,nucleo:150,eletronicos:170,pecas:510,coracao_demonio:3},money:25000000,level:0},

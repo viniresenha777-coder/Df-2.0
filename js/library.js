@@ -24,7 +24,7 @@ function openLibrary() { game.menu = "library"; LIB.cat = -1; LIB.sel = 0; LIB.s
 // onde se consegue a arma
 function libSource(d) {
   if (d.passOnly) return `Passe de Sobrevivência · ${d.passOnly === "black" ? "Black Card" : "Emergente"}`;
-  if (RECIPES.some((r) => r.id === d.id)) return "Criada na oficina";
+  if (RECIPES.some((r) => r.id === d.id && craftRecipeAvailable(r))) return "Criada na oficina";
   if (d.credits) return `Loja de Créditos · ${d.credits.toLocaleString("pt-BR")} créditos (evento de Natal)`;
   if (d.eventOnly) return "Caixas de Natal (1%) · evento de Natal";
   if (d.legendary) return "Saques de VIP (lendária)";
