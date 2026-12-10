@@ -88,5 +88,10 @@
     "publishedAt": "2026-12-09T08:04:12Z",
     "title": "Páginas de equipamentos",
     "text": "Salve conjuntos de três armas com itens da mochila ou do baú da base. Libere a página extra por 3.500 créditos. Na rua, alterne entre páginas salvas até quatro vezes a cada duas horas. A arma do slot 1 da página equipada recebe +8,44% de dano."
+  },
+  {
+    "publishedAt": "2026-12-10T03:00:45.580Z",
+    "title": "Baú do Clã, interface e combate de perto",
+    "text": "O Baú do Clã agora mostra os ícones dos itens e permite organizar por tipo e nome. A missão de Serralume aparece abaixo do minimapa e os bônus ficam mais acima. É possível atirar sobre camas e macas. Um tiro de perto pode interromper o golpe de um zumbi comum antes do impacto."
   }
 ]

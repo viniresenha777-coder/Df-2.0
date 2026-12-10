@@ -159,7 +159,18 @@ window.fmMoveClanVault=async(args, expected)=>{
   });
  }finally{game.marketBusy=false;}
 };
-window.fmClanVaultItemName=(item,origin)=>origin==="bag"?(IMP[item.id]?.name||item.id):item.kind==="weapon"?(WDEF[item.id]?.name||item.id):item.kind==="vest"?(VESTS[item.id]?.name||item.id):(MATS[item.id]?.name||item.id);
+window.fmClanVaultIcon = (canvas, item, origin) => {
+  const entry = origin === "bag" || (!item.kind && IMP[item.id])
+    ? {type:"implant", item} : fmStashStoredEntry(item);
+  if (!entry?.item || (entry.type === "implant" && !IMP[item.id])) return;
+  const previous = ctx;
+  try {
+    ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    fmStashIcon(entry, 0, 0, canvas.width, canvas.height);
+  } finally { ctx = previous; }
+};
+window.fmClanVaultItemName=(item,origin)=>(origin==="bag" || item.kind==="implant" || (!item.kind && IMP[item.id]))?(IMP[item.id]?.name||item.id):item.kind==="weapon"?(WDEF[item.id]?.name||item.id):item.kind==="vest"?(VESTS[item.id]?.name||item.id):(MATS[item.id]?.name||item.id);
 async function marketTrade(acao, args) {
   if (game.menu !== "market" || !game.hub || game.marketBusy || market.error) return;
   if (acao === "listar" &&

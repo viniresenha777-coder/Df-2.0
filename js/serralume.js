@@ -1155,6 +1155,18 @@ function installSerralumeConvoy(campaignProgress) {
     color:"#f4e8cc", font:"14px system-ui", pointerEvents:"none"});
   hud.setAttribute("aria-label", "Missão de Serralume");
   document.body.append(hud);
+  function positionMissionHud() {
+    const canvas = document.getElementById("game");
+    const box = canvas.getBoundingClientRect();
+    const height = UI_H;
+    const mapBottom = save.hud === 1 ? 154 : 200;
+    hud.style.top = `${box.top + box.height * mapBottom / height}px`;
+    hud.style.right = `${Math.max(0, document.documentElement.clientWidth - box.right) + 8}px`;
+    hud.style.boxSizing = "border-box";
+    hud.style.width = `${Math.min(330, box.width * .38)}px`;
+  }
+  new ResizeObserver(positionMissionHud).observe(document.getElementById("game"));
+  window.addEventListener("resize", positionMissionHud);
   const inRegion = () => world?.cell?.cx >= firstColumn;
   const isHere = mission => mission && world.cell.cx === mission.at[0] && world.cell.cy === mission.at[1];
   // Ajuda somente visual: não altera o progresso nem os saves da campanha.
@@ -1194,6 +1206,7 @@ function installSerralumeConvoy(campaignProgress) {
     setupExtraMission();
     hud.hidden = !inRegion() || !!game.menu;
     if (hud.hidden) return;
+    positionMissionHud();
     const mission = missions[state.index];
     hud.classList.toggle("fm-serralume-mission-active", !!mission);
     activeSerralumeMissionSector = mission ? cellCode(...((mission.event === "rescue" && state.count) ? [OUTPOSTS[mission.safe].cx,OUTPOSTS[mission.safe].cy] : mission.at)) : null;

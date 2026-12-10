@@ -168,8 +168,9 @@ function blocked(x, y) { return !!hitObstacle(x, y); }
 const LOW_SOLIDS = new Set(["dumpster", "crate", "fountain", "body"]);
 function stopsShots(o) { return !o.thin && !o.low && !LOW_SOLIDS.has(o.kind); }
 // devolve o obstáculo atingido (ou true para paredes/borda), ou null
+const LOW_BEDS = new Set(["Cama", "Maca", "Cama de cela"]);
 function hitObstacle(x, y) {
-  if (game.inside) return x < 40 || x > IW() - 40 || y < 40 || y > IH() - 40 || game.inside.interior.some((o) => inRect(x, y, o)) || null;
+  if (game.inside) return x < 40 || x > IW() - 40 || y < 40 || y > IH() - 40 || game.inside.interior.some((o) => !LOW_BEDS.has(o.name) && inRect(x, y, o)) || null;
   if (x < 0 || y < 0 || x > WORLD_W || y > WORLD_H) return true;
   const o = world.obs.at(x, y).find((o) => stopsShots(o) && inRect(x, y, o));
   if (o) return o;
@@ -393,11 +394,16 @@ function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = nul
     game.floats.push({ x: z.x, y: z.y - z.r - 10, text: "BLOQUEADO", t: 600 });
   const capeStunChance = clothingGet("cape")?.zombieStunChance || 0;
   const capeStun = d > 0 && !isBossXpTarget(z) && capeStunChance > 0 && Math.random() < capeStunChance ? 900 : 0;
+  const interrupt = d > 0 && fx?.cat && !fx.melee && !isBossXpTarget(z) && z.atkT > 0 && !z.atkHit &&
+    Math.hypot(z.x - player.x, z.y - player.y) <= player.r + z.r + 14;
+  if (interrupt) { z.atkT = 0; z.meleeInterruptSeq = (z.meleeInterruptSeq || 0) + 1; }
+  if (d > 0 && fx?.cat && !fx.melee && !isBossXpTarget(z) && z.netMeleePending > 0 &&
+      Math.hypot(z.x - player.x, z.y - player.y) <= player.r + z.r + 14) z.netMeleePending = 0;
   // Em um setor compartilhado, só o líder altera a vida dos zumbis.
   // Os tiros de outros jogadores são encaminhados ao líder via Broadcast.
   if (typeof fmWorld !== "undefined" && fmWorld.isFollower()) {
     if (!isBossXpTarget(z)) xpForDamage(z, d);
-    fmWorld.reportHit(z, d, ang, Math.max(capeStun, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0), knockback);
+    fmWorld.reportHit(z, d, ang, Math.max(capeStun, fx?.vindicator && Math.random() < fx.stun ? (z.boss ? 300 : 1500) : 0), knockback, !!fx?.cat && !fx.melee);
     z.flash = 90;
     if (!quiet) {
       game.floats.push({ x: z.x, y: z.y - z.r, text: fx?.thunder ? `${Math.round(d)}!` : Math.round(d).toString(), t: 700, crit: !!fx?.thunder && crit, thunderCrit });
@@ -496,6 +502,8 @@ function wallShotOrigin(chest, muzzle, angle) {
           muzzlePathClear(x, y, x + dx * 10, y + dy * 10)) return {x,y};
     }
   }
+  // Recolhe o cano quando a animação o projeta para dentro de uma parede.
+  if (muzzlePathClear(feet.x, feet.y, feet.x + dx * 10, feet.y + dy * 10)) return feet;
   return {...muzzle, blocked:true};
 }
 function blockedMuzzleImpact(barrel) {
@@ -523,8 +531,8 @@ function shotOrigin(muzzle, angle) {
     const y = point.y - (z.type === "dog" ? player.y - 14 : chest.y);
     const forward = x * dx + y * dy, lateral = Math.abs(y * dx - x * dy);
     if (forward <= 0 || lateral > forward * .66 + 4) continue;
-    if (!muzzlePathClear(chest.x, chest.y, point.x, point.y)) continue;
-    closest = distance; contact = { ...point, closeTarget: z.type === "dog" ? z : null };
+    if (!muzzlePathClear(chest.x, chest.y, point.x, point.y) && !muzzlePathClear(player.x, player.y, point.x, point.y)) continue;
+    closest = distance; contact = { ...point, closeTarget: z };
   }
   if (contact) return { ...contact, close: true };
   return wallShotOrigin(chest, muzzle, angle);
@@ -602,7 +610,7 @@ function attack(mt30Focused = false) {
     if (mt30) {
       const chest = chestPoint();
       const barrelClear = muzzlePathClear(chest.x, chest.y, barrel.x, barrel.y);
-      origin = { ...barrel, blocked: !barrelClear, close: !!origin.closeTarget, closeTarget: origin.closeTarget };
+      if (!origin.close && barrelClear) origin = barrel;
     }
     const { x: mx, y: my } = origin;
     const straightShot = w.dualVolley || w.id === 'lancachamas_natalino';
@@ -1367,8 +1375,8 @@ function updateBullets(dt, k) {
         break;
       }
       for (const z of list) {
-        const dogContact = close && b.closeTarget === z && z.hp > 0 && !b.hit.includes(z);
-        if (!dogContact && !(b.fx?.id === 'lancachamas_natalino' ? natalFlameTouches(b, z, fromX, fromY) : bulletTouchesZombie(b, z, zProjectileHits, fromX, fromY))) continue;
+        const directContact = close && b.closeTarget === z && z.hp > 0 && !b.hit.includes(z);
+        if (!directContact && !(b.fx?.id === 'lancachamas_natalino' ? natalFlameTouches(b, z, fromX, fromY) : bulletTouchesZombie(b, z, zProjectileHits, fromX, fromY))) continue;
         if (b.grenade) { b.life = 0; explode(b.x, b.y, b.explode, b.dmg); break; }
         const enhanced = b.fx?.enhancedKnockback;
         const first = !enhanced || !b.shotTargets.has(z);

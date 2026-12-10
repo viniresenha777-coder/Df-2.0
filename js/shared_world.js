@@ -205,7 +205,7 @@ const fmWorld = (() => {
       skin: z.skin, cloth: z.cloth, stains: z.stains, flash: z.flash,
       burn: z.burn, burnDps: z.burnDps, bleed: z.bleed, bleedDps: z.bleedDps,
       stun: z.stun, alertT: z.alertT, chargeT: z.chargeT, windT: z.windT,
-      swingId: z.swingId || 0, phase: z.phase, abil: z.abil, abilT: z.abilT,
+      meleeInterruptSeq: z.meleeInterruptSeq || 0, swingId: z.swingId || 0, phase: z.phase, abil: z.abil, abilT: z.abilT,
       ...(z.type === "abomination" ? { blastT: z.blastT || 0 } : {}),
       ...(z.boss ? { atkT: z.atkT || 0, artCueAge: game.time - (z.artCueAt ?? -Infinity) } : {}),
       ...(z.bossId === "necromante" ? { castT: z.castT || 0, castId: z.castId || 0, castAngle: z.castAngle } : {}),
@@ -334,6 +334,7 @@ const fmWorld = (() => {
       const previousCast = z.castId || 0;
       if (d.weekendHordeSlot != null && (d.weekendHordeSlot !== data.weekendHordeSlot || game.inside ||
           d.weekendGroup !== expectedHordeGroup)) continue;
+      if (d.meleeInterruptSeq > (z.meleeInterruptSeq || 0)) z.netMeleePending = 0;
       Object.assign(z, d);
       if (isLimitedScheduledBoss(z)) {
         z.bossFighters = Array.isArray(d.bossFighters)
@@ -469,7 +470,7 @@ const fmWorld = (() => {
     bodyContactAt.set(p.uid, now);
     pushZombieByContact(z, p.x, p.y, clamp(9 - z.r * .18, 4, 7), enemies);
   }
-  function reportHit(zombie, damage, angle, stunMs = 0, knockback = null) {
+  function reportHit(zombie, damage, angle, stunMs = 0, knockback = null, ranged = false) {
     if (!isFollower() || !channelReady || !channel || !zombie.netId || !holidayEnemyActive(zombie)) return false;
     const uid = id();
     if (!uid) return false;
@@ -480,6 +481,7 @@ const fmWorld = (() => {
       stunMs: Math.max(0, Math.min(1500, Number(stunMs) || 0)),
       at: Date.now()
     };
+    if (ranged) payload.ranged = true;
     if (knockback) payload.knockback = knockback;
     if (isBossXpTarget(zombie) && payload.damage > 0) {
       payload.xpRequest = crypto.randomUUID();
@@ -511,6 +513,10 @@ const fmWorld = (() => {
     const rawKnock = p.knockback;
     const displacement = rawKnock && Number.isFinite(rawKnock.x) && Number.isFinite(rawKnock.y)
       ? attackKnockback(z, { x: clamp(rawKnock.x, -48, 48), y: clamp(rawKnock.y, -48, 48) }) : null;
+    if (p.ranged === true && !isBossXpTarget(z) && z.atkT > 0 && !z.atkHit &&
+        Math.hypot(shooter.x - z.x, shooter.y - z.y) <= player.r + z.r + 14) {
+      z.atkT = 0; z.meleeInterruptSeq = (z.meleeInterruptSeq || 0) + 1;
+    }
     z.hp -= p.damage;
     moveAfterAttack(z, displacement);
     if (z.type === "alce_natal") rememberReindeer(z);
@@ -554,7 +560,20 @@ const fmWorld = (() => {
         continue;
       }
       z.netHitCd = Math.max(0, (z.netHitCd || 0) - dt * ZOMBIE_ATTACK_RATE);
-      if (z.netHitCd > 0 || Math.hypot(player.x - z.x, player.y - z.y) >= z.r + player.r + 3) continue;
+      const touching = Math.hypot(player.x - z.x, player.y - z.y) < z.r + player.r + 3;
+      if (!isBossXpTarget(z)) {
+        if (z.netMeleePending > 0) {
+          z.netMeleePending = Math.max(0, z.netMeleePending - dt * ZOMBIE_ATTACK_RATE);
+          if (!z.netMeleePending && touching && !z.stun && losClear(z.x, z.y, player.x, player.y)) {
+            damagePlayer(z.dmg); addInfection(z);
+          }
+        } else if (!z.netHitCd && touching && !z.stun && losClear(z.x, z.y, player.x, player.y)) {
+          z.netMeleePending = ZATK_MS * ZATK_HIT;
+          z.netHitCd = Math.max(z.hitDelay || 900, ZATK_MS + 150);
+        }
+        continue;
+      }
+      if (z.netHitCd > 0 || !touching) continue;
       damagePlayer(z.dmg);
       addInfection(z);
       z.netHitCd = Math.max(700, z.hitDelay || 900);

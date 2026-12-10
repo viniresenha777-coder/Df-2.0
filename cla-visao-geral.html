@@ -33,7 +33,7 @@ const status=document.querySelector("#status");
 const fmt=new Intl.NumberFormat("pt-BR");
 const add=(parent,tag,label,cls)=>{const e=document.createElement(tag);if(label)e.textContent=label;if(cls)e.className=cls;parent.append(e);return e;};
 document.querySelector("#clan-close").onclick=()=>parent.postMessage({type:"fm-clan-close"},location.origin);
-window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy, vaultService, itemName, requests, fetchVaultHistory)=>{
+window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, economy, vaultService, itemName, requests, fetchVaultHistory, drawIcon)=>{
  const heading=document.querySelector("#clan-heading");
  heading.textContent=clan.nome;
  const crest=add(heading,"span","","clan-crest");
@@ -145,7 +145,11 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
  const vault=document.querySelector("#vault-dialog");
  let mode="depositar";
  let moving=false;
+ const orderKey="fm-clan-vault-order:"+(clan.id||clan.nome);
+ let ordered=localStorage.getItem(orderKey)==="type";
+ let vaultGeneration=0;
  async function showVault(){
+  const version=++vaultGeneration;
   vault.replaceChildren();
   const header=add(vault,"div","","vault-header");add(header,"h2","❄ Baú do Clã ❄");
   const close=add(header,"button","Fechar");close.onclick=()=>vault.close();
@@ -156,10 +160,17 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   }
   let current;
   try{current=await vaultService();}catch{message.textContent="Não foi possível carregar o inventário.";return;}
+  if(version!==vaultGeneration)return;
   if(!current){message.textContent="Seu clã não foi localizado.";return;}
   const grid=add(vault,"div","","vault-slots");
   const backpack=[...current.mochila.map((item,index)=>({item,origem:"pack",slot:index})),...current.implantes.map((item,index)=>({item,origem:"bag",slot:index}))];
   const items=mode==="depositar"?backpack:Array.from({length:40},(_,slot)=>current.slots.find(row=>row.slot===slot));
+  if(mode==="retirar"){
+   const sort=add(tabs,"button",ordered?"Ordem dos slots":"Organizar por tipo e nome");
+   sort.onclick=()=>{if(moving)return;ordered=!ordered;localStorage.setItem(orderKey,ordered?"type":"slots");showVault();};
+   if(ordered)items.sort((a,b)=>String(a.item.kind||"implant").localeCompare(String(b.item.kind||"implant")) ||
+    itemName(a.item,a.origem).localeCompare(itemName(b.item,b.origem),"pt-BR") || a.slot-b.slot);
+  }
   const allowed=mode==="depositar"?current.podeDepositar:current.podeRetirar;
   const confirm=add(vault,"button",mode==="depositar"?"Depositar":"Retirar");confirm.disabled=true;
   const quantityLabel=add(vault,"label","Quantidade ");
@@ -172,7 +183,15 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   quantity.oninput=updateConfirm;
   for(const row of items){
    if(!row){add(grid,"div","","vault-slot empty");continue;}
-   const cell=add(grid,"button",itemName(row.item,row.origem)+(row.item.qty?" ×"+row.item.qty:""),"vault-slot");
+   const name=itemName(row.item,row.origem)+(row.item.qty?" ×"+row.item.qty:"");
+   const cell=add(grid,"button","","vault-slot");
+   cell.title=name;cell.setAttribute("aria-label",name);
+   if(drawIcon){
+    const icon=add(cell,"canvas");icon.width=96;icon.height=60;
+    icon.style.cssText="display:block;width:100%;height:72%;object-fit:contain";
+    drawIcon(icon,row.item,row.origem);
+   }
+   add(cell,"span",name);
    cell.onclick=()=>{
     if(moving)return;
     for(const button of grid.querySelectorAll("button"))button.setAttribute("aria-pressed",String(button===cell));

@@ -667,14 +667,14 @@ function drawBonusPanel() {
   const list = activeBonuses();
   if (!list.length || save.hud === 1) return;
   // lista de bônus à esquerda, só texto, logo abaixo das informações do topo
-  const x = 12, h = 13, y0 = game.hudBonusY || 170, room = H - 196 - y0, max = Math.max(3, Math.floor(room / h));
-  const rows = list.slice(0, max);
+  const x = 12, h = 13, y0 = game.hudBonusY || 170;
+  const perColumn = Math.max(1, Math.floor((H - 168 - y0) / h));
+  const width = Math.min(200, (W - 32) / Math.ceil(list.length / perColumn));
   ctx.save(); ctx.shadowColor = "rgba(0,0,0,0.95)"; ctx.shadowBlur = 3; ctx.shadowOffsetX = 1; ctx.shadowOffsetY = 1;
-  rows.forEach((b, i) => {
-    const y = y0 + i * h;
-    txt(b.text.toUpperCase(), x, y, 9.5, b.color, "left", true, 230);
+  list.forEach((b, i) => {
+    const y = y0 + (i % perColumn) * h;
+    txt(b.text.toUpperCase(), x + Math.floor(i / perColumn) * width, y, 9.5, b.color, "left", true, width - 5);
   });
-  if (list.length > max) txt(`+${list.length - max} BÔNUS`, x, y0 + rows.length * h, 9, "#a9a58f", "left", true);
   ctx.restore();
 }
 

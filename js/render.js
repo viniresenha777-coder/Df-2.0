@@ -2308,7 +2308,7 @@ function drawHUD() {
     if (inf >= 100) { hudT("INFECÇÃO TERMINAL: VOCÊ PERDE VIDA · ANTIBIÓTICO (I)", 12, ny, 10, "#ff3b2f", "left", true); ny += 14; }
 
   }
-  game.hudBonusY = Math.max(ny + 36, Math.round(H / 2));
+  game.hudBonusY = ny + 16;
 
   // ---- topo direito: nome da área, minimapa e hora ----
   const pp = game.inside ? game.exitPos : player;
