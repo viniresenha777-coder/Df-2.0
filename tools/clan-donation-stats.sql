@@ -6,8 +6,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   with membro as (
     select cla from fm_cla.participacoes where jogador = auth.uid() and saiu_em is null
   ), marcos(meta, armas, coletes, blueprints) as (
-    values (10000000,10,0,0), (20000000,10,10,0),
-           (50000000,10,10,5), (200000000,20,20,10)
+    values (20000000,10,0,0), (40000000,10,10,0),
+           (100000000,10,10,5), (400000000,20,20,10)
   ), historico as (
     select coalesce(sum(d.valor),0) as total from fm_cla.doacoes d join membro m on m.cla=d.cla
   )
