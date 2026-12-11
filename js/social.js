@@ -6,6 +6,7 @@ const fmSocial = (() => {
   let connected = false, tracking = false;
   let sectorKey = "", sectorSince = Date.now(), lastStateSent = 0;
   let moveChannel = null, moveTopic = "", moveReady = false, sendingMove = false;
+  let presenceRetryAt = 0;
   let lastPresenceKey = "", lastPresenceAt = 0, lastMoveKey = "", lastMoveAt = 0;
   const MOVE_INTERVAL = 180; // ~5,5 atualizações por segundo apenas enquanto se move
   const BLEND_TIME = 110; // suavização curta, sem os 2 segundos de atraso anteriores
@@ -123,6 +124,7 @@ const fmSocial = (() => {
     if (!connected || !channel || !userId || tracking || !state || myself() !== userId) return;
     const key = [state.cx, state.cy, state.location, state.inside, state.active, state.skin, clothingKey(state.clothing), state.name, state.clanName].join(":");
     const now = Date.now();
+    if (now < presenceRetryAt || now - lastPresenceAt < 2000) return;
     if (!force && key === lastPresenceKey && now - lastPresenceAt < 10000) return;
     lastPresenceKey = key;
     lastPresenceAt = now;
@@ -132,7 +134,7 @@ const fmSocial = (() => {
       if (status && status !== "ok") throw new Error(String(status));
     } catch (error) {
       // Nova tentativa em breve, sem fazer várias chamadas em paralelo.
-      lastPresenceAt = Date.now() - 8000;
+      presenceRetryAt = Date.now() + 10000;
       console.warn("Presença online temporariamente indisponível:", error);
     } finally { tracking = false; }
   }
@@ -387,7 +389,7 @@ const fmSocial = (() => {
     if (healthTimer) { clearInterval(healthTimer); healthTimer = null; }
     timer = null; connected = false; tracking = false; sendingMove = false;
     userId = null; peers.clear(); friends = []; profiles.clear(); sectorKey = "";
-    lastPresenceKey = ""; lastPresenceAt = 0; lastMoveKey = ""; lastMoveAt = 0;
+    lastPresenceKey = ""; lastPresenceAt = 0; presenceRetryAt = 0; lastMoveKey = ""; lastMoveAt = 0;
     const client = db(), oldPresence = channel, oldMovement = moveChannel;
     channel = null; moveChannel = null; moveTopic = ""; moveReady = false;
     try {
