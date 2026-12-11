@@ -93,7 +93,7 @@ const fmSocial = (() => {
       sectorSince = typeof fmWorld !== "undefined" ? fmWorld.nowMs() : Date.now();
     }
     return {
-      uid: userId, name: textName(save.name), cx: world.cell.cx, cy: world.cell.cy, level: player.level,
+      uid: userId, name: textName(save.name), clanName: playerClanName, cx: world.cell.cx, cy: world.cell.cy, level: player.level,
       x: Math.round(pos.x), y: Math.round(pos.y),
       angle: Number.isFinite(player.angle) ? player.angle : 0,
       skin: save.skin | 0, clothing: clothingClean(save.clothing), location: location(), inside: !!(game.inside || game.hub),
@@ -121,7 +121,7 @@ const fmSocial = (() => {
   // track() frequente envia o estado inteiro para todos e causa atraso.
   async function publish(force, state = ownState()) {
     if (!connected || !channel || !userId || tracking || !state || myself() !== userId) return;
-    const key = [state.cx, state.cy, state.location, state.inside, state.active, state.skin, clothingKey(state.clothing), state.name].join(":");
+    const key = [state.cx, state.cy, state.location, state.inside, state.active, state.skin, clothingKey(state.clothing), state.name, state.clanName].join(":");
     const now = Date.now();
     if (!force && key === lastPresenceKey && now - lastPresenceAt < 10000) return;
     lastPresenceKey = key;
@@ -267,7 +267,7 @@ const fmSocial = (() => {
       const snap = !prev || prev.cx !== p.cx || prev.cy !== p.cy || prev.location !== p.location ||
                    Math.hypot(pos.x - x, pos.y - y) > 160;
       next.set(p.uid, {
-        uid: p.uid, name: textName(p.name), cx: p.cx, cy: p.cy,
+        uid: p.uid, name: textName(p.name), clanName: typeof p.clanName === "string" ? p.clanName.slice(0, 48) : "", cx: p.cx, cy: p.cy,
         level: Number.isInteger(p.level) && p.level >= 1 && p.level <= MAX_LEVEL ? p.level : prev?.level,
         x, y, fromX: snap ? x : pos.x, fromY: snap ? y : pos.y,
         at: now, angle: p.angle, skin: clamp(p.skin | 0, 0, SKINS.length - 1), clothing: clothingClean(p.clothing), ...netLook(p),
@@ -514,7 +514,8 @@ function drawOnlinePlayer(p) {
     g.addColorStop(0, "rgba(255,240,180,0.95)"); g.addColorStop(1, "rgba(255,170,60,0)");
     ctx.fillStyle = g; ctx.beginPath(); ctx.arc(mx, my, 16, 0, Math.PI * 2); ctx.fill(); ctx.restore();
   }
-  hudT(p.name, p.x, p.y - 43, 11, fmSocial.isFriend(p.uid) ? "#8fe0a8" : "#73ceff", "center", true, 170);
+  hudT(p.name, p.x, p.y - (p.clanName ? 52 : 43), p.clanName ? 10 : 11, fmSocial.isFriend(p.uid) ? "#8fe0a8" : "#73ceff", "center", true, 170);
+  if (p.clanName) hudT(p.clanName, p.x, p.y - 41, 9, "#e8cf99", "center", true, 160);
 }
 // rastros das balas dos outros jogadores (só visual)
 const NET_SHOTS = [];

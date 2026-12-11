@@ -143,6 +143,7 @@ function characterMaxHp(endurance, vigor, vest, extraHp = 0) {
   return Math.max(1, Math.min(PLAYER_HP_CAP, base + implantBonus + vestBonus + extraHp));
 }
 let clanBonuses = {};
+let playerClanName = "";
 let clanBonusPlayer = null, clanBonusRefreshAt = 0, clanBonusRequest = 0;
 function clanBonus(type, cap) {
   if (typeof fmCloud === "undefined" || fmCloud.userId() !== clanBonusPlayer) return 0;
@@ -154,6 +155,7 @@ function refreshClanBonuses(force = false) {
   if (account !== clanBonusPlayer) {
     clanBonusPlayer = account;
     clanBonuses = {};
+    playerClanName = "";
     clanBonusRefreshAt = 0;
     if (player?.fxAll) recalcImplants();
   }
@@ -161,6 +163,11 @@ function refreshClanBonuses(force = false) {
   if (!account || !client || (!force && Date.now() < clanBonusRefreshAt)) return;
   clanBonusRefreshAt = Date.now() + 60000;
   const request = ++clanBonusRequest;
+  client.rpc("fm_cla_meu").then(({data,error}) => {
+    if (!error && request === clanBonusRequest && fmCloud.userId() === account) {
+      playerClanName = typeof data?.nome === "string" ? data.nome : "";
+    }
+  }).catch(() => {});
   client.rpc("fm_cla_estado_com_stats").then(({data,error}) => {
     if (error || request !== clanBonusRequest || fmCloud.userId() !== account) return;
     clanBonuses = Object.fromEntries((data?.construcoes || []).map(row => [row.tipo,row.bonus]));

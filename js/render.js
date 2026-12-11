@@ -2258,7 +2258,12 @@ function drawHUD() {
   ctx.globalAlpha = 1;
   drawCashExitWarning();
   // nome em cima do personagem
-  if (!game.over) hudT(playerName(), (player.x - cam.x) * VIEW_ZOOM, (player.y - cam.y - (useSpriteChar() ? 54 : 28)) * VIEW_ZOOM, 11, "#8fe08a", "center", true);
+  if (!game.over) {
+    const x = (player.x - cam.x) * VIEW_ZOOM;
+    const y = (player.y - cam.y - (useSpriteChar() ? 54 : 28)) * VIEW_ZOOM;
+    hudT(playerName(), x, y - (playerClanName ? 9 : 0), playerClanName ? 10 : 11, "#8fe08a", "center", true);
+    if (playerClanName) hudT(playerClanName, x, y + 2, 9, "#e8cf99", "center", true, 160);
+  }
   // prédio do resgate: "SOS" piscando em cima do telhado (por cima da luz)
   const rb = !game.inside && rescueBuilding();
   if (rb) {

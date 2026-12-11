@@ -697,6 +697,7 @@ function drawPause() {
   pauseButton("Áudio, ambiente e brilho", () => { game.settingsOpen = true; game.settingsDrag = null; });
   pauseButton(`Gráficos: ${(GFX_Q[save.gfx] || "").split(" ")[0]}`, () => gfxSetQuality(((save.gfx || 0) + 2) % 3));
   pauseButton(`HUD: ${save.hud === 1 ? "compacto" : "completo"}`, () => { save.hud = save.hud === 1 ? 0 : 1; persist(); });
+  pauseButton(`Cor da mira · ${FM_AIM_COLORS[save.aimColor || 0][0]}`, cycleAimColor);
   pauseButton(NATIVE ? "Salvar e sair do jogo" : "Salvar e sair", saveAndQuit, true);
   // missões ativas direto na pausa
   const mx = 640, my = 330;
@@ -1119,7 +1120,7 @@ function fmStashStore(at, batch = false, entry = null) {
   if (game.fieldShelter && fieldShelterActive()) fieldShelterCheckpoint("depósito no baú pelo abrigo", message);
   else { fmStashSave(); notify(message); }
 }
-function fmStashWithdraw(index) {
+function fmStashWithdraw(index, batch = false) {
   if (!fmCanAccessStash()) return;
   if (fieldShelterActive() && (game.updateSaving || !fieldShelterClear(game.inside))) return;
   index = Number.isInteger(index) ? index : game.vcur | 0;
@@ -1218,6 +1219,7 @@ function fmStashWithdraw(index) {
   save.vault.splice(save.vault.indexOf(stored), 1);
   game.vside = 1;
   game.vcur = index;
+  if (batch) return true;
   const message = "Retirado: " + name;
   if (fieldShelterActive()) fieldShelterCheckpoint("retirada do baú pelo abrigo", message);
   else { fmStashSave(); toast(message); }
@@ -1243,6 +1245,20 @@ function fmStashDepositAll() {
   if (fieldShelterActive()) return fieldShelterCheckpoint("depósito em lote no baú pelo abrigo", message);
   fmStashSave();
   toast(message);
+}
+
+function fmStashWithdrawPage() {
+  if (fieldShelterActive() || !fmStashDepositAllReady()) return;
+  const page = game.vpage || 0;
+  const start = page * FM_VAULT_PAGE_SIZE;
+  const slots = fmVaultLayout();
+  let moved = 0;
+  for (let index = start; index < start + FM_VAULT_PAGE_SIZE; index++) {
+    if (slots[index] && !itemSaleLocked(slots[index]) && fmStashWithdraw(index, true)) moved++;
+  }
+  game.fmVaultSelection = null;
+  if (moved) fmStashSave();
+  toast(moved ? `${moved} itens retirados da página ${page + 1}.` : "Nenhum item desta página pôde ser retirado.");
 }
 
 function vaultMove() {
@@ -1713,6 +1729,7 @@ function drawStash() {
   );
   const { x, y, w, h } = FM_STASH_DEPOSIT_BUTTON;
   drawStashArtButton([642, 906, 246, 47], x, y, w, h, "Guardar tudo", fmStashDepositAll, true, !fmStashDepositAllReady());
+  if (!atShelter) btn(545, 551, 145, 29, "Retirar tudo", fmStashWithdrawPage, true, !fmStashDepositAllReady());
   txt("Cadeados e itens equipados ficam de fora.", 40, 570, 11, "#bdb19b", "left");
   if (draggingAll) drawItemTooltip("Solte nesta página para guardar os itens destravados");
   else if (dragged) fmDrawStashDrag(dragged);

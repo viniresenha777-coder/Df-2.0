@@ -154,6 +154,7 @@ function loadSave() {
     const respawnOutpost = s.respawnOutpost ?? save.run?.interior?.outpost;
     save.respawnOutpost = Number.isInteger(respawnOutpost) && save.outposts[respawnOutpost] ? respawnOutpost : null;
     save.hannyaTrailColor = typeof hannyaTrailColorIndex === "function" ? hannyaTrailColorIndex(s.hannyaTrailColor) : 0;
+    save.aimColor = clamp(s.aimColor | 0, 0, 4);
     save.muted = !!s.muted; save.hud = s.hud === 1 ? 1 : 0; save.skin = clamp(s.skin | 0, 0, SKINS.length - 1); save.clothing = clothingClean(s.clothing);
     save.resetFreeAt = Number(s.resetFreeAt) || 0;
     save.natalFeita = !!s.natalFeita;

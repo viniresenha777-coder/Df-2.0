@@ -3,6 +3,36 @@
 //  Principal: estado, controles, atualização e laço do jogo
 // =====================================================================
 const canvas = document.getElementById("game");
+const FM_AIM_COLORS = [
+  ["Verde", "#4dff22"], ["Azul", "#22caff"], ["Roxo", "#d875ff"],
+  ["Vermelho", "#ff3c46"], ["Branco", "#ffffff"]
+];
+let appliedAimColor = -1;
+function syncAimCursor() {
+  const color = save.aimColor || 0;
+  if (appliedAimColor === color) return;
+  const image = document.createElement("canvas");
+  image.width = image.height = 25;
+  const pen = image.getContext("2d");
+  pen.beginPath();
+  for (const [x, y, dx, dy] of [[2,12,6,0],[16,12,6,0],[12,2,0,6],[12,16,0,6]]) {
+    pen.moveTo(x + .5, y + .5);
+    pen.lineTo(x + dx + .5, y + dy + .5);
+  }
+  pen.strokeStyle = "#111";
+  pen.lineWidth = 5;
+  pen.stroke();
+  pen.strokeStyle = FM_AIM_COLORS[color][1];
+  pen.lineWidth = 2;
+  pen.stroke();
+  canvas.style.cursor = `url("${image.toDataURL()}") 12 12, crosshair`;
+  appliedAimColor = color;
+}
+function cycleAimColor() {
+  save.aimColor = ((save.aimColor || 0) + 1) % FM_AIM_COLORS.length;
+  syncAimCursor();
+  persist();
+}
 const mainCtx = canvas.getContext("2d");
 let ctx = mainCtx; // troca para a tela escondida da cena quando o WebGL está ligado
 let DPR = 1;
@@ -400,6 +430,7 @@ function openWaitDone(kind) {
   else if (!game.paused) togglePause();
 }
 function update(dt) {
+  syncAimCursor();
   refreshClanBonuses();
   const isModerator = canUseAdmin();
   if (isModerator) {
