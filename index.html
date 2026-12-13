@@ -368,6 +368,8 @@
   const wrapped = Object.create(sdk);
   Object.defineProperty(wrapped, 'createClient', {value(...args) {
     const client = sdk.createClient(...args);
+    // Clientes com token externo não oferecem métodos de autenticação.
+    if (typeof args[2]?.accessToken === 'function') return client;
     for (const name of ['signInWithPassword','signUp','resetPasswordForEmail','resend','signInWithOtp']) {
       const original = client.auth[name];
       if (typeof original !== 'function') continue;
