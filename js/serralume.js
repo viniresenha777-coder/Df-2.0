@@ -1463,11 +1463,12 @@ function installSerralumeConvoy(campaignProgress) {
 })();
 
 
-if (canUseMarcosMinigun()) {
+{
+const adminDroneTrial = canUseMarcosMinigun();
 const droneWorkshopMode=true, droneCraftDemo=false, droneShopDemo=false;
-const storedDronePreview=save.marcosDroneTrial || {};
-const previewDroneOwned=[true,true,true];
-let workshopEquippedDrone=[0,1,2].includes(storedDronePreview.active)?storedDronePreview.active:0;
+const storedDronePreview = adminDroneTrial ? save.marcosDroneTrial || {} : {active:save.combatDrone?.active ? 2 : -1,robots:[null,null,save.combatDrone?.robot]};
+const previewDroneOwned=[adminDroneTrial,adminDroneTrial,adminDroneTrial || save.combatDrone?.owned === true];
+let workshopEquippedDrone=[-1,0,1,2].includes(storedDronePreview.active)?storedDronePreview.active:adminDroneTrial?0:-1;
 const dronePreviewState=[],dronePreviewStatus=[];
 const droneImplantSlots=[0,1,2].map(i=>{
   const item=storedDronePreview.implants?.[i];
@@ -1485,10 +1486,13 @@ const robotImplantDef=index=>{
   return item?.legacy?{name:["Módulo do bípedo","Módulo do Buster","Módulo de combate"][index],art:["t2_violence","t2_salvage","t2_violence"].map(id=>IMP[id].art)[index]}:IMP[item?.id];
 };
 function saveDronePreview(){
-  if (!canUseMarcosMinigun()) return;
+  if (!adminDroneTrial) {
+    if (previewDroneOwned[2]) save.combatDrone = {owned:true,active:workshopEquippedDrone===2,robot:dronePreviewState[2]?.()};
+    return;
+  }
   save.marcosDroneTrial={active:workshopEquippedDrone,implants:droneImplantSlots,robots:dronePreviewState.map(snapshot=>snapshot?.())};
 }
-function isWorkshopDroneActive(index){return canUseMarcosMinigun()&&workshopEquippedDrone===index;}
+function isWorkshopDroneActive(index){return previewDroneOwned[index]&&workshopEquippedDrone===index;}
 function installBipedCompanionPreview() {
   
   const repairDemo=false;
@@ -1883,9 +1887,10 @@ function installBipedCompanionPreview() {
   attachDroneUi();
   import("/robos-adm/drone-ingame.mjs").then(mod=>{art=mod.droneArt;}).catch(console.error);
 }
-installBipedCompanionPreview();
+if (adminDroneTrial) installBipedCompanionPreview();
+else game.previewDroneEnabled=true;
 
-if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
+if (adminDroneTrial && (droneWorkshopMode||new URLSearchParams(location.search).has("buster"))) {
   const dockOffset=32, dockDistance=35, capacity=10, cargo=[], searched=new WeakMap();
   const maxFuel=600000, searchInterval=50000;
   const fuelItem="combustível", fuelPerCan=maxFuel/10;
@@ -1990,7 +1995,7 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
       return {type:"ammo",ammo,amt:Math.max(1,Math.round(lootAmt(REGULAR_LOOT.ammo)*AMMO[ammo].box*robotStatMultiplier(fx.ammoLoot)))};
     }
     if(kind==="blueprint"){
-      const pool=Object.keys(MATS).filter(id=>MATS[id].blueprint && id !== "blueprint_destiny_dupla" && !id.includes("vulcao"));
+      const pool=Object.keys(MATS).filter(id=>MATS[id].blueprint && id !== "blueprint_drone_combate" && id !== "blueprint_destiny_dupla" && !id.includes("vulcao"));
       return pool.length?{type:"mat",id:pick(pool),amt:1}:null;
     }
     if(Number(kind)){
@@ -2290,7 +2295,7 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("drone-combate")
   }
   update=function(dt){
     const result=oldUpdate(dt);
-    wave.hidden=!isWorkshopDroneActive(2)||game.hub||!!game.inside;
+    wave.hidden=!adminDroneTrial||!isWorkshopDroneActive(2)||game.hub||!!game.inside;
     if(!art||!isWorkshopDroneActive(2)||game.inside||game.hub||game.over||game.trans||game.menu||game.paused||dialog.open)return result;
     if(!drone||drone.world!==world)place(player.x+46,player.y);
     fuel=Math.max(0,fuel-dt);
@@ -2352,7 +2357,7 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("drone-combate")
   wave.style.cssText="position:fixed;right:15px;bottom:52px;z-index:20;padding:10px;background:#25291f;color:#ffdf9a;border:1px solid #b48b50;border-radius:6px";
   wave.disabled=true;
   wave.addEventListener("click",()=>{
-    if(game.inside||game.over)return;
+    if(!adminDroneTrial||game.inside||game.over)return;
     let count=0;
     for(let i=0;i<24&&count<4;i++){
       const a=i*Math.PI/12,x=player.x+Math.cos(a)*155,y=player.y+Math.sin(a)*155;
@@ -2373,7 +2378,7 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
   const names=["Robô bípede","Buster","Drone de combate"];
   const roles=["Grind e suporte terrestre","Saque mais eficiente","Suporte aéreo contra zumbis"];
   const portraits=[];
-  let selected=droneCraftDemo?2:0;
+  let selected=adminDroneTrial&&!droneCraftDemo?0:2;
   const format=(value,digits=0)=>value.toLocaleString("pt-BR",{maximumFractionDigits:digits});
   const shopProducts=[
     {id:0,price:8500,description:"Companheiro terrestre para grind e suporte. Usa células de energia."},
@@ -2381,10 +2386,10 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
   ];
   const scrapPartsId="pecas_sucata";
   MATS[scrapPartsId]={name:"Peças de sucata",price:0};
-  const combatRecipe={nucleo:120,sucata:450,peca_ignicao:10,[scrapPartsId]:100};
+  const combatRecipe={blueprint_drone_combate:4,nucleo:120,sucata:450,peca_ignicao:10,[scrapPartsId]:100};
   const combatCraftPrice=10000000;
   function craftCombatDrone(){
-    if(!droneShopDemo||!game.hub||game.menu!=="craft"||game.ctab!==3||previewDroneOwned[2])return;
+    if(!game.hub||game.menu!=="craft"||game.ctab!==3||previewDroneOwned[2]||game.updateSaving||game.marketBusy)return;
     if(!hasMats(combatRecipe)){toast("Materiais insuficientes para fabricar o drone.");return;}
     if(game.money<combatCraftPrice){toast("Dinheiro insuficiente na mochila.");return;}
     for(const [id,qty] of Object.entries(combatRecipe))takeMat(id,qty);
@@ -2392,12 +2397,13 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
     previewDroneOwned[2]=true;
     saveDronePreview();
     sfx.buy();
+    checkpoint("fabricação do Drone de Combate");
     toast("Drone de combate fabricado. Equipe na Oficina.");
   }
 
   game.previewDroneWorkshopKey=key=>{
-    if(key==="w"||key==="arrowup")selected=(selected+names.length-1)%names.length;
-    if(key==="s"||key==="arrowdown")selected=(selected+1)%names.length;
+    if(adminDroneTrial&&(key==="w"||key==="arrowup"))selected=(selected+names.length-1)%names.length;
+    if(adminDroneTrial&&(key==="s"||key==="arrowdown"))selected=(selected+1)%names.length;
     if(key==="enter"&&selected===0)game.previewDroneRepair();
     if(key==="enter"&&selected===2&&!previewDroneOwned[2])craftCombatDrone();
   };
@@ -2427,7 +2433,8 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
   }
   game.previewDroneWorkshopDraw=()=>{
     names.forEach((name,index)=>{
-      const y=130+index*114;
+      if (!adminDroneTrial && index!==2) return;
+      const y=130+(adminDroneTrial?index:0)*114;
       rowBox(40,y,293,103,index===selected);
       regClick(40,y,293,103,()=>{selected=index;});
       portrait(index,43,y+3,96);
@@ -2440,15 +2447,15 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
     portrait(selected,370,140,144);
     txt(names[selected],523,165,25,"#ffd96a");
     txt(roles[selected],523,190,15,"#c2bc9f");
-    if(droneShopDemo&&!previewDroneOwned[selected]){
+    if(!previewDroneOwned[selected]){
       if(selected===2){
         txt("Materiais",370,300,14,"#ffd96a");
         Object.entries(combatRecipe).forEach(([id,qty],index)=>{
-          const y=321+index*30, have=matCount(id);
+          const y=314+index*24, have=matCount(id);
           txt(MATS[id].name,370,y,11,"#e5e0c8","left",false,143);
           txt(format(have)+"/"+format(qty),370,y+13,11,have>=qty?"#8fd796":"#f28a77");
         });
-        txt("Custo · "+bankMoney(combatCraftPrice),370,446,11,game.money>=combatCraftPrice?"#8fd796":"#f28a77","left",false,143);
+        txt("Custo · "+bankMoney(combatCraftPrice),370,445,11,game.money>=combatCraftPrice?"#8fd796":"#f28a77","left",false,143);
       }else txtWrap("Loja de Créditos · "+format(shopProducts[selected].price)+" cr",370,340,13,"#ffd96a",140,17,3);
     }
     let rows;
@@ -2505,7 +2512,7 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
       workshopEquippedDrone=selected;
       saveDronePreview();
     },true,selected===workshopEquippedDrone||!ownsSelected&&selected===2&&(!hasMats(combatRecipe)||game.money<combatCraftPrice));
-    btn(718,461,178,36,"Acessórios",()=>game.previewDroneEquipment(selected),true,!ownsSelected);
+    if(adminDroneTrial) btn(718,461,178,36,"Acessórios",()=>game.previewDroneEquipment(selected),true,!ownsSelected);
   };
   import("/robos-adm/drone-ingame.mjs").then(({droneArt})=>{
     portraits[0]=()=>{droneArt.portrait();return droneArt.image;};

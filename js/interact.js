@@ -250,6 +250,9 @@ function rollLoot(table, zone, interior) {
   return rollRegularLoot(zone, 1 - emptyChance, interior?.type);
 }
 function rollRegularLoot(zone, lootChance, buildingType) {
+  if (REGIONS[regionOf(zone)].serralume && Math.random() < DRONE_BLUEPRINT_DROP_CHANCE) {
+    return [{type:"mat", id:"blueprint_drone_combate", amt:1}];
+  }
   const table = "comum", t = REGULAR_LOOT, sc = 1 + player.fx.scavenger / 100, vip = vipActive() ? 1.6 : 1, pool = [];
   for (const k of ["cash", "food", "water", "med", "ammo", "anti"]) if (t[k]) pool.push([k, t[k][0] * (k === "cash" ? 1 : sc) * vip]);
   pool.push(["mat", t.mat * sc * miscLootMult()]);

@@ -204,7 +204,9 @@ const OLD_IDS = ["pistola", "ak47", "deagle", "katana", "uzi", "escopeta", "snip
 // ---------- Materiais e receitas ----------
 const FIELD_HAMMER_ID = "martelo_campo";
 const BRASA_BLUEPRINT = "blueprint_brasa_fantasma";
+const DRONE_BLUEPRINT_DROP_CHANCE = 0.012;
 const MATS = {
+  blueprint_drone_combate: { name: "Blueprint Drone de Combate", price: 0, chance: 0, rar: 4, blueprint: true, short: "DRONE DE COMBATE" },
   blueprint_destiny_dupla: { name: "Blueprint Destiny Dupla", price: 0, credits: 990, chance: 0, rar: 4, blueprint: true, short: "DESTINY DUPLA" },
   blueprint_rose_dupla: { name: "Blueprint Rose Dupla", price: 0, chance: 0.001, rar: 4, blueprint: true, short: "ROSE DUPLA" },
   blueprint_vulcao_gemeo: {name:"Blueprint Minigun Vulcão Gêmeo",price:0,chance:0.0006,rar:4,blueprint:true,short:"VULCÃO GÊMEO"},
