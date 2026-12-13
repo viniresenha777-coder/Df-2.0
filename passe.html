@@ -12,6 +12,7 @@
 (() => {
   const sdk = window.supabase;
   if (!sdk?.createClient || location.hostname !== 'fronteiramorta.pages.dev') return;
+  if (new URLSearchParams(location.search).get('fm_verificar') !== '1') return;
   const sitekey = '0x4AAAAAAGs6ivZ35AXoKVTj';
   let loading, active = false;
   const load = () => {
