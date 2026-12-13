@@ -2,8 +2,6 @@
 (() => {
   const sdk = window.supabase;
   if (!sdk?.createClient || location.hostname !== 'fronteiramorta.pages.dev') return;
-  // Ativação controlada enquanto o servidor ainda não exige CAPTCHA.
-  if (new URLSearchParams(location.search).get('fm_verificar') !== '1') return;
   const sitekey = '0x4AAAAAAGs6ivZ35AXoKVTj';
   let loading, active = false;
   const load = () => {
@@ -79,4 +77,24 @@
     return client;
   }});
   window.supabase = wrapped;
+  // Permite conferir a integração no navegador sem enviar credenciais.
+  if (new URLSearchParams(location.search).get('fm_verificar') === '1') {
+    const show = () => {
+      const test = document.createElement('button');
+      test.type='button';
+      test.style.cssText='position:fixed;bottom:8px;right:8px;z-index:2147483646;padding:12px;background:#16191d;color:white';
+      test.textContent='Testar verificação de segurança';
+      test.onclick=async()=>{
+        test.disabled=true;
+        try {
+          await verify('diagnostico');
+          test.textContent='Verificação concluída no navegador';
+        } catch(error) {test.textContent=error.message;}
+        finally {test.disabled=false;}
+      };
+      document.body.append(test);
+    };
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',show,{once:true});
+    else show();
+  }
 })();
