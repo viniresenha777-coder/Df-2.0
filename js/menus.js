@@ -1730,9 +1730,34 @@ function drawBank() {
     fade(0, ay + ah, 0, ay + ah - 40, ax, ay + ah - 40, aw, 40); fade(0, ay, 0, ay + 24, ax, ay, aw, 24);
   }
   // fala do dono do banco
-  txtWrap("Um homem enorme, de braços cruzados atrás de um balcão blindado, te encara antes de falar: — Tenho seis homens " +
-    "armados vigiando este lugar dia e noite. O seu dinheiro está seguro aqui, mesmo que você não volte da rua. " +
-    "Só não me peça juros: isso acabou junto com o resto do mundo.", 210, 246, 14, "#e8e2cc", 540, 19, 5);
+  const credito = window.fmBancoCredito;
+  if (credito?.faixa) {
+    const faixa = credito.faixa();
+    txt(faixa.titulo, W / 2, 246, 17, "#edd49a", "center", true);
+    txt(faixa.sub, W / 2, 268, 13, "#ddd5c0", "center");
+    btn(W / 2 - 146, 282, 292, 38, faixa.botao, () => {
+      game.input = null;
+      credito.abrir(async (acao, valor, prazo, contrato, op, taxa) => {
+        if (game.marketBusy || game.updateSaving || game.menu !== "bank") throw Error("Volte ao banco e tente novamente.");
+        const gravar = checkpoint("Banco · empréstimo");
+        game.marketBusy = true;
+        try {
+          if (!await gravar) throw Error("A gravação ainda não foi confirmada. Tente novamente.");
+          return await fmCloud.loanAction({acao, valor, prazo, contrato, op, taxa}, (db, dm) => {
+            save.bank += db;
+            game.money = Math.max(0, game.money + dm);
+            if (save.run?.g) save.run.g.money = game.money;
+          });
+        } finally {
+          game.marketBusy = false;
+        }
+      });
+    }, true, false);
+  } else {
+    txtWrap("Um homem enorme, de braços cruzados atrás de um balcão blindado, te encara antes de falar: — Tenho seis homens " +
+      "armados vigiando este lugar dia e noite. O seu dinheiro está seguro aqui, mesmo que você não volte da rua. " +
+      "Só não me peça juros: isso acabou junto com o resto do mundo.", 210, 246, 14, "#e8e2cc", 540, 19, 5);
+  }
   // os dois saldos, cada um com o seu campo de valor
   const inp = game.input, cols = [
     { x: W / 2 - 150, label: "Na mochila", val: game.money, mode: "deposit", act: "depositar", all: "depositar tudo",
