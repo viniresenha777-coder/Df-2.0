@@ -1,0 +1,8 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Verificação de acesso · Fronteira Morta</title>
+<style>body{margin:10vh auto;padding:20px;max-width:540px;background:#111719;color:#faf5ea;font:17px/1.5 system-ui}h1{font-size:26px}a{color:#ffcd81}p{border-left:3px solid #dc9755;padding-left:14px}button{font:inherit;border:1px solid #dc9755;border-radius:6px}</style>
+<h1>Verificação de acesso</h1><p id="status" role="status">Carregando os componentes de acesso…</p>
+Sem login ou alteração na conta. Este teste verifica apenas o navegador.<br><br><a href="/">Voltar ao jogo</a>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>const originalSDK=window.supabase;</script>
+<script src="/js/fm-turnstile.js?v=bf877b5"></script>
+<script>document.querySelector('#status').textContent=!originalSDK?.createClient?'Serviço de autenticação indisponível.':window.supabase===originalSDK?'Integração indisponível neste endereço.':'Integração carregada. Use o botão de teste para verificar a conexão com a Cloudflare.';</script></html>
