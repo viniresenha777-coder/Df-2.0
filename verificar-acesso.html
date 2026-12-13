@@ -4,19 +4,8 @@
 Sem login ou alteração na conta. Este teste verifica apenas o navegador.<br><br><a href="/">Voltar ao jogo</a>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const originalSDK=window.supabase;
-const reportAccess=s=>document.getElementById('status').textContent=s;
-let loadedAccess=false;
-window.addEventListener('error',e=>{if(e.message)reportAccess('Erro no navegador: '+e.message.slice(0,95))},{once:true});
-</script>
-<script src="/js/fm-turnstile.js?v=bf877b5" onload="loadedAccess=true" onerror="reportAccess('Falha ao carregar o arquivo da verificação.')"></script>
-<script>
-if(!originalSDK?.createClient)reportAccess('Serviço de autenticação indisponível.');
-else if(window.supabase!==originalSDK)reportAccess('Integração carregada. Clique no botão de teste.');
-else {
- const prefix=loadedAccess?'Arquivo externo não iniciou. ':'Arquivo externo não carregou. ';
- reportAccess(prefix+'Conferindo a integração local…');
- // Protege somente operações de autenticação interativas. A validação é do Supabase Auth.
+const beforeFM=window.supabase;
+// Protege somente operações de autenticação interativas. A validação é do Supabase Auth.
 (() => {
   const sdk = window.supabase;
   if (!sdk?.createClient || location.hostname !== 'fronteiramorta.pages.dev') return;
@@ -117,6 +106,4 @@ else {
   }
 })();
 
- reportAccess(prefix+(window.supabase!==originalSDK?'Teste local disponível.':'Verifique o endereço '+location.hostname));
-}
-</script></html>
+document.querySelector('#status').textContent=window.supabase!==beforeFM?'Integração carregada. Use o botão de teste para verificar o navegador.':'Integração indisponível.';</script></html>
