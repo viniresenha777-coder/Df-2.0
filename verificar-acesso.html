@@ -31,7 +31,9 @@ const beforeFM=window.supabase;
       box.setAttribute('aria-label','Verificação de segurança');
       box.style.cssText = 'position:fixed;inset:0;margin:auto;max-width:94vw;padding:16px;border:1px solid #766447;border-radius:10px;background:#17191b;color:#fff;font:16px system-ui;z-index:2147483647';
       const title = document.createElement('p');
-      title.textContent = 'Verificação de segurança';
+      title.textContent = 'Aguardando a Cloudflare…';
+      title.setAttribute('role','status');
+      title.style.cssText='max-width:300px;line-height:1.45;white-space:normal';
       const host = document.createElement('div');
       host.style.minHeight = '68px';
       const cancel = document.createElement('button');
@@ -45,13 +47,17 @@ const beforeFM=window.supabase;
         if (done) return;
         done = true;
         clearTimeout(timer);
+        clearTimeout(slow);
         try { if (id != null) window.turnstile.remove(id); } catch {}
         box.remove();
         active = false;
         if (token) resolve(token);
         else reject(new Error(message || 'Verificação indisponível. Confira a conexão e tente novamente.'));
       }
-      const timer = setTimeout(() => { if (!window.turnstile) loading = null; finish(); }, 90000);
+      const slow = setTimeout(() => {
+        title.textContent = 'Ainda verificando. Se aparecer uma caixa de confirmação, marque-a. Você também pode cancelar e tentar de novo.';
+      }, 12000);
+      const timer = setTimeout(() => { if (!window.turnstile) loading = null; finish(null,'O tempo de verificação terminou. Tente novamente.'); }, 90000);
       cancel.onclick = box.oncancel = () => finish(null, 'Verificação cancelada.');
       try {
         if (box.showModal) box.showModal(); else box.open = true;
@@ -93,10 +99,22 @@ const beforeFM=window.supabase;
       test.textContent='Testar verificação de segurança';
       test.onclick=async()=>{
         test.disabled=true;
+        const status=document.querySelector('body > p#status');
+        const report=(message,ok)=>{
+          if(status){
+            status.textContent=message;
+            status.style.cssText='font-size:20px;font-weight:bold;padding:14px;border-left:4px solid currentColor;color:'+(ok?'#8ce9ae':'#ffcd81');
+          }
+        };
+        report('Aguardando a verificação…',false);
         try {
           await verify('diagnostico');
+          report('✓ Verificação concluída no navegador. Você pode fechar esta página.',true);
           test.textContent='Verificação concluída no navegador';
-        } catch(error) {test.textContent=error.message;}
+        } catch(error) {
+          report(error.message,false);
+          test.textContent='Tentar novamente';
+        }
         finally {test.disabled=false;}
       };
       document.body.append(test);
