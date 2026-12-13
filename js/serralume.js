@@ -2386,7 +2386,7 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
   ];
   const scrapPartsId="pecas_sucata";
   MATS[scrapPartsId]={name:"Peças de sucata",price:0};
-  const combatRecipe={blueprint_drone_combate:4,nucleo:120,sucata:450,peca_ignicao:10,[scrapPartsId]:100};
+  const combatRecipe={blueprint_drone_combate:4,nucleo:120,sucata:450,peca_ignicao:10,pecas:100};
   const combatCraftPrice=10000000;
   function craftCombatDrone(){
     if(!game.hub||game.menu!=="craft"||game.ctab!==3||previewDroneOwned[2]||game.updateSaving||game.marketBusy)return;
