@@ -200,6 +200,10 @@ const fmSocial = (() => {
         myself() !== userId || !connected) return;
     const topic = topicFor(state);
     if (topic !== moveTopic) return;
+    if (![...peers.values()].some(sameLocation)) {
+      lastMoveKey = "";
+      return;
+    }
     const now = Date.now();
     const key = [state.x, state.y, state.angle.toFixed(2), state.moving, state.active, state.zombieHidden, state.location, state.inside, state.skin, clothingKey(state.clothing), state.w, state.ts, state.sr, state.g.join(","), state.fl].join(":");
     // Parado: nenhuma transmissão contínua; só um pulso periódico para novos vizinhos.
@@ -276,7 +280,16 @@ const fmSocial = (() => {
         location: p.location, moving: !!p.moving, inside: !!p.inside, active: p.active !== false, zombieHidden: p.zombieHidden === true, since: Number(p.since) || 0, sent: Number(p.sent) || 0
       });
     }
+    const newNeighbor = [...next.values()].some(peer => {
+      if (!sameLocation(peer)) return false;
+      const previous = peers.get(peer.uid);
+      return !previous || !sameLocation(previous);
+    });
     peers = next;
+    if (newNeighbor) {
+      lastMoveKey = "";
+      sendMovement(true);
+    }
   }
 
   // só aceita valores conhecidos (nada que venha da rede vira código ou caminho arbitrário)
