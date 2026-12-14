@@ -654,6 +654,7 @@ const CREDIT_SHOP_SECTIONS = [
   ["shotguns", "Escopetas"],
   ["machinegun", "Metralhadoras"],
   ["blueprints", "Blueprints"],
+  ["drones", "Robôs"],
 ];
 const CREDIT_SHOP_PAGE_SIZE = 5;
 function openCreditShop() {
@@ -674,6 +675,7 @@ function shopSections() {
 }
 function creditShopRows(section) {
   const currency = game.shop ? "money" : "credits";
+  if (section === "drones") return game.shop ? [] : game.previewDroneShopRows?.() || [];
   if (section === "supplies") {
     return game.shop ? [{ kind: "trindade", id: "trindade_eterna", title: "Trindade", price: TRINDADE_PRICE, currency }] : [];
   }
@@ -780,6 +782,9 @@ function creditShopConfirm() {
     return;
   }
   switch (row.kind) {
+    case "drone":
+      game.previewBuyDrone?.(row.id);
+      break;
     case "renameCharacter":
       buyCharacterRename(row.name);
       break;
@@ -888,6 +893,9 @@ function creditShopButton(x, y, w, h, title, action, active = false, disabled = 
 }
 function creditShopArt(row, x, y, scale) {
   switch (row.kind) {
+    case "drone":
+      game.previewDroneShopArt?.(row.id, x, y, 96 * scale);
+      break;
     case "mat":
     case "trindade":
       drawMatIcon(row.id, x, y, scale);
@@ -1034,6 +1042,8 @@ function creditShopDescription(row) {
   if (row.kind === "mat" && row.id === "blueprint_destiny_dupla") return "Lendário · Disponível na Loja de Créditos. Negociável no Mercado Negro.";
   if (row.kind === "mat" && MATS[row.id]?.blueprint) return "Lendário · Consumido na Oficina. Drop comum a partir da região vermelha. Negociável no Mercado Negro.";
   switch (row.kind) {
+    case "drone":
+      return row.description;
     case "trindade":
       return "+35% de dano, velocidade de corrida e proteção proporcional aos atributos. Dura 100 anos após o uso.";
     case "implant": {

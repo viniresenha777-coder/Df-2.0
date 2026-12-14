@@ -88,6 +88,7 @@ function loadSave() {
     const s = JSON.parse(storeGet());
     if (!s) return;
     save.equipmentPages = window.fmEquipmentPages?.normalize(s.equipmentPages);
+    if (s.companionRobots && typeof s.companionRobots === "object") save.companionRobots = s.companionRobots;
     if (s.combatDrone && typeof s.combatDrone === "object" && s.combatDrone.owned === true) save.combatDrone = s.combatDrone;
     if (canUseMarcosMinigun() && s.marcosDroneTrial && typeof s.marcosDroneTrial==="object") save.marcosDroneTrial=s.marcosDroneTrial;
     save.pendingRewardMaterials = Object.fromEntries(Object.entries(s.pendingRewardMaterials || {}).filter(([id, qty]) =>
