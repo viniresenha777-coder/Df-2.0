@@ -1163,8 +1163,10 @@ function installSerralumeConvoy(campaignProgress) {
   function positionMissionHud() {
     const box = document.getElementById("game").getBoundingClientRect();
     const scale = box.width / UI_W;
-    hud.style.left = (box.left + 523 * scale) + "px";
-    hud.style.top = (box.top + 8 * box.height / UI_H) + "px";
+    const inHub = game.hub && !game.over;
+    hud.style.width = inHub ? "606px" : "206px";
+    hud.style.left = (box.left + (inHub ? 311 : 523) * scale) + "px";
+    hud.style.top = (box.top + (inHub ? 552 : 8) * box.height / UI_H) + "px";
     hud.style.transform = "scale(" + scale + ")";
   }
   new ResizeObserver(() => {
@@ -1485,6 +1487,23 @@ const robotImplantFx=index=>{
 };
 const robotStatMultiplier=bonus=>Math.max(0,1+(Number(bonus)||0)/100);
 const robotDamageMultiplier=index=>robotStatMultiplier(robotImplantFx(index).firepower);
+const busterMasteryTiers = [
+  {items:0, seconds:50, share:0},
+  {items:250, seconds:45, share:25},
+  {items:750, seconds:40, share:50},
+  {items:1500, seconds:35, share:70}
+];
+const storedBusterDeliveries = storedDronePreview.robots?.[1]?.deliveries;
+let busterDeliveries = Number.isSafeInteger(storedBusterDeliveries) ? Math.max(0, storedBusterDeliveries) : 0;
+const busterMastery = () => busterMasteryTiers.findLast(tier => busterDeliveries >= tier.items);
+window.fmBusterSharedBonus = () => {
+  if (!isWorkshopDroneActive(1)) return {};
+  const fraction = busterMastery().share / 100;
+  if (!fraction) return {};
+  return Object.fromEntries(Object.entries(robotImplantFx(1))
+    .filter(([key, value]) => STAT_KEYS.includes(key) && Number.isFinite(value) && value > 0)
+    .map(([key, value]) => [key, value * fraction]));
+};
 const robotImplantDef=index=>{
   const item=droneImplantSlots[index];
   return item?.legacy?{name:["Módulo do bípedo","Módulo do Buster","Módulo de combate"][index],art:["t2_violence","t2_salvage","t2_violence"].map(id=>IMP[id].art)[index]}:IMP[item?.id];
@@ -1693,6 +1712,7 @@ function installBipedCompanionPreview() {
     const index=Number(implantChoice.value), item=player.bag[index];
     if(!IMP[item?.id])return;
     droneImplantSlots[equipmentDrone]=player.bag.splice(index,1)[0];
+    recalcImplants();
     saveDronePreview();
     checkpoint("equipar implante no robô");
     refreshCargo();
@@ -1703,6 +1723,7 @@ function installBipedCompanionPreview() {
     if(!item||(!item.legacy&&player.bag.length>=BAG_MAX))return;
     if(!item.legacy)player.bag.push(item);
     droneImplantSlots[equipmentDrone]=null;
+    recalcImplants();
     saveDronePreview();
     checkpoint("retirar implante do robô");
     refreshCargo();
@@ -1896,7 +1917,7 @@ installBipedCompanionPreview();
 
 if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
   const dockOffset=32, dockDistance=35, capacity=10, cargo=[], searched=new WeakMap();
-  const maxFuel=600000, searchInterval=50000;
+  const maxFuel=600000;
   const fuelItem="combustível", fuelPerCan=maxFuel/10;
   const weights=[["food",1900],["water",1400],["med",1200],["ammo",1600],["mat",1425],["vest",500],["1",900],["2",400],["3",230],["4",400],["implant",25],["blueprint",20]];
   const colors=["#eee6cf","#81dc83","#79baff","#d391ff","#ffcf61"];
@@ -1908,7 +1929,7 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
     if(Number.isFinite(savedBuster.fuel))fuel=clamp(savedBuster.fuel,0,maxFuel);
     if(Array.isArray(savedBuster.cargo))cargo.push(...savedBuster.cargo.slice(0,capacity));
   }
-  dronePreviewState[1]=()=>({fuel,cargo});
+  dronePreviewState[1]=()=>({fuel,cargo,deliveries:busterDeliveries});
   dronePreviewStatus[1]=()=>{
     const percentage=Math.floor(100*fuel/maxFuel);
     const warning=cargo.length===capacity?"Inventário cheio":!fuel?"Sem combustível":percentage<=15?"Combustível baixo":"";
@@ -2048,9 +2069,17 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
         button.textContent=nameOf(item);button.style.color=colorOf(item);
         button.addEventListener("click",()=>{
           if(!near())return;
-          if(collect(item))cargo.splice(i,1);
-          else announce("Abra espaço na mochila do Roger.");
-          saveDronePreview();
+          if(collect(item)) {
+            cargo.splice(i,1);
+            const previousTier = busterMastery();
+            busterDeliveries++;
+            if (busterMastery() !== previousTier) recalcImplants();
+            saveDronePreview();
+            checkpoint("entrega de saque do Buster");
+          } else {
+            announce("Abra espaço na mochila do Roger.");
+            saveDronePreview();
+          }
           refresh();
         });
         button.addEventListener("dragstart",event=>{drag=item;event.dataTransfer.setData("text/plain",nameOf(item));});
@@ -2112,7 +2141,7 @@ if (droneWorkshopMode||new URLSearchParams(location.search).has("buster")) {
       searchTime+=dt;
       if(target?.opened)target=null;
       target??=world.lootList.find(spot=>spot.table&&["comum","car","trash"].includes(spot.table)&&!spot.opened&&spot.searchable!==false&&!searched.has(spot)&&Math.hypot(spot.x-outsideRoger.x,spot.y-outsideRoger.y)>100);
-      if(target&&flyTo(target.x,target.y,dt)&&searchTime>=searchInterval/Math.max(.1,robotStatMultiplier(robotImplantFx(1).searchSpeed))){
+      if(target&&flyTo(target.x,target.y,dt)&&searchTime>=busterMastery().seconds*1000/Math.max(.1,robotStatMultiplier(robotImplantFx(1).searchSpeed))){
         target.opened=true;
         target.openedAt=game.time;
         searched.set(target,target.openedAt);target=null;searchTime=0;
@@ -2443,12 +2472,49 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
     };
 
   }
+  const busterHelp = document.createElement("dialog");
+  busterHelp.setAttribute("aria-labelledby", "buster-help-title");
+  busterHelp.style.cssText = "max-width:min(520px,90vw);max-height:85vh;overflow:auto;padding:24px;border:1px solid #b58a52;border-radius:10px;background:#1b2119;color:#f6e6cb;font:15px/1.5 system-ui";
+  busterHelp.innerHTML = `
+    <h2 id="buster-help-title">Buster</h2>
+    <p>Drone de saque sem armamento. Vasculha pontos externos por conta própria e carrega até 10 itens.</p>
+    <ul>
+      <li>Use <kbd>4</kbd> para mandar buscar ou chamar de volta. Use <kbd>V</kbd> para abrir o inventário quando ele estiver perto.</li>
+      <li>O tanque cheio dura até 10 minutos de busca. Cada unidade de combustível repõe 10%.</li>
+      <li>Sem implante, cada tentativa leva pelo menos 50 segundos, contando o voo até o local. Uma tentativa pode terminar sem item.</li>
+    </ul>
+    <h3>Maestria</h3>
+    <p data-buster-mastery></p>
+    <ul>
+      <li>250 achados entregues · tentativa em 45 s · compartilha 25% do bônus do implante.</li>
+      <li>750 achados entregues · tentativa em 40 s · o jogador recebe <strong>50% do bônus do implante equipado no Buster</strong>.</li>
+      <li>1.500 achados entregues · tentativa em 35 s · compartilha 70% do bônus.</li>
+    </ul>
+    <p>A busca mais rápida vale para o Buster. O jogador recebe a fração do implante atual enquanto o Buster estiver equipado. Ao trocar o implante, o novo bônus substitui o anterior.</p>
+    <form method="dialog"><button type="submit" autofocus>Fechar</button></form>`;
+  busterHelp.addEventListener("keydown", event => event.stopPropagation());
+  document.body.append(busterHelp);
+
   game.previewDroneWorkshopDraw=()=>{
     names.forEach((name,index)=>{
       const y=130+index*114;
       rowBox(40,y,293,103,index===selected);
       regClick(40,y,293,103,()=>{selected=index;});
       portrait(index,43,y+3,96);
+      if(index===1) {
+        ctx.fillStyle="#a72b30";
+        rr(294,y+10,26,26,13);ctx.fill();
+        txt("?",307,y+29,17,"#fff0e8","center",true);
+        regClick(294,y+10,26,26,()=>{
+          if (busterHelp.open) return;
+          const tier = busterMastery();
+          const next = busterMasteryTiers.find(entry => entry.items > busterDeliveries);
+          busterHelp.querySelector("[data-buster-mastery]").textContent =
+            format(busterDeliveries) + " achados entregues · " + tier.share + "% do bônus do implante" +
+            (next ? " · Próximo marco em " + format(next.items) + " achados." : " · Maestria máxima.");
+          busterHelp.showModal();
+        });
+      }
       const equipped=index===workshopEquippedDrone;
       txt(name,144,y+36,17,index===selected?"#ffd96a":"#e5e0c8","left",false,175);
       if(equipped)txt("Equipado",144,y+58,13,"#8fd796","left",false,175);
@@ -2522,7 +2588,9 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
       }
       if(game.marketBusy||game.updateSaving)return;
       workshopEquippedDrone=selected;
+      recalcImplants();
       saveDronePreview();
+      checkpoint("equipar robô");
     },true,selected===workshopEquippedDrone||!ownsSelected&&selected===2&&(!hasMats(combatRecipe)||game.money<combatCraftPrice));
     btn(718,461,178,36,"Acessórios",()=>game.previewDroneEquipment(selected),true,!ownsSelected);
   };
@@ -2563,6 +2631,7 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
   }
   notifyCompanionWarning();
   setInterval(notifyCompanionWarning,300);
+  recalcImplants();
   setInterval(saveDronePreview,5000);
   window.addEventListener("pagehide",saveDronePreview);
 }

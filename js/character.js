@@ -204,6 +204,10 @@ function recalcImplants() {
       safe[key] += bonus;
     }
   }
+  for (const [key, bonus] of Object.entries(window.fmBusterSharedBonus?.() || {})) {
+    all[key] = (all[key] || 0) + bonus;
+    safe[key] = (safe[key] || 0) + bonus;
+  }
   const mask = typeof clothingGet === "function" ? clothingGet("mask") : null;
   all.lootSpots += mask?.lootSpots || 0;
   safe.lootSpots += mask?.lootSpots || 0;
