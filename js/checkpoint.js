@@ -313,7 +313,7 @@ if (typeof BroadcastChannel === "function") {
           ? { p_passe: passe, p_preco: preco, p_moeda: moeda }
           : tipo === "giro" ? { p_temporada: temporada, p_operacao: operacao }
           : { p_temporada: temporada, p_passe: passe, p_etapa: etapa,
-              p_calibre: etapa === 8 ? "mochila_por_exemplar"
+              p_calibre: etapa === 8 || etapa === 18 ? "mochila_por_exemplar"
                 : temporada === 1 && passe === "black" && etapa === 5 ? "colete_corrupted" : calibre }),
       }, (progresso, compra) => {
         save.credits = progresso.credits;
@@ -323,6 +323,9 @@ if (typeof BroadcastChannel === "function") {
           if (anterior !== game.money) logMoney("Passe de Sobrevivência", "Compra", game.money - anterior);
           return;
         }
+        game.money = progresso.run.g.money;
+        save.companionRobots = progresso.companionRobots;
+        game.syncPassRobots?.(progresso.companionRobots);
         const { reserve, pack, med, bag } = progresso.run.p;
         Object.assign(player, { reserve, pack, med, bag });
         save.run = progresso.run;
@@ -339,3 +342,4 @@ if (typeof BroadcastChannel === "function") {
     }
   });
 }
+

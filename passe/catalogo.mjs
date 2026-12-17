@@ -246,7 +246,7 @@ function ligarRecompensas(catalog, checkout) {
   function estado(id, index) {
     if (registro(id, index)?.entregue) return 'resgatado';
     if (!dadosServidor()?.ativa) return 'bloqueado';
-    if (!progresso?.passes?.[id]?.adquirido || progresso.abates < catalog.metas[index]) return 'bloqueado';
+    if (!progresso?.passes?.[id]?.adquirido || (index < 10 ? progresso.abates : (progresso.abates_expansao ?? 0)) < catalog.metas[index]) return 'bloqueado';
     return 'disponível';
   }
 
@@ -274,6 +274,7 @@ function ligarRecompensas(catalog, checkout) {
   }
 
   const falta = resposta => ({
+    escolha_robo: 'Abra a recompensa individual para escolher um robô.',
     inventario_cheio: 'Libere espaço na mochila, salve a partida e tente novamente.',
     save_desatualizado: 'O save mudou durante a consulta. Salve no jogo e tente novamente.',
     inventario_indisponivel: 'Salve a partida antes de tentar novamente.',
@@ -308,7 +309,7 @@ function ligarRecompensas(catalog, checkout) {
     if (situacao === 'resgatado') return '<p>Recompensa resgatada.</p>';
     if (situacao !== 'disponível') return '';
     return `<form id="resgate-etapa">
-      ${reward.tipo === 'municao' ? seletorCalibre('calibre', 'Calibre', registro(passe, index)?.calibre) : ''}
+      ${reward.tipo === 'municao' ? seletorCalibre('calibre', 'Calibre', reward.calibre ?? registro(passe, index)?.calibre) : ''}
       <p>Mantenha o jogo aberto na mesma conta para receber a recompensa.</p>
       <button type="submit">${progresso.sessaoPasse ? 'Resgatar recompensa' : 'Entrar para resgatar'}</button>
       <p role="status"></p>
@@ -334,6 +335,21 @@ function ligarRecompensas(catalog, checkout) {
       const calibre = new FormData(form).get('calibre');
       void operacao(form, async (sessao, status) => {
         const resposta = await checkout.resgatar({ ...sessao, passe, etapa: index + 1, calibre });
+        if (resposta.motivo === 'escolha_robo') {
+          form.querySelector('[data-robo]')?.remove();
+          const label = document.createElement('label');
+          label.dataset.robo = '';
+          label.textContent = 'Escolha um robô ';
+          const select = document.createElement('select');
+          select.name = 'calibre';
+          const nomes = ['Robô bípedo', 'Buster', 'Drone de Combate'];
+          for (const id of resposta.opcoes) select.add(new Option(nomes[id], 'robo:' + id));
+          label.append(select);
+          form.insertBefore(label, submit);
+          select.focus();
+          status.textContent = 'Selecione um robô e confirme.';
+          return;
+        }
         status.textContent = resposta.status === 'entregue'
           ? resposta.ja_entregue ? 'Recompensa já resgatada.' : 'Recompensa confirmada.'
           : falta(resposta);
@@ -352,7 +368,7 @@ function ligarRecompensas(catalog, checkout) {
     show('Resgatar tudo', `<form id="coleta-passe">
       <p>${premios.length} recompensas disponíveis. Mantenha o jogo aberto.</p>
       ${premios.filter(({ reward }) => reward.tipo === 'municao').map(({ track, reward, index }) =>
-        seletorCalibre(track.id, `${track.nome} · ${br(reward.qtd)} munições`, registro(track.id, index)?.calibre)).join('')}
+        seletorCalibre(track.id + ":" + index, `${track.nome} · ${br(reward.qtd)} munições`, reward.calibre ?? registro(track.id, index)?.calibre)).join('')}
       <button type="submit">Confirmar resgate</button><p role="status"></p>
     </form>`);
     const form = $('#coleta-passe');
@@ -366,7 +382,7 @@ function ligarRecompensas(catalog, checkout) {
           status.textContent = `Confirmando recompensas… ${confirmadas + pendentes}/${premios.length}`;
           const resposta = await checkout.resgatar({
             ...sessao, passe: track.id, etapa: index + 1,
-            calibre: reward.tipo === 'municao' ? campos.get(track.id) : null,
+            calibre: reward.tipo === 'municao' ? campos.get(track.id + ":" + index) : null,
           });
           if (resposta.status === 'entregue') confirmadas++;
           else {
@@ -467,18 +483,35 @@ function render(catalog, recompensas) {
   });
 }
 
+
+
 try {
-  const response = await fetch(new URL('./catalogo.json?v=black-card-premium', import.meta.url));
+  const response = await fetch(new URL('./catalogo.json?v=expansao-1', import.meta.url));
   if (!response.ok) throw new Error('Catálogo indisponível');
   const catalog = await response.json();
   const checkout = criarCheckout();
-  ligarRanking(checkout);
   const recompensas = ligarRecompensas(catalog, checkout);
-  const atualizarAbates = ligarAbates(catalog, checkout, recompensas.atualizar);
+  let pagina = 0;
+  const atualizarPagina = () => {
+    const grade = $('#tabuleiro');
+    for (const linha of grade.children) {
+      [...linha.children].slice(1).forEach((celula, i) => celula.hidden = Math.floor(i / 10) !== pagina);
+    }
+    $('#etapas-faixa').textContent = pagina ? 'Etapas 11–20' : 'Etapas 1–10';
+    $('#etapas-anteriores').disabled = pagina === 0;
+    $('#etapas-proximas').disabled = pagina === 1;
+    grade.closest('.scroller').scrollLeft = 0;
+  };
   render(catalog, recompensas);
+  $('#etapas-anteriores').onclick = () => { pagina = 0; atualizarPagina(); $('#etapas-proximas').focus(); };
+  $('#etapas-proximas').onclick = () => { pagina = 1; atualizarPagina(); $('#etapas-anteriores').focus(); };
+  atualizarPagina();
+  ligarRanking(checkout);
+  const atualizarAbates = ligarAbates(catalog, checkout, recompensas.atualizar);
   recompensas.ligarAcoes(atualizarAbates);
   ligarTooltips(catalog);
   void ligarCompras(catalog, checkout, atualizarAbates);
 } catch {
   $('#status').textContent = 'Não foi possível carregar o Passe. Atualize a página para tentar novamente.';
 }
+

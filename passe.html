@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#151513">
   <title>Passe de Sobrevivência · Fronteira Morta</title>
-  <link rel="stylesheet" href="css/passe.css?v=black-card-premium">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script>
+  <style>.scroller [hidden]{display:none!important}#etapas-anteriores,#etapas-proximas{min-width:2.4rem;color:#ffe0a2}#etapas-anteriores:disabled,#etapas-proximas:disabled{opacity:.45}</style><link rel="stylesheet" href="css/passe.css?v=black-card-premium">
+  
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script>
 // Protege somente operações de autenticação interativas. A validação é do Supabase Auth.
 (() => {
   const sdk = window.supabase;
@@ -130,7 +130,7 @@
 })();
 
 </script>
-  <script type="module" src="passe/catalogo.mjs?v=black-card-premium"></script>
+  <script type="module" src="passe/catalogo.mjs?v=expansao-passe-20"></script>
   <script>
 /* Fronteira Morta: bloqueio de conveniência da interface do navegador.
  * Não constitui segurança de dados nem substitui validações no servidor. */
@@ -177,7 +177,7 @@
       </div>
       <section class="actions" aria-label="Ações e saldos">
         <p class="balance" id="saldo">Clique numa recompensa para ver os detalhes.</p>
-        <div class="buttons"><button id="roleta" disabled>Roleta de Blueprints</button><button class="primary" id="resgatar-tudo" disabled>Resgatar tudo</button></div>
+        <div class="buttons"><nav aria-label="Etapas do Passe" style="display:flex;justify-content:flex-end;align-items:center;gap:.6rem;margin:0;position:relative;z-index:2"><button id="etapas-anteriores" aria-label="Etapas anteriores" disabled>‹</button><strong id="etapas-faixa" aria-live="polite">Etapas 1–10</strong><button id="etapas-proximas" aria-label="Próximas etapas">›</button></nav><button id="roleta" disabled>Roleta de Blueprints</button><button class="primary" id="resgatar-tudo" disabled>Resgatar tudo</button></div>
       </section>
         <div class="scroller" tabindex="0" aria-label="Recompensas por etapa">
           <section class="board" id="tabuleiro" aria-label="Recompensas dos três passes"></section>
@@ -195,3 +195,4 @@
   <dialog id="janela" aria-labelledby="janela-titulo"><div class="dialog-head"><h2 id="janela-titulo"></h2><form method="dialog"><button aria-label="Fechar">×</button></form></div><div id="janela-conteudo"></div></dialog>
 </body>
 </html>
+
