@@ -128,5 +128,10 @@
   "title": "Maestria do Buster",
   "text": "Retire os itens encontrados pelo Buster para avançar na maestria. Aos 250, 750 e 1.500 achados, ele busca mais rápido e compartilha 25%, 50% e 70% do bônus do implante equipado. Confira o progresso no ponto de interrogação da Oficina.",
   "publishedAt": "2026-12-17T03:23:36Z"
+},
+{
+  "title": "Robô bípedo mais resistente",
+  "text": "O Bípedo agora tem 1.500 de vida base, ganha 90 de vida por faixa de dificuldade e tem 40% de armadura. Uma breve proteção entre mordidas ajuda quando ele está cercado.",
+  "publishedAt": "2026-12-17T03:29:36Z"
 }
 ]

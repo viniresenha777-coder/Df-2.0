@@ -1520,8 +1520,10 @@ function isWorkshopDroneActive(index){return previewDroneOwned[index]&&workshopE
 function installBipedCompanionPreview() {
   
   const repairDemo=false;
-  let art=null, drone=null, maxHp=1000, hp=repairDemo?0:1000;
-  const armor=25, repairScrap=25, bites=new WeakMap(), patrolRadius=125;
+  let art=null, drone=null, maxHp=1500, hp=repairDemo?0:1500;
+  const armor=40, repairScrap=25, bites=new WeakMap(), patrolRadius=125;
+  const biteProtectionMs=250;
+  let lastBiteAt=-Infinity;
   const maxBattery=3600000, energyItem="Célula de Energia";
   const baseCargoSlots=15, cargo=[];
   const slotPrices=[50,500,950,1450,2050];
@@ -1531,7 +1533,7 @@ function installBipedCompanionPreview() {
   let battery=Number.isFinite(savedBiped?.battery)?clamp(savedBiped.battery,0,maxBattery):maxBattery;
   let cargoBag=fmBackpacks.find(bag=>bag.id===savedBiped?.bag)||null;
   if(savedBiped){
-    hp=Number.isFinite(savedBiped.hp)?clamp(savedBiped.hp,0,maxHp):hp;
+    hp=Number.isFinite(savedBiped.hp)?clamp(savedBiped.hp,0,1000)/1000*maxHp:hp;
     if(Array.isArray(savedBiped.cargo))cargo.push(...savedBiped.cargo.slice(0,permanentSlots()+(cargoBag?.slots||0)));
   }
   dronePreviewState[0]=()=>({battery,hp:hp/maxHp*1000,bag:cargoBag?.id,cargo,slotUpgrades});
@@ -1755,7 +1757,7 @@ function installBipedCompanionPreview() {
   },true);
   function syncDroneStats(){
     const tier=world.cell?.tier ?? 0;
-    const next=1000+tier*60;
+    const next=1500+tier*90;
     if(next!==maxHp){hp=hp/maxHp*next;maxHp=next;}
   }
   const respawn=respawnPlayer;
@@ -1857,6 +1859,7 @@ function installBipedCompanionPreview() {
     const room=game.inside||null;
     if(drone&&drone.cell===world.cell&&drone.room===room)return;
     const point=room ? {x:player.x+25,y:player.y} : findSpace(player.x,player.y,56);
+    lastBiteAt=-Infinity;
     drone={...(point||{x:player.x+24,y:player.y}),cell:world.cell,room,body:player.angle,aim:player.angle,walk:0,blend:0,nextShot:0,flashUntil:0};
   }
   function takeZombieDamage(dt){
@@ -1865,7 +1868,9 @@ function installBipedCompanionPreview() {
       if(Math.hypot(z.x-drone.x,z.y-drone.y)>zReach(z)+8||!losClear(z.x,z.y,drone.x,drone.y))continue;
       const due=bites.get(z)??game.time+Math.max(280,dt);
       if(game.time<due){bites.set(z,due);continue;}
+      if(game.time-lastBiteAt<biteProtectionMs)continue;
       bites.set(z,game.time+Math.max(600,z.hitDelay||0));
+      lastBiteAt=game.time;
       hp=Math.max(0,hp-z.dmg*(1-armor/100));
       if(!hp){toast("Robô quebrado. Conserte na Oficina.");break;}
     }
