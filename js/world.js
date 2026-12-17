@@ -818,6 +818,10 @@ function randomInRow(r, minDist) { return randomInArea(minDist); }
 function bossAlive() { const c = world.cell; return !!c.boss; }
 // chega na área: zumbis aparecem; numa área de chefe, todos vêm atrás de você
 const ZOMBIE_MULT = 1.3;   // +30% de zumbis nas áreas comuns.
+function streetPopulationMultiplier(region, cell) {
+  // Setores de evento e postos seguros preservam a população original.
+  return ZOMBIE_MULT * ((region < 2 || region === 3) && cell.op == null && !cell.boss ? 2 : 1);
+}
 const SERRALUME_POPULATION_MULT = 1.7;
 const SERRALUME_SPAWN_DISTANCE = 420;
 function serralumeSafePoint(x, y, radius = 0) {
@@ -845,7 +849,7 @@ function activateArea(reentering = false) {
   } // saques voltam depois de 5 min
   const z = cell.zone, reg = regionOf(z), frac = clamp((game.time - cell.leftAt) / 90000, 0.25, 1);
   let n = Math.round(serralumeStreetPop(reg, base =>
-    Math.min(18, z === 0 ? 5 : 7 + (z % REGION_ROWS) * 1.2 + base * 1.1) * ZOMBIE_MULT *
+    Math.min(18, z === 0 ? 5 : 7 + (z % REGION_ROWS) * 1.2 + base * 1.1) * streetPopulationMultiplier(reg, cell) *
     REGIONS[base].spawn * frac * (isNight() ? 1.25 : 1)));
   n = serralumeBossPopulation(cell, n);
   if (cell.op != null) n = Math.round(n * 0.6);
@@ -940,7 +944,7 @@ function trickleSpawn() {
   const cell = world.cell, z = cell.zone, reg = regionOf(z), night = isNight(), calm = cell.cleared ? 0.7 : 1;
   const ordinaryCap = Math.round(serralumeStreetPop(reg, base =>
     Math.min(45, (12 + (z % REGION_ROWS) * 2 + base * 1.6) * REGIONS[base].spawn * (night ? 1.4 : 1)) *
-    ZOMBIE_MULT * calm * (cell.op != null ? 0.5 : 1)));
+    streetPopulationMultiplier(reg, cell) * calm * (cell.op != null ? 0.5 : 1)));
   const cap = serralumeBossPopulation(cell, ordinaryCap) + (cell.serralumeBossArena ? zombies.filter(z => BOSSES[z.bossId]?.model).length : 0);
   if (zombies.length >= cap) return;
   if (calm < 1 && Math.random() < 0.3) return;
@@ -1045,3 +1049,4 @@ function locationName(x, y) {
   const kinds = { res: "bairro residencial", com: "comércio", park: "praça", parking: "estacionamento", special: "centro", outpost: "posto seguro" };
   return `${c.code} · ${c.name} · ${b ? kinds[b.kind] : "rua"}`;
 }
+
