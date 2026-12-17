@@ -153,5 +153,10 @@
     "title": "Novo ciclo de hordas na Azul, Verde e Laranja",
     "text": "No mapa original, as hordas de 500 zumbis agora aparecem em setores da Azul, Verde e Laranja. São três rodadas de 10 minutos, com troca de setor a cada rodada, seguidas de 10 minutos de descanso. Os zumbis dessas hordas rendem 30% menos XP que os equivalentes da rua.",
     "publishedAt": "2026-12-17T14:19:50.309Z"
+  },
+  {
+    "title": "Hordas 24 horas na Azul, Verde e Laranja",
+    "text": "As hordas de 500 zumbis na Azul, Verde e Laranja agora ficam disponíveis o dia todo. Os setores mudam a cada 10 minutos.",
+    "publishedAt": "2026-12-17T16:29:24Z"
   }
 ]

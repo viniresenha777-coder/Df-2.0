@@ -58,10 +58,7 @@ let weekendHordeMap, weekendHordePools, weekendHordeCycle;
 function weekendHordeSchedule(now = bossNow()) {
   const local = new Date(now - 3 * 3600000);
   const hour = local.getUTCHours();
-  const localPreview = (location.hostname === "localhost" || location.hostname === "127.0.0.1") &&
-    new URLSearchParams(location.search).has("hordas");
   const start = DAILY_HORDE_START_HOURS.find(begin => hour >= begin && hour < begin + 2);
-  if (!localPreview && start == null) return null;
   const slot = Math.floor(now / WEEKEND_HORDE_MS);
   if (weekendHordeMap !== MAP) {
     weekendHordeMap = MAP;
@@ -73,10 +70,8 @@ function weekendHordeSchedule(now = bossNow()) {
   }
   if (weekendHordeCycle?.slot === slot) return weekendHordeCycle;
   const sectors = new Map();
-  const minutesIntoWindow = (hour - (start ?? hour)) * 60 + local.getUTCMinutes();
-  const originalResting = Math.floor(minutesIntoWindow / 10) % 4 === 3;
   for (const [region, pools] of weekendHordePools.entries()) {
-    if (region === 0 && originalResting) continue;
+    if (region === 1 && start == null) continue;
     for (let group = 0; group < WEEKEND_HORDE_SECTORS; group++) {
       const pool = pools[(slot + group) % pools.length];
       if (!pool.length) continue;
@@ -84,7 +79,7 @@ function weekendHordeSchedule(now = bossNow()) {
       sectors.set(pool[index], { group, count: WEEKEND_HORDE_SIZE });
     }
   }
-  weekendHordeCycle = { slot, sectors, originalResting, spawnAt: slot * WEEKEND_HORDE_MS + WEEKEND_HORDE_WARNING_MS, ends: (slot + 1) * WEEKEND_HORDE_MS };
+  weekendHordeCycle = { slot, sectors, spawnAt: slot * WEEKEND_HORDE_MS + WEEKEND_HORDE_WARNING_MS, ends: (slot + 1) * WEEKEND_HORDE_MS };
   return weekendHordeCycle;
 }
 function weekendHordeRoute() {
