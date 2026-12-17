@@ -52,14 +52,16 @@ function bossNow() { return typeof fmWorld !== "undefined" && fmWorld.nowMs ? fm
 const WEEKEND_HORDE_MS = 600000;
 const WEEKEND_HORDE_WARNING_MS = 20000;
 const WEEKEND_HORDE_SECTORS = 6, WEEKEND_HORDE_SIZE = 500;
-const WEEKEND_HORDE_TIERS = [4, 6, 7, 8];
+const WEEKEND_HORDE_TIERS = [0, 1, 3];
 const DAILY_HORDE_START_HOURS = [2, 8, 14, 21];
 let weekendHordeMap, weekendHordePools, weekendHordeCycle;
 function weekendHordeSchedule(now = bossNow()) {
-  const hour = new Date(now - 3 * 3600000).getUTCHours();
+  const local = new Date(now - 3 * 3600000);
+  const hour = local.getUTCHours();
   const localPreview = (location.hostname === "localhost" || location.hostname === "127.0.0.1") &&
     new URLSearchParams(location.search).has("hordas");
-  if (!localPreview && !DAILY_HORDE_START_HOURS.some(start => hour >= start && hour < start + 2)) return null;
+  const start = DAILY_HORDE_START_HOURS.find(begin => hour >= begin && hour < begin + 2);
+  if (!localPreview && start == null) return null;
   const slot = Math.floor(now / WEEKEND_HORDE_MS);
   if (weekendHordeMap !== MAP) {
     weekendHordeMap = MAP;
@@ -71,7 +73,10 @@ function weekendHordeSchedule(now = bossNow()) {
   }
   if (weekendHordeCycle?.slot === slot) return weekendHordeCycle;
   const sectors = new Map();
-  for (const pools of weekendHordePools) {
+  const minutesIntoWindow = (hour - (start ?? hour)) * 60 + local.getUTCMinutes();
+  const originalResting = Math.floor(minutesIntoWindow / 10) % 4 === 3;
+  for (const [region, pools] of weekendHordePools.entries()) {
+    if (region === 0 && originalResting) continue;
     for (let group = 0; group < WEEKEND_HORDE_SECTORS; group++) {
       const pool = pools[(slot + group) % pools.length];
       if (!pool.length) continue;
@@ -79,7 +84,7 @@ function weekendHordeSchedule(now = bossNow()) {
       sectors.set(pool[index], { group, count: WEEKEND_HORDE_SIZE });
     }
   }
-  weekendHordeCycle = { slot, sectors, spawnAt: slot * WEEKEND_HORDE_MS + WEEKEND_HORDE_WARNING_MS, ends: (slot + 1) * WEEKEND_HORDE_MS };
+  weekendHordeCycle = { slot, sectors, originalResting, spawnAt: slot * WEEKEND_HORDE_MS + WEEKEND_HORDE_WARNING_MS, ends: (slot + 1) * WEEKEND_HORDE_MS };
   return weekendHordeCycle;
 }
 function weekendHordeRoute() {

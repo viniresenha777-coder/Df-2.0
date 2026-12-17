@@ -148,5 +148,10 @@
     "title": "Slot de robô e gestão de membros do clã",
     "text": "Use o novo slot Robô no inventário para consultar a maestria e equipar seus robôs dentro da base. O Drone de Combate aparece nessa lista ao ser fabricado. Em Cargos e membros, o líder pode confirmar a expulsão de um membro do clã.",
     "publishedAt": "2026-12-17T14:07:29.914Z"
+  },
+  {
+    "title": "Novo ciclo de hordas na Azul, Verde e Laranja",
+    "text": "No mapa original, as hordas de 500 zumbis agora aparecem em setores da Azul, Verde e Laranja. São três rodadas de 10 minutos, com troca de setor a cada rodada, seguidas de 10 minutos de descanso. Os zumbis dessas hordas rendem 30% menos XP que os equivalentes da rua.",
+    "publishedAt": "2026-12-17T14:19:50.309Z"
   }
 ]

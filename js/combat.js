@@ -1137,7 +1137,9 @@ function recordScheduledBossFight(encounter, lifeId, fighters) {
 }
 function zombieXpTotal(z) {
   if (isBossXpTarget(z)) return BOSS_XP_BY_REGION[BOSSES[z.bossId]?.model ? REGIONS[regionOf(z.zone)].serralumeBaseRegion : regionOf(z.zone)] / (z.type === "alce_natal" ? 3 : z.capatazSlot ? CAPATAZ_KEYS.length : 1);
-  return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1) * (z.weekendHordeSlot == null ? 1 : 0.65);
+  const region = REGIONS[regionOf(z.zone)];
+  const hordeXp = z.weekendHordeSlot == null ? 1 : region.serralume ? 0.65 : 0.70;
+  return (8 + 1.5 * z.zone) * (ZTYPES[z.type]?.xp || 1) * hordeXp;
 }
 const BOSS_XP_KEYS = ["boss", ...REINDEER_KEYS, ...CAPATAZ_KEYS];
 function cleanBossXp(progress) {
@@ -1910,3 +1912,4 @@ function updateParts(dt, k) {
   game.parts = game.parts.filter((p) => p.life > 0);
   if (game.parts.length > 400) game.parts.splice(0, game.parts.length - 400);
 }
+
