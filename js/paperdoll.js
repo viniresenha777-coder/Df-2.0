@@ -949,6 +949,7 @@ function drawInventory() {
   equippedClothingSlot(674, 104, "pack");                     // mochila: clique abre a troca pelo Baú da Base
   regClick(674, 104, 58, 58, () => fmSetBagPicker(true));
   equippedClothingSlot(674, 186, "cape");
+  game.drawRobotEquipmentSlot?.(674, 268);
   for (let i = 0; i < SLOT_N; i++) {
     const x = 300 + i * 124, y = 370;
     slotBox(x, y, 112, 52, null, { area: "wslot", i, sel: i, type: "weapon", item: player.slots[i] || null });
@@ -1023,6 +1024,7 @@ function drawInventory() {
     ctx.globalAlpha = 0.85; invIcon(z, mouse.x - w / 2, mouse.y - h / 2, w, h); ctx.globalAlpha = 1;
   }
   fmBalãoDetalhes(fmItemHover);
+  if (!INV.confirm && !INV.drag) game.robotEquipmentTooltip?.();
   if (!INV.confirm && !INV.drag && !allocOpen()) drawImplantPresetOverlays(39, 62, 25, 179, 25);
   // confirmação de descarte
   if (INV.confirm) {
@@ -1302,3 +1304,4 @@ function drawAllocPanel() {
   btn(px + 16, py + ph - 46, 150, 32, "Zerar", () => { im.alloc = {}; persist(); recalcImplants(); });
   btn(px + pw - 166, py + ph - 46, 150, 32, "Pronto", () => { ALLOC.im = null; }, true);
 }
+

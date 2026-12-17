@@ -177,9 +177,9 @@
             if(r.error)throw new Error();
             return r.data;
           },async (action,args)=>{
-            const routes={listar:"fm_cla_membros_e_cargos",salvar:"fm_cla_salvar_cargo",atribuir:"fm_cla_atribuir_cargo"};
+            const routes={listar:"fm_cla_membros_e_cargos",salvar:"fm_cla_salvar_cargo",atribuir:"fm_cla_atribuir_cargo",expulsar:"fm_cla_expulsar"};
             const r=await client.rpc(routes[action],args);
-            if(r.error)throw new Error();
+            if(r.error)throw new Error(r.error.message);
             return r.data;
           },async (action,args)=>{
             if(action==="doar"){

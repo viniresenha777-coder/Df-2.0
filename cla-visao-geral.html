@@ -43,7 +43,7 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
  app.classList.add("overview");
  const panel=(title,kind)=>{const p=add(app,"article","","panel "+kind);add(p,"h2",title);return p;};
  const members=panel("Cargos e membros","roles");
- add(members,"p",fmt.format(clan.membros)+" "+(clan.membros===1?"membro":"membros"));
+ const memberCount=add(members,"p",fmt.format(clan.membros)+" "+(clan.membros===1?"membro":"membros"));
  const invite=add(members,"form");
  const name=add(invite,"input");name.placeholder="Apelido do jogador";name.setAttribute("aria-label","Apelido do jogador");
  name.required=true;name.maxLength=16;
@@ -64,6 +64,7 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
   try{
    const info=await manageRoles("listar");
    if(!info)return;
+   memberCount.textContent=fmt.format(info.membros.length)+" "+(info.membros.length===1?"membro":"membros");
    for(const member of info.membros){
     const row=add(management,"div","","row");
     add(row,"strong",member.nome+(member.lider?" · Líder":""));
@@ -83,6 +84,30 @@ window.renderClanOverview=(clan, fetchRanking, invitePlayer, manageRoles, econom
       status.textContent="Cargo atribuído.";
      }catch{status.textContent="Não foi possível atribuir o cargo.";await renderRoles();}
      finally{select.disabled=false;}
+    };
+    const expel=add(row,"button","Expulsar");
+    expel.type="button";
+    expel.setAttribute("aria-label","Expulsar "+member.nome);
+    expel.onclick=()=>{
+     const confirmation=add(row,"div");
+     add(confirmation,"p",member.nome+" perderá o acesso ao clã e ao baú.");
+     const apply=add(confirmation,"button","Confirmar expulsão");
+     const cancel=add(confirmation,"button","Cancelar");
+     apply.type=cancel.type="button";
+     expel.disabled=true;
+     cancel.onclick=()=>{confirmation.remove();expel.disabled=false;expel.focus();};
+     apply.onclick=async()=>{
+      apply.disabled=cancel.disabled=select.disabled=true;
+      try{
+       if(!await manageRoles("expulsar",{p_membro:member.id}))throw new Error();
+       status.textContent=member.nome+" foi removido do clã.";
+       await renderRoles();
+      }catch{
+       status.textContent="Não foi possível expulsar "+member.nome+".";
+       apply.disabled=cancel.disabled=select.disabled=false;
+      }
+     };
+     cancel.focus();
     };
    }
    if(!info.lider)return;

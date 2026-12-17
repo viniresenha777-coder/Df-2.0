@@ -974,7 +974,7 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
     saveDronePreview();
     sfx.buy();
     checkpoint("fabricação do Drone de Combate");
-    toast("Drone de combate fabricado. Equipe na Oficina.");
+    toast("Drone de Combate fabricado. Equipe no slot Robô do inventário.");
   }
 
   game.previewDroneWorkshopKey=key=>{
@@ -987,6 +987,86 @@ if (droneWorkshopMode&&game.previewDroneEnabled) {
     const image=portraits[index]?.();
     if(image)ctx.drawImage(image,x,y,size,size);
   }
+  const robotPicker=document.createElement("dialog");
+  robotPicker.setAttribute("aria-label","Robôs do inventário");
+  robotPicker.style.cssText="max-width:min(440px,92vw);padding:16px;color:#fff1d0;background:#1b1d14;border:1px solid #b89145;border-radius:10px";
+  document.body.append(robotPicker);
+
+  function robotMasteryLabel(index) {
+    if (index !== 1) return "Sem trilha de maestria ativa";
+    const tier = busterMastery();
+    const next = busterMasteryTiers.find(entry => entry.items > busterDeliveries);
+    const share = passDrone[1] ? Math.min(35,tier.share) : tier.share;
+    return format(busterDeliveries) + " achados entregues · " + share + "% do bônus compartilhado"
+      + (next ? " · Próxima meta: " + format(next.items) : " · Maestria máxima");
+  }
+
+  async function equipInventoryRobot(index) {
+    if (!game.hub || game.menu !== "pack" || game.marketBusy || game.updateSaving ||
+        (index !== -1 && !previewDroneOwned[index])) return;
+    const previous = workshopEquippedDrone;
+    workshopEquippedDrone = index;
+    recalcImplants();
+    saveDronePreview();
+    const writing = checkpoint("equipar robô pelo inventário");
+    game.marketBusy = true;
+    try {
+      if (!await writing) {
+        workshopEquippedDrone = previous;
+        recalcImplants();
+        saveDronePreview();
+        toast("Não foi possível salvar a troca de robô.");
+      }
+    } finally {
+      game.marketBusy = false;
+      if (robotPicker.open) showRobotPicker();
+    }
+  }
+
+  function showRobotPicker() {
+    robotPicker.replaceChildren();
+    const add = (tag,text) => {
+      const element = document.createElement(tag);
+      element.textContent = text;
+      robotPicker.append(element);
+      return element;
+    };
+    add("h2","Robôs do inventário");
+    const canChange = game.hub && !game.marketBusy && !game.updateSaving;
+    if (!canChange) add("p","Entre numa base para trocar o robô.");
+    for (const [index,name] of names.entries()) {
+      if (!previewDroneOwned[index]) continue;
+      const item = add("button",name + (index === workshopEquippedDrone ? " · Equipado" : ""));
+      item.style.cssText = "display:block;width:100%;margin:8px 0;padding:8px;text-align:left";
+      item.disabled = !canChange || index === workshopEquippedDrone;
+      const img = portraits[index]?.();
+      if (img) {
+        const icon = document.createElement("canvas");
+        icon.width = icon.height = 38;
+        icon.style.cssText = "vertical-align:middle;margin-right:8px";
+        icon.getContext("2d").drawImage(img,0,0,38,38);
+        item.prepend(icon);
+      }
+      add("p",robotMasteryLabel(index));
+      item.onclick = () => void equipInventoryRobot(index);
+    }
+    if (!previewDroneOwned.some(Boolean)) add("p","Você ainda não tem robôs.");
+    if (canChange && workshopEquippedDrone !== -1)
+      add("button","Desequipar").onclick = () => void equipInventoryRobot(-1);
+    add("button","Fechar").onclick = () => robotPicker.close();
+    if (!robotPicker.open) robotPicker.showModal();
+  }
+
+  game.drawRobotEquipmentSlot = (x,y) => {
+    const index = workshopEquippedDrone;
+    outfitSlot(x,y,58,58,"Robô",null);
+    if (index >= 0) portrait(index,x+4,y+4,50);
+    game.robotEquipmentTooltip = () => {
+      if (index >= 0 && mouse.x>=x && mouse.x<=x+58 && mouse.y>=y && mouse.y<=y+58)
+        drawDetailedItemTooltip(names[index],[[robotMasteryLabel(index),"#ffda85"]]);
+    };
+    regClick(x,y,58,58,showRobotPicker);
+  };
   {
     game.previewDroneShopRows=()=>shopProducts.map(product=>({...product,kind:"drone",title:names[product.id],
       currency:"credits",owned:previewDroneOwned[product.id],equipped:workshopEquippedDrone===product.id}));
