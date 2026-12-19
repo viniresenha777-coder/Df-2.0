@@ -70,13 +70,29 @@ function weekendHordeSchedule(now = bossNow()) {
   }
   if (weekendHordeCycle?.slot === slot) return weekendHordeCycle;
   const sectors = new Map();
+  const serralumeSectors = [];
   for (const [region, pools] of weekendHordePools.entries()) {
     if (region === 1 && start == null) continue;
     for (let group = 0; group < WEEKEND_HORDE_SECTORS; group++) {
       const pool = pools[(slot + group) % pools.length];
       if (!pool.length) continue;
       const index = (slot * 2 + Math.floor(group / pools.length) * Math.max(1, Math.floor(pool.length / 2))) % pool.length;
-      sectors.set(pool[index], { group, count: WEEKEND_HORDE_SIZE });
+      let cell = pool[index];
+      if (region === 1) {
+        let bestDistance = -1;
+        for (let offset = 0; offset < pool.length; offset++) {
+          const candidate = pool[(index + offset) % pool.length];
+          if (sectors.has(candidate)) continue;
+          const distance = Math.min(...serralumeSectors.map(previous =>
+            (previous.cx - candidate.cx) ** 2 + (previous.cy - candidate.cy) ** 2));
+          if (distance <= bestDistance) continue;
+          cell = candidate;
+          bestDistance = distance;
+        }
+        if (bestDistance < 0) continue;
+        serralumeSectors.push(cell);
+      }
+      sectors.set(cell, { group, count: WEEKEND_HORDE_SIZE });
     }
   }
   weekendHordeCycle = { slot, sectors, spawnAt: slot * WEEKEND_HORDE_MS + WEEKEND_HORDE_WARNING_MS, ends: (slot + 1) * WEEKEND_HORDE_MS };
@@ -215,6 +231,10 @@ function tickWeekendHordes() {
     enemy.netId = "fim-semana:" + slot + ":" + world.cell.code + ":" + i;
     enemy.weekendHordeSlot = slot;
     enemy.weekendGroup = sector.group;
+    if (REGIONS[regionOf(enemy.zone)]?.serralume) {
+      enemy.maxHp *= 1.45;
+      enemy.hp = enemy.maxHp;
+    }
     enemy.speed *= 1.35;
     alertZombie(enemy);
     zombies.push(enemy);
@@ -1049,4 +1069,3 @@ function locationName(x, y) {
   const kinds = { res: "bairro residencial", com: "comércio", park: "praça", parking: "estacionamento", special: "centro", outpost: "posto seguro" };
   return `${c.code} · ${c.name} · ${b ? kinds[b.kind] : "rua"}`;
 }
-

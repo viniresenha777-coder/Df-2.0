@@ -375,12 +375,16 @@ function moveAfterAttack(z, knockback) {
   z.x += knockback.x;
   z.y += knockback.y;
 }
+function zombieHitArmor(z) {
+  const armor = z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0);
+  return z.weekendHordeSlot != null && REGIONS[regionOf(z.zone)]?.serralume ? armor * 1.25 : armor;
+}
 function hurt(z, dmg, ang, quiet, fx, knockback = null, deferredKnockbacks = null) {
   if (typeof holidayEnemyActive === "function" && !holidayEnemyActive(z)) return 0;
   if (isLimitedScheduledBoss(z) && scheduledBossAttempts(z.bossEncounter) >= BOSS_ATTEMPT_LIMIT) return 0;
   const { damage: d, critical: crit, thunderCrit, blocked } = combatDamage(dmg * (1 + (game.serralumeTraining?.damage || 0)/10000), {
     boss: isBossXpTarget(z), bossId: z.bossId, angle: z.angle,
-    pveArmor: z.pveArmor ?? (Number.isFinite(z.zone) ? enemyArmorForZone(z.zone, z.boss) : 0),
+    pveArmor: zombieHitArmor(z),
     energyResistance: fx?.damageType === "energy"
       ? z.energyResistance ?? (z.boss ? BOSSES[z.bossId]?.energyResistance : ZTYPES[z.type]?.energyResistance) ?? 0
       : 0,
@@ -1912,4 +1916,3 @@ function updateParts(dt, k) {
   game.parts = game.parts.filter((p) => p.life > 0);
   if (game.parts.length > 400) game.parts.splice(0, game.parts.length - 400);
 }
-

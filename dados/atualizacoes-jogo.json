@@ -158,5 +158,10 @@
     "title": "Hordas 24 horas na Azul, Verde e Laranja",
     "text": "As hordas de 500 zumbis na Azul, Verde e Laranja agora ficam disponíveis o dia todo. Os setores mudam a cada 10 minutos.",
     "publishedAt": "2026-12-17T16:29:24Z"
+  },
+  {
+    "title": "Hordas espalhadas em Serralume",
+    "text": "As hordas de 500 zumbis agora aparecem em seis setores afastados de Serralume, com rotação a cada 10 minutos. Os zumbis dessas hordas têm 45% mais vida e 25% mais armadura.",
+    "publishedAt": "2026-12-19T03:50:28Z"
   }
 ]
