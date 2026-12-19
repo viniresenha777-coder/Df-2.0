@@ -163,5 +163,10 @@
     "title": "Hordas espalhadas em Serralume",
     "text": "As hordas de 500 zumbis agora aparecem em seis setores afastados de Serralume, com rotação a cada 10 minutos. Os zumbis dessas hordas têm 45% mais vida e 25% mais armadura.",
     "publishedAt": "2026-12-19T03:50:28Z"
+  },
+  {
+    "title": "Hordas ativas piscam no mapa de Serralume",
+    "text": "Quando uma horda nasce em Serralume, o setor dela pulsa em vermelho no mapa. O destaque muda de lugar conforme a rotação.",
+    "publishedAt": "2026-12-19T03:53:42Z"
   }
 ]

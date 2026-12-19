@@ -999,7 +999,9 @@ drawMap = function () {
     ctx.fillStyle = cell ? REGIONS[cell.tier].color : "#080908";
     ctx.fillRect(px + 1, py + 1, step - 2, step - 2);
     if (!cell) continue;
-    if(event?.sectors.has(cell))drawDailyHordeMapCell(px,py,step,now);
+    if (clock >= (event?.spawnAt ?? Infinity) && event.sectors.has(cell)) {
+      drawDailyHordeMapCell(px, py, step, now, true);
+    }
     if (cell === world.cell || (game.mapSel?.cx === cell.cx && game.mapSel?.cy === y)) {
       ctx.strokeStyle = cell === world.cell ? "#ffe18b" : "#fff4d2";
       ctx.lineWidth = 1.5;

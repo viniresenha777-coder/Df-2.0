@@ -2306,11 +2306,11 @@ function drawMapBossIcon(x, y, scale, phase, natal = false, now = performance.no
     : "rgb(255," + Math.round(90 * pulse) + "," + Math.round(70 * pulse) + ")";
   txt("☠", x, y + 7 * scale, Math.round(19 * scale), color, "center", true);
 }
-function drawDailyHordeMapCell(x,y,cs,now){
+function drawDailyHordeMapCell(x, y, cs, now, strong = false) {
   const pulse = (1 + Math.sin(now / 210)) / 2;
-  ctx.fillStyle = "rgba(255,20,20," + (0.42 + pulse * 0.42) + ")";
+  ctx.fillStyle = "rgba(255,20,20," + (strong ? 0.38 + pulse * 0.6 : 0.42 + pulse * 0.42) + ")";
   ctx.fillRect(x + 1, y + 1, cs - 2, cs - 2);
-  ctx.strokeStyle = "#ff3028";
+  ctx.strokeStyle = strong ? "rgba(255,45,38," + (0.55 + pulse * 0.45) + ")" : "#ff3028";
   ctx.lineWidth = 2 + pulse;
   ctx.strokeRect(x + 1.5, y + 1.5, cs - 3, cs - 3);
 }
