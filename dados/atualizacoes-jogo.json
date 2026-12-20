@@ -168,5 +168,10 @@
     "title": "Hordas ativas piscam no mapa de Serralume",
     "text": "Quando uma horda nasce em Serralume, o setor dela pulsa em vermelho no mapa. O destaque muda de lugar conforme a rotação.",
     "publishedAt": "2026-12-19T03:53:42Z"
+  },
+  {
+    "title": "Reforços nas hordas de Serralume",
+    "text": "Quando restam 250 zumbis em uma horda de Serralume, chegam mais 250 no mesmo setor. Os reforços continuam até a troca de setor a cada 10 minutos.",
+    "publishedAt": "2026-12-20T15:32:29Z"
   }
 ]

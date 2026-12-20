@@ -234,6 +234,7 @@ const fmWorld = (() => {
     const data = {
       cx: world.cell.cx, cy: world.cell.cy, location: fmSocial.location(), host: id(), stream, seq: ++seq,
       ts: Date.now(), weekendHordeSlot: hordeSlot ?? null,
+      weekendHordeSpawnLimit: hordeSlot == null ? null : world.weekendHordeSpawnLimit,
       bossCorpses: curCorpses().filter(c => c.table === "boss" && c.netId && holidayEnemyActive(c)).slice(-8).map(c => ({
         id: c.netId, bossId: c.bossId, encounter: c.bossEncounter || null,
         x: c.x, y: c.y, angle: c.ang, age: Math.max(0, game.time - c.deathTime), fighters: c.bossFighters
@@ -411,7 +412,16 @@ const fmWorld = (() => {
     else {
       const hordeSlot=data.weekendHordeSlot??null;
       if(hordeSlot!=null){
-        if(next.some(z=>z.weekendHordeSlot===hordeSlot)){
+        if (hordeCanReinforce(world.cell)) {
+          const live = new Set(next.filter(z => z.weekendHordeSlot === hordeSlot)
+            .map(z => dailyHordeEnemyIndex(z, hordeSlot, world.cell)));
+          const limit = data.weekendHordeSpawnLimit;
+          if (Number.isInteger(limit) && limit >= WEEKEND_HORDE_SIZE && limit <= SERRALUME_HORDE_ID_LIMIT &&
+              limit % SERRALUME_HORDE_REINFORCEMENTS === 0 && limit - live.size <= dailyHordeKills(hordeSlot, world.cell).size + WEEKEND_HORDE_SIZE) {
+            world.weekendHordeSpawnLimit = limit;
+            mergeDailyHordeSnapshot(hordeSlot, world.cell, live, limit);
+          }
+        } else if(next.some(z=>z.weekendHordeSlot===hordeSlot)){
           const killed=dailyHordeKills(hordeSlot,world.cell), cleared=dailyHordeCleared(hordeSlot);
           for(let i=next.length-1;i>=0;i--)if(next[i].weekendHordeSlot===hordeSlot&&
             (cleared||killed.has(dailyHordeEnemyIndex(next[i],hordeSlot,world.cell))))next.splice(i,1);

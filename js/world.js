@@ -130,7 +130,7 @@ function registerClearedDailyHorde(slot,cell=world.cell) {
 function cleanDailyHordeProgress(data,slot){
   return Object.fromEntries(Object.entries(data||{}).filter(([code,entry])=>
     /^[A-Z]{1,2}[1-9][0-9]?$/.test(code)&&entry?.slot===slot&&Array.isArray(entry.killed))
-    .map(([code,entry])=>[code,{slot,killed:[...new Set(entry.killed.filter(id=>Number.isInteger(id)&&id>=0&&id<WEEKEND_HORDE_SIZE))]}]));
+    .map(([code,entry])=>[code,{slot,killed:[...new Set(entry.killed.filter(id=>Number.isInteger(id)&&id>=0&&id<SERRALUME_HORDE_ID_LIMIT))]}]));
 }
 const dailyHordeProgressCache=new Map();
 function dailyHordeKills(slot,cell){
@@ -144,11 +144,17 @@ function dailyHordeKills(slot,cell){
   dailyHordeProgressCache.set(identity,{slot,killed});
   return killed;
 }
+const SERRALUME_HORDE_REINFORCEMENTS = 250;
+const SERRALUME_HORDE_ID_LIMIT = 1000000;
+function hordeCanReinforce(cell) {
+  return !!REGIONS[regionOf(cell.zone)]?.serralume;
+}
 function dailyHordeEnemyIndex(enemy,slot,cell){
   const prefix="fim-semana:"+slot+":"+cell.code+":";
   if(!enemy.netId?.startsWith(prefix))return -1;
   const suffix=enemy.netId.slice(prefix.length);
-  return /^\d{1,3}$/.test(suffix)&&Number(suffix)<WEEKEND_HORDE_SIZE?Number(suffix):-1;
+  const limit = hordeCanReinforce(cell) ? SERRALUME_HORDE_ID_LIMIT : WEEKEND_HORDE_SIZE;
+  return /^\d{1,6}$/.test(suffix) && Number(suffix) < limit ? Number(suffix) : -1;
 }
 function recordDailyHordeKill(enemy,slot,cell){
   const index=dailyHordeEnemyIndex(enemy,slot,cell);
@@ -156,6 +162,15 @@ function recordDailyHordeKill(enemy,slot,cell){
   const killed=dailyHordeKills(slot,cell);
   if(killed.has(index))return;
   killed.add(index);
+  storeDailyHordeKills(slot, cell, killed);
+}
+function mergeDailyHordeSnapshot(slot, cell, live, limit) {
+  const killed = dailyHordeKills(slot, cell);
+  const previous = killed.size;
+  for (let i = 0; i < limit; i++) if (!live.has(i)) killed.add(i);
+  if (killed.size !== previous) storeDailyHordeKills(slot, cell, killed);
+}
+function storeDailyHordeKills(slot, cell, killed) {
   const entry={slot,killed:[...killed]};
   save.dailyHordeProgress={...cleanDailyHordeProgress(save.dailyHordeProgress,slot),[cell.code]:entry};
   try{
@@ -170,14 +185,22 @@ function tickWeekendHordes() {
   const slot = sector && now >= event.spawnAt ? event.slot : null;
   const sameSlot = slot === (world.weekendHordeSlot ?? null);
   const saved = sameSlot ? world.weekendHordeEnemies : null;
-  if (sameSlot && !saved) return;
+  if (slot == null && sameSlot) return;
+  const reinforces = slot != null && hordeCanReinforce(world.cell);
+  const killed = slot == null ? null : dailyHordeKills(slot, world.cell);
+  const spawnLimit = sector ? sector.count + (reinforces
+    ? Math.floor(killed.size / SERRALUME_HORDE_REINFORCEMENTS) * SERRALUME_HORDE_REINFORCEMENTS
+    : 0) : 0;
+  const from = sameSlot ? (world.weekendHordeSpawnLimit ?? sector.count) : 0;
+  if (sameSlot && !saved && from >= spawnLimit) return;
   if (!sameSlot) {
     zombies = zombies.filter(z => z.weekendHordeSlot == null);
     world.weekendHordeSlot = null;
+    world.weekendHordeSpawnLimit = 0;
     world.weekendHordeEnemies = null;
   }
   if (slot == null || now < (world.weekendHordeRetryAt || 0)) return;
-  if(dailyHordeCleared(slot)||dailyHordeKills(slot,world.cell).size>=sector.count){
+  if (!reinforces && (dailyHordeCleared(slot) || killed.size >= sector.count)) {
     world.weekendHordeSlot=slot;
     world.weekendHordeEnemies=null;
     return;
@@ -223,8 +246,8 @@ function tickWeekendHordes() {
   }
 
   world.weekendHordeSlot = slot;
-  const killed=dailyHordeKills(slot,world.cell);
-  for (let i = 0; i < sector.count; i++) {
+  world.weekendHordeSpawnLimit = spawnLimit;
+  for (let i = from; i < spawnLimit; i++) {
     if(killed.has(i))continue;
     const p = available[i % available.length];
     const enemy = makeZombie(p.x, p.y, pickZType(world.cell.zone), world.cell.zone);

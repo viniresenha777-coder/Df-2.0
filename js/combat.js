@@ -1190,7 +1190,7 @@ function killZombie(z, passWeapon) {
   const hordeSlot=z.weekendHordeSlot;
   if(hordeSlot!=null&&world.weekendHordeSlot===hordeSlot&&hordeSlot===Math.floor(bossNow()/WEEKEND_HORDE_MS)){
     recordDailyHordeKill(z,hordeSlot,world.cell);
-    if(weekendHordeRemaining(hordeSlot)===0)registerClearedDailyHorde(hordeSlot);
+    if (!hordeCanReinforce(world.cell) && weekendHordeRemaining(hordeSlot) === 0) registerClearedDailyHorde(hordeSlot);
   }
   const canCredit = !isLimitedScheduledBoss(z) ||
     (scheduledBossAttempts(z.bossEncounter) < BOSS_ATTEMPT_LIMIT && z.bossFighters?.includes(bossFightPlayerId()));
