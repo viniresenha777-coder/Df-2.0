@@ -173,5 +173,10 @@
     "title": "Reforços nas hordas de Serralume",
     "text": "Quando restam 250 zumbis em uma horda de Serralume, chegam mais 250 no mesmo setor. Os reforços continuam até a troca de setor a cada 10 minutos.",
     "publishedAt": "2026-12-20T15:32:29Z"
+  },
+  {
+    "title": "Hordas 24 horas em Serralume",
+    "text": "As hordas de Serralume ficam disponíveis o dia todo. Os setores mudam a cada 10 minutos e recebem mais 250 zumbis quando restam 250 vivos.",
+    "publishedAt": "2026-12-20T15:51:13Z"
   }
 ]

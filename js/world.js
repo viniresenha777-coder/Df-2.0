@@ -53,12 +53,8 @@ const WEEKEND_HORDE_MS = 600000;
 const WEEKEND_HORDE_WARNING_MS = 20000;
 const WEEKEND_HORDE_SECTORS = 6, WEEKEND_HORDE_SIZE = 500;
 const WEEKEND_HORDE_TIERS = [0, 1, 3];
-const DAILY_HORDE_START_HOURS = [2, 8, 14, 21];
 let weekendHordeMap, weekendHordePools, weekendHordeCycle;
 function weekendHordeSchedule(now = bossNow()) {
-  const local = new Date(now - 3 * 3600000);
-  const hour = local.getUTCHours();
-  const start = DAILY_HORDE_START_HOURS.find(begin => hour >= begin && hour < begin + 2);
   const slot = Math.floor(now / WEEKEND_HORDE_MS);
   if (weekendHordeMap !== MAP) {
     weekendHordeMap = MAP;
@@ -72,7 +68,6 @@ function weekendHordeSchedule(now = bossNow()) {
   const sectors = new Map();
   const serralumeSectors = [];
   for (const [region, pools] of weekendHordePools.entries()) {
-    if (region === 1 && start == null) continue;
     for (let group = 0; group < WEEKEND_HORDE_SECTORS; group++) {
       const pool = pools[(slot + group) % pools.length];
       if (!pool.length) continue;
