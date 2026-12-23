@@ -178,5 +178,10 @@
     "title": "Hordas 24 horas em Serralume",
     "text": "As hordas de Serralume ficam disponíveis o dia todo. Os setores mudam a cada 10 minutos e recebem mais 250 zumbis quando restam 250 vivos.",
     "publishedAt": "2026-12-20T15:51:13Z"
+  },
+  {
+    "title": "Aumento de dano da Minigun Infernal",
+    "text": "A Minigun Infernal da Loja de Créditos recebeu 15% a mais de dano base. A versão fabricada na Oficina recebeu 7% a mais.",
+    "publishedAt": "2026-12-23T03:10:46Z"
   }
 ]

@@ -55,6 +55,7 @@ const CAT_LABEL = { pistols: "Pistola", machinegun: "Metralhadora", shotguns: "E
 // ---------- Arsenal ----------
 // look = formato do desenho · req = [força, proficiência] · slow = % de velocidade perdida com a arma na mão
 // shop = preço em dinheiro na Loja (armas iniciais: matam o errante da 1ª zona em 4–5 tiros, sem bônus)
+const INFERNAL_BASE_DAMAGE = 63.33;
 const WLIST = [
   // pistolas
   { id: "pistola",  name: "Pistola 9mm",   cat: "pistols", look: "pistol",   dmg: 30, delay: 500, mag: 12, reload: 1000, ammo: "9mm",  price: 1500, shop: 1500, req: [0, 5],  len: 14, color: "#3b3a30", sound: [0.1, 0.15] },
@@ -111,9 +112,9 @@ const WLIST = [
   { id: "espadaserra", name: "Espada-Serra", short: "Esp.-Serra", cat: "melee", look: "chainsaw", dmg: 50, delay: 116.67, range: 70, arc: 0.8, price: 0, req: [60, 120], len: 40, color: "#a33b32", bleed: 0.6, sound: [0.6, 0.8] },
   { id: "espadafogo", name: "Espada Flamejante", short: "Esp. Fogo", cat: "melee", look: "sword", dmg: 280, delay: 666.67, range: 82, arc: 1.05, price: 0, req: [70, 120], len: 42, color: "#ff8a3a", burn: 40 },
   // munição infinita, mas superaquece: segure o tiro com cuidado
-  { id: "minigun_inf", rarity: SUPREME_RARITY, name: "Minigun Infernal", short: "Infernal", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "", price: 0, credits: 7000, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, infinite: true, bossArmorPenetration: .15, noCrit: true, spread: 0.2, sound: [1, 1] },
+  { id: "minigun_inf", rarity: SUPREME_RARITY, name: "Minigun Infernal", short: "Infernal", cat: "machinegun", look: "minigun", dmg: INFERNAL_BASE_DAMAGE * 1.15, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "", price: 0, credits: 7000, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, infinite: true, bossArmorPenetration: .15, noCrit: true, spread: 0.2, sound: [1, 1] },
   // Variante fabricável: mesma arma, carregador finito e recarga com munição de reserva.
-  { id: "minigun_inf_oficina", name: "Minigun Infernal (Oficina)", short: "Infernal Of.", cat: "machinegun", look: "minigun", dmg: 63.33, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "5.56", price: 0, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, spinup: true, bossArmorPenetration: .05, noCrit: true, spread: 0.2, sound: [1, 1] },
+  { id: "minigun_inf_oficina", name: "Minigun Infernal (Oficina)", short: "Infernal Of.", cat: "machinegun", look: "minigun", dmg: INFERNAL_BASE_DAMAGE * 1.07, pellets: 3, delay: 65.336, mag: 600, reload: 3250, ammo: "5.56", price: 0, req: [100, 120], minLevel: 25, len: 36, color: "#8a6a4a", slow: 20, spinup: true, bossArmorPenetration: .05, noCrit: true, spread: 0.2, sound: [1, 1] },
   // ---------- Evento de Natal (dano Cryo: deixa o zumbi mais lento e atacando mais devagar) ----------
   // cai só nas Caixas de Natal (1%), intransferível
   { id: "pistola_natal", name: "Pistola Natalina", short: "P. Natalina", cat: "pistols", look: "pistol", dmg: 100, delay: 666.67, mag: 18, reload: 1750, ammo: ".50", price: 0, req: [0, 0], len: 18, color: "#b02a2a", noCrit: true, cryo: 0.5, cryoMs: 1000, scrap: 100, scrapMC: 100, upCost: 81000, eventOnly: true, noTrade: true },
@@ -176,6 +177,7 @@ WLIST.push({
         short:"Natalino", credits:2000, dmg:35, mag:200, burn:4, life:originalFlamer.life * 2, special:true, rarity:SPECIAL_RARITY, noLoot:true, muzzleFlash:false });
 WLIST.push({
   ...WLIST.find(weapon => weapon.id === "minigun_inf"),
+  dmg: INFERNAL_BASE_DAMAGE,
   id:"minigun_inf_dupla", name:"Minigun Vulcão Gêmeo", short:"Vulcão Gêmeo",
   noLoot:true, adminExclusive:true, price:0, credits:10000, req:[0,0], minLevel:0
 });
