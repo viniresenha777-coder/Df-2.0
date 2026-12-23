@@ -341,7 +341,7 @@ function vestUpgrade(i = save.vest) {
 function vestUpgradeCost(i) {
   return { money: vestBaseSellPrice(vestDefinition(i)), mats: { sucata: 2 }, fixed: true };
 }
-function vestSpeedBonus() { return vestUpgrade().speed + (vestDefinition(save.vest)?.speed || 0); }
+function vestSpeedBonus() { if (!vestEff()) return 0; return vestUpgrade().speed + (vestDefinition(save.vest)?.speed || 0); }
 
 // ---------- Instâncias de armas ----------
 // Inventário: 14 espaços iniciais, +2 a cada 5 níveis, máximo de 30 no nível 40.

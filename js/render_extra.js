@@ -622,14 +622,14 @@ const NEG_GOOD = [];
 function sgn(v) { v = Math.round(v * 100) / 100; return v > 0 ? `+${v}` : `${v}`; }
 function activeBonuses() {
   const out = [], fx = { ...(player.fx || {}) };
-  const vest = save.vest >= 0 ? vestDefinition(save.vest) : null, w = curW();
+  const vest = vestEff() ? vestDefinition(save.vest) : null, w = curW();
   fx.thick = armorRed() * 100;
   fx.vigor = (fx.vigor || 0) + (vest ? vest.hp || 0 : 0);
   fx.stealthImp = (fx.stealthImp || 0) + (vest ? vest.stealth || 0 : 0);
   fx.crit = (fx.crit || 0) + (w.crit || 0);
   fx.exp = (xpMult() - 1) * 100;
   fx.greed = (moneyMult() - 1) * 100;
-  const slow = player.flags.jugger ? 0 : (vest ? vest.slow || 0 : 0) + (w.slow || 0);
+  const slow = player.flags.jugger ? 0 : (vestDefinition(save.vest)?.slow || 0) + (w.slow || 0);
   fx.agility = ((1 + ((fx.agility || 0) + vestSpeedBonus()) / 100) * (1 - slow / 100) - 1) * 100;
   // de onde vem cada efeito (nomes dos implantes)
   const src = {};
@@ -639,7 +639,7 @@ function activeBonuses() {
   if (profession && profession.fx) for (const k in profession.fx) source(k, `Profissão: ${profession.name}`);
   if (vest) for (const [field, key] of [["armor", "thick"], ["hp", "vigor"], ["stealth", "stealthImp"], ["slow", "agility"], ["speed", "agility"]])
     if (vest[field]) source(key, `Colete: ${vest.name}`);
-  if (vestUpgrade().speed) source("agility", `Melhoria: ${vest.name}`);
+  if (vest && vestUpgrade().speed) source("agility", `Melhoria: ${vest.name}`);
   if (A("armor")) source("thick", `Armadura: ${A("armor")}`);
   if (w.crit) source("crit", `Arma: ${w.name}`);
   if (w.slow) source("agility", `Arma: ${w.name}`);

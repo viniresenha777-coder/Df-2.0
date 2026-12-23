@@ -1326,9 +1326,9 @@ function damageAfterVest(raw, acid = false, hazard = false, maxWearFraction = In
   const unarmored = 1 - armorRed(false) * scale;
   if (!vestEff()) return healthDamage * unarmored;
   const vest = vestDefinition(save.vest);
-  const acidFactor = acid && (hazard || vest.acidOnHit) ? 1 - (vest.acid || 0) / 100 : 1;
+  const acidFactor = acid ? 1 - (vest.acid || 0) / 100 : 1;
   const ownProtection = 1 - (1 - vestArmorProtection(vest) * scale) * acidFactor;
-  const armored = (1 - armorRed(true) * scale) * acidFactor;
+  const armored = Math.max(player.flags.jugger ? .2 : 0, (1 - armorRed(true) * scale) * acidFactor);
   const covered = wearVest(Math.min(raw * ownProtection, vestMaxDur(save.vest) * maxWearFraction));
   return healthDamage * (covered * armored + (1 - covered) * unarmored);
 }
@@ -1717,7 +1717,7 @@ function updateZombies(dt, k) {
       let sight = (z.boss ? 130 : SIGHT_R) * (player.sprinting ? 2 : 1) * (1 - Math.min(0.9, player.fx.silence / 100)) / (1 + (A("silence") - 10) * 0.015);
       if (game.inside) sight *= 2.2;
       if (d < sight && losClear(z.x, z.y, player.x, player.y)) {
-        if (!z.seen) { z.seen = true; z.blind = Math.random() * 100 < Math.min(75, A("stealth") + player.fx.stealthImp + ((save.vest >= 0 && vestDefinition(save.vest).stealth) || 0)) ? 4000 : 0; }
+        if (!z.seen) { z.seen = true; z.blind = Math.random() * 100 < Math.min(75, A("stealth") + player.fx.stealthImp + ((vestEff() && vestDefinition(save.vest).stealth) || 0)) ? 4000 : 0; }
         if (z.blind > 0) z.blind -= dt; else alertZombie(z);
       } else z.seen = false;
     }

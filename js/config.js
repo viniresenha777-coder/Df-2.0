@@ -154,12 +154,12 @@ const VESTS = [
   // creditsVip = preço para VIP (Membros Gold) · repairLevel = nível mínimo para consertar ·
   // scrap = valor-base no Ferro Velho antes das melhorias
   { name: "Colete Tático Natalino",         armor: 75, credits: 3500, color: "#8a1f1f", rar: 4,
-    dur: 650, scrap: 128250,
+    dur: 650, armorCap: 0.95, scrap: 128250,
     wear: NATALINO_WEAR, wearPants: "cl_pants_natalino_conjunto" },
   { name: "Colete Corrupted", dur: 900, armor: 90, speed: 5, acid: 50, scrap: 250000, scrapByCondition: true,
     passUpgrades: { armor: 24, speed: 24 },
     color: "#322324", rar: 4, rarity: { name: "Mítica", color: "#fa60dd" },
-    passOnly: true, wear: CORRUPTED_VEST_WEAR, armorCap: 0.95, acidOnHit: true, art: "vest-corrupted.png" }
+    passOnly: true, wear: CORRUPTED_VEST_WEAR, armorCap: 0.95, art: "vest-corrupted.png" }
 ];
 // Aparência do colete equipado.
 function vestDefinition(i) {

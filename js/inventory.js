@@ -857,7 +857,7 @@ function drawPack() {
     const condition = vestDurDisplay();
     drawVestIcon(save.vest, 614, 529, 0.62);
     txt(`${vestDefinition(save.vest).name} · ${condition.text}`, 640, 525, 13, condition.color, "left", true, 280);
-    txt(vestText(vestDefinition(save.vest)), 640, 542, 10, "#a9a58f", "left", false, 280);
+    txt(vestEff() ? vestText(vestDefinition(save.vest), vestUpgrade()) : "Sem proteção ou bônus · conserte na oficina", 640, 542, 10, "#a9a58f", "left", false, 280);
   }
   else txt("Sem colete", 604, 534, 13, "#6d6a58", "left", true);
   txt(`V: trocar (${nv})`, 922, 524, 10, "#ffd96a", "right", true);

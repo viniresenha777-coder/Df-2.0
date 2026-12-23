@@ -213,7 +213,7 @@ function recalcImplants() {
   safe.lootSpots += mask?.lootSpots || 0;
   all.firepower = Math.max(-80, all.firepower);
   player.fxAll = all; player.fxSafe = safe; player.flags = flags; player.fx = all;
-  const vest = save.vest >= 0 ? vestDefinition(save.vest) : null;
+  const vest = vestEff() ? vestDefinition(save.vest) : null;
   // Endurance vale a mesma quantidade em HP. Colete e implantes acrescentam
   // pontos de vida até o limite absoluto de 200, sem bônus automático por nível.
   player.maxHp = Math.round(characterMaxHp(A("endurance"), all.vigor, vest, mask?.hpPoints) * (1 + clanBonus("enfermaria", 10)));
@@ -369,7 +369,7 @@ function armorRed(withVest = vestEff() > 0) {
   const baseline = Math.min(vest?.armorCap ?? 0.78, 1 - (1 - a) * (1 - equipment));
   const boosted = baseline * (trindadeActive() ? 1.35 : 1);
   // Urso de Ferro tem teto próprio de 80% de redução total.
-  return Math.min(vest?.armorCap ?? (player.flags.jugger ? 0.8 : 0.95), boosted);
+  return Math.min(player.flags.jugger ? 0.8 : (vest?.armorCap ?? 0.95), boosted);
 }
 function moneyMult() { return (1 + player.fx.greed / 100) * (vipActive() ? 2 : 1); }
 function xpMult() { return (1 + player.fx.exp / 100) * (vipActive() ? 2 : 1) * collectionMultiplier("xp"); }

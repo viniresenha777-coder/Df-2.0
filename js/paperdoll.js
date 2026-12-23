@@ -1122,22 +1122,23 @@ function fmBalãoDetalhes(it) {
     } else if (kind === "vest") {
       const key = storedVest ? obj.id : obj.i;
       const vest = vestDefinition(key);
-      const up = storedVest ? cleanVestUpgrade(obj.upgrades) : vestUpgrade(key);
+      const up = vest.passUpgrades || (storedVest ? cleanVestUpgrade(obj.upgrades) : vestUpgrade(key));
       const dur = storedVest ? vestCondition(obj.dur) : vestDur(key);
       add("Tipo: colete", "#8bc9f5");
       if (vest.passOnly) {
         add("Raridade: " + vest.rarity.name, vest.rarity.color);
-        add(`Proteção: -${vest.armor}% dano recebido`, "#8bed92");
-        add(`Velocidade: +${vest.speed}%`, "#8bed92");
+        add(`Proteção: -${Math.min(95, vest.armor + up.armor)}% dano recebido`, "#8bed92");
+        add(`Velocidade: +${vest.speed + up.speed}%`, "#8bed92");
         add(`Dano de ácido/veneno: -${vest.acid}%`, "#8bed92");
-        add(`Melhoria de velocidade de movimento: +${vest.passUpgrades.speed}`, "#8bed92");
-        add(`Melhoria de armadura: +${vest.passUpgrades.armor}`, "#8bed92");
+        add(`Melhoria de velocidade de movimento: +${up.speed} (já incluída)`, "#8bed92");
+        add(`Melhoria de armadura: +${up.armor} (já incluída)`, "#8bed92");
         add("Mercado Negro: não transferível nem comercializável", "#ff9a7a");
       } else {
         if (obj.semTroca || gift?.transferivel === false || (save.vestSemTroca || []).includes(obj.i)) add("(Não transferível)", "#ff9a7a");
         if (vest.wear) add("Raridade: " + weaponRarity(vest).name, rarColor(vest));
         add("Proteção: " + vestText(vest, up), "#8bed92");
       }
+      if (!dur) add("Sem proteção ou bônus até o conserto", "#ff6b61");
       const condition = vestDurDisplay(key, dur);
       add(`Durabilidade: ${condition.text}`, condition.color);
     } else if (kind === "clothing") {
