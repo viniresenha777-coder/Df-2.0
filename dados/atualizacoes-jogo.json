@@ -183,5 +183,187 @@
     "title": "Aumento de dano da Minigun Infernal",
     "text": "A Minigun Infernal da Loja de Créditos recebeu 15% a mais de dano base. A versão fabricada na Oficina recebeu 7% a mais.",
     "publishedAt": "2026-12-23T03:10:46Z"
+  },
+  {
+    "publishedAt": "2026-12-24T04:20:00Z",
+    "title": "Temporada 1 Oficial",
+    "text": "O ranking do Beta está fechado! Os créditos chegam automaticamente ao entrar na partida. O título aparece no rodapé do jogo. Quem também ganhou o Patrono pode clicar no título para alternar os bônus. A versão Unity terá uma Alfa fechada.",
+    "ranking": [
+      [
+        "1º",
+        "KILLERBRUNO",
+        "85,2922",
+        "5.000",
+        "Lenda da Fronteira"
+      ],
+      [
+        "2º",
+        "The pioneer",
+        "76,4056",
+        "3.500",
+        "Guardião da Fronteira"
+      ],
+      [
+        "3º",
+        "Daisy Taylor",
+        "43,7159",
+        "2.500",
+        "Sobrevivente Supremo"
+      ],
+      [
+        "4º",
+        "fispiso",
+        "28,3586",
+        "1.000",
+        "Veterano da Fronteira"
+      ],
+      [
+        "5º",
+        "Xobilobi",
+        "21,3745",
+        "1.000",
+        "Veterano da Fronteira"
+      ],
+      [
+        "6º",
+        "JacareVoador",
+        "16,2589",
+        "1.000",
+        "Veterano da Fronteira"
+      ],
+      [
+        "7º",
+        "BMC996",
+        "15,0062",
+        "1.000",
+        "Veterano da Fronteira"
+      ],
+      [
+        "8º",
+        "Medonho",
+        "14,6443",
+        "1.000",
+        "Veterano da Fronteira"
+      ],
+      [
+        "9º",
+        "RafaelVK",
+        "9,9855",
+        "1.000",
+        "Veterano da Fronteira"
+      ],
+      [
+        "10º",
+        "Sgarioni",
+        "9,8391",
+        "1.000",
+        "Veterano da Fronteira"
+      ],
+      [
+        "11º",
+        "VagabundoGenial",
+        "7,1672",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "12º",
+        "Extremo",
+        "4,9664",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "13º",
+        "VitorKs",
+        "1,5927",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "14º",
+        "Pavintex",
+        "1,3665",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "15º",
+        "yquerd",
+        "0,5468",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "16º",
+        "Dwan",
+        "0,4081",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "17º",
+        "20Matar70Correr",
+        "0,4063",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "18º",
+        "Kaicao",
+        "0,2825",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "19º",
+        "RorigMyst",
+        "0,2083",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "20º",
+        "VH013",
+        "0,1383",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "21º",
+        "1xXnecroxXx1",
+        "0,0616",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "22º",
+        "G R Y D E R",
+        "0,0220",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "23º",
+        "Sobrevivente",
+        "0,0046",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "24º",
+        "vhh013",
+        "0,0032",
+        "500",
+        "Pioneiro da Fronteira"
+      ],
+      [
+        "25º",
+        "Dog Belga",
+        "0,0030",
+        "500",
+        "Pioneiro da Fronteira"
+      ]
+    ]
   }
 ]

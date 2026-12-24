@@ -1,3 +1,41 @@
+function fmBetaTitle(row) {
+  if (!row || !Number.isInteger(row.pos) || row.pos<1 || row.pos>25) return null;
+  if (row.patrono && row.usar_patrono)
+    return {name:"Patrono da Fronteira",fx:{reload:15,firepower:10,hunter:15,greed:10}};
+  const [name,hunter,armorFind,firepower,searchSpeed] = [
+    ["Lenda da Fronteira",25,20,10,15],["Guardião da Fronteira",20,15,8,12],
+    ["Sobrevivente Supremo",15,10,7,10],["Veterano da Fronteira",10,5,5,5],
+    ["Pioneiro da Fronteira",5,5,3,3]
+  ][row.pos<=3?row.pos-1:row.pos<=10?3:4];
+  return {name,fx:{hunter,armorFind,firepower,searchSpeed}};
+}
+let fmBetaEquipped=null;
+async function fmBetaLoad() {
+  const uid=fmCloud.userId(),db=fmCloud.socialClient();
+  if (!uid || !db) return;
+  const button=document.getElementById('titulo-beta');
+  if (!button) return;
+  async function refresh(switchTo) {
+    button.disabled=true;
+    const table=db.from('fm_beta_podio');
+    const {data,error}=await (switchTo===undefined?table.select():table.update({usar_patrono:switchTo}).select()).eq('jogador',uid).maybeSingle();
+    if (uid!==fmCloud.userId()) return;
+    button.disabled=false;
+    if(error){button.title='Erro ao atualizar título';return;}
+    const title=fmBetaTitle(data);
+    fmBetaEquipped=title && {uid,...title};
+    button.hidden=!title;
+    if(title){
+      button.textContent=title.name+(data.patrono?' ⇄':'');
+      button.disabled=!data.patrono;
+      button.title=data.patrono?'Alternar entre o título do ranking e Patrono':'Título permanente do Beta';
+      button.onclick=()=>refresh(!data.usar_patrono);
+    }
+    if(typeof player!=='undefined' && player?.fx) recalcImplants();
+  }
+  await refresh();
+}
+
 "use strict";
 // =====================================================================
 //  Personagem: implantes, atributos, experiência, fome, sede e cura
@@ -196,6 +234,12 @@ function recalcImplants() {
     const bonus = holidayBonus[k];
     all[k] = (all[k] || 0) + bonus;
     safe[k] = (safe[k] || 0) + bonus;
+  }
+  if (fmBetaEquipped && fmBetaEquipped.uid===fmCloud.userId()) {
+    for (const [key, bonus] of Object.entries(fmBetaEquipped.fx)) {
+      all[key]+=bonus;
+      safe[key]+=bonus;
+    }
   }
   const doacoes = clanBonuses.doacoes;
   if (doacoes && fmCloud.userId() === clanBonusPlayer) {

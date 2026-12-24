@@ -2306,3 +2306,5 @@ requestAnimationFrame(loop);
 
 var equipmentPagesUI=window.fmEquipmentPages?.install({save,get player(){return player;},get game(){return game;},canvas:document.getElementById("game"),authenticated:()=>fmCloud.isActive(),userId:()=>fmCloud.userId(),atBase,now:()=>fmWorld.nowMs(),name:instName,packFree:()=>packCapacity()-packUsed(),vaultMax:fmVaultCapacity,selectFirst:()=>{player.cur=0;player.reloading=0;player.glockBurstLeft=0;player.passBurst=null;},checkpoint});if(equipmentPagesUI){const layoutEquipmentPages=()=>{equipmentPagesUI.layout();requestAnimationFrame(layoutEquipmentPages);};requestAnimationFrame(layoutEquipmentPages);}
 
+
+fmBetaLoad().catch(console.warn);

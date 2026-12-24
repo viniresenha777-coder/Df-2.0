@@ -37,6 +37,7 @@
       <label id="confirm-row" for="login-confirm" hidden>Confirme a senha
         <input id="login-confirm" name="confirmation" type="password" autocomplete="new-password" maxlength="128">
       </label>
+      
       <label class="fm-import" id="import-row" hidden>
         <input id="import-save" type="checkbox">
         Importar o progresso antigo salvo neste navegador (apenas se minha conta ainda não tiver partida online).
@@ -97,7 +98,7 @@
       <canvas id="gl" width="960" height="600" aria-hidden="true"></canvas>
       <canvas id="game" width="960" height="600" aria-label="Fronteira Morta"></canvas>
     </div>
-    <p class="help">WASD andar · Shift correr · mouse mirar e atacar · 1 2 3 / roda trocar arma · R recarregar · E usar · B mochila · M mapa · N cidade · Esc menu · Enter chat <span id="vip-footer" class="vip-footer" aria-live="off">VIP: carregando...</span> <span id="trindade-footer" class="trindade-footer" hidden aria-live="off"></span> · <a href="audio/armas/creditos.html" target="_blank" rel="noopener">Créditos de áudio</a> · <a href="serralume-art/chefes-v1/creditos.html" target="_blank" rel="noopener">Créditos dos chefes</a> · <a href="img/weapons/creditos-armas-duplas.txt" target="_blank" rel="noopener">Créditos das armas duplas</a></p>
+    <p class="help">WASD andar · Shift correr · mouse mirar e atacar · 1 2 3 / roda trocar arma · R recarregar · E usar · B mochila · M mapa · N cidade · Esc menu · Enter chat <button id="titulo-beta" type="button" style="color:#ffd366;background:#211b12;border:1px solid #906b24" hidden></button> <span id="vip-footer" class="vip-footer" aria-live="off">VIP: carregando...</span> <span id="trindade-footer" class="trindade-footer" hidden aria-live="off"></span> · <a href="audio/armas/creditos.html" target="_blank" rel="noopener">Créditos de áudio</a> · <a href="serralume-art/chefes-v1/creditos.html" target="_blank" rel="noopener">Créditos dos chefes</a> · <a href="img/weapons/creditos-armas-duplas.txt" target="_blank" rel="noopener">Créditos das armas duplas</a></p>
     <details id="passe-progresso-jogo" class="help">
       <summary>Passe de Sobrevivência</summary>
       <p role="status" id="passe-abates-confirmados">Consulte seus abates confirmados.</p>
@@ -290,7 +291,7 @@
 
 </script>
   <template id="game-scripts">
-    <script src="js/jogo.min.js?v=c21c32ce9f"></script>
+    <script src="js/jogo.min.js?v=d2c8ea383a"></script>
   </template>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
@@ -679,6 +680,24 @@
         const body = document.createElement("p");
         body.textContent = entry.text;
         card.append(time, title, body);
+        if (Array.isArray(entry.ranking)) {
+          const details=document.createElement("details"), summary=document.createElement("summary");
+          summary.textContent="Ver ranking e prêmios";
+          summary.style.cursor="pointer";
+          const rules=document.createElement("p");
+          rules.textContent="De 1º a 24/12/2026. Abates e recargas valem até 30 pontos cada, chefes e saques até 15 cada e missões até 10. Cada resultado vale a fração alcançada do melhor da categoria. Apenas um título concede bônus por vez.";
+          details.append(summary,rules);
+          for(const [place,name,score,credits,award] of entry.ranking){
+            const row=document.createElement("p"), nick=document.createElement("strong");
+            nick.textContent=place+" · "+name+" · "+score+" pts";
+            row.append(nick,document.createElement("br"),credits+" créditos · "+award);
+            details.append(row);
+          }
+          const extra=document.createElement("p");
+          extra.textContent="Patrono da Fronteira · KILLERBRUNO";
+          details.append(extra);
+          card.append(details);
+        }
         list.append(card);
       }
       hasUpdates = true;
